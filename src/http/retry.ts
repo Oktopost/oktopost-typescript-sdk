@@ -4,6 +4,7 @@ import {
   OktopostAuthError,
   OktopostPermissionError,
   OktopostNotFoundError,
+  OktopostTimeoutError,
 } from './errors.js';
 
 export interface RetryConfig {
@@ -32,6 +33,12 @@ export async function retryWithBackoff<T>(fn: () => Promise<T>, config: RetryCon
         error instanceof OktopostPermissionError ||
         error instanceof OktopostNotFoundError
       ) {
+        throw error;
+      }
+
+      const answeredBeforeTimeout =
+        error instanceof OktopostTimeoutError && error.statusCode !== undefined;
+      if (answeredBeforeTimeout) {
         throw error;
       }
 

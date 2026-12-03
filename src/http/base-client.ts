@@ -99,9 +99,10 @@ export class BaseHttpClient {
           body: encodedBody,
         });
 
-        const timeoutError = () =>
+        const timeoutError = (statusCode?: number) =>
           new OktopostTimeoutError(
             `Request to ${method} ${path} timed out after ${this.config.timeout}ms`,
+            statusCode,
           );
         const startTime = Date.now();
 
@@ -126,7 +127,7 @@ export class BaseHttpClient {
                 return await response.text();
               } catch {
                 if (controller.signal.aborted) {
-                  throw timeoutError();
+                  throw timeoutError(response.status);
                 }
                 return '';
               }

@@ -149,8 +149,8 @@ export class OktopostRateLimitError extends OktopostApiError {
 }
 
 export class OktopostTimeoutError extends OktopostError {
-  constructor(message: string = 'Request timed out') {
-    super(message);
+  constructor(message: string = 'Request timed out', statusCode?: number) {
+    super(message, statusCode);
     this.name = 'OktopostTimeoutError';
   }
 }

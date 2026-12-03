@@ -35,7 +35,7 @@ const client = new Oktopost({
   apiKey: 'your-api-key',
   region: 'us',               // 'us' (default) or 'eu'
   baseUrl: undefined,         // Override base URL for testing
-  timeout: 30_000,            // Request timeout in ms (default: 30s)
+  timeout: 30_000,            // Request timeout in ms, body included (default: 30s)
   maxRetries: 3,              // Max retry attempts (default: 3)
   maxRateLimitWaitMs: 60_000, // Longest Retry-After wait before a retry (default: 60s)
   fetch: customFetch,         // Custom fetch implementation

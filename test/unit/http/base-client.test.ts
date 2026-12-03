@@ -504,9 +504,11 @@ describe('BaseHttpClient', () => {
   describe('a body that stalls after the headers', () => {
     let server: Server;
     let baseUrl: string;
+    let requests = 0;
 
     beforeAll(async () => {
       server = createServer((req, res) => {
+        requests++;
         const status = req.url?.endsWith('/rate-limited') ? 429 : 200;
         res.writeHead(status, { 'Content-Type': 'application/json', 'Retry-After': '5' });
         res.write('{"Result":');
@@ -520,22 +522,28 @@ describe('BaseHttpClient', () => {
       await new Promise((resolve) => server.close(resolve));
     });
 
-    function clientWithShortTimeout() {
+    function clientWithShortTimeout(maxRetries: number) {
       return new BaseHttpClient({
         baseUrl,
         accountId: 'testAccount',
         apiKey: 'testKey',
-        timeout: 200,
-        maxRetries: 0,
+        timeout: 1_000,
+        maxRetries,
       });
     }
 
-    it('times out instead of waiting for the body forever', async () => {
-      await expect(clientWithShortTimeout().get('/campaign')).rejects.toThrow(OktopostTimeoutError);
+    it('times out instead of waiting for the body forever, and does not resend', async () => {
+      requests = 0;
+
+      await expect(clientWithShortTimeout(1).get('/campaign')).rejects.toMatchObject({
+        name: 'OktopostTimeoutError',
+        statusCode: 200,
+      });
+      expect(requests).toBe(1);
     });
 
     it('still throws the rate limit of a 429 whose body stalls', async () => {
-      await expect(clientWithShortTimeout().get('/rate-limited')).rejects.toMatchObject({
+      await expect(clientWithShortTimeout(0).get('/rate-limited')).rejects.toMatchObject({
         name: 'OktopostRateLimitError',
         message: 'Too Many Requests',
         retryAfter: 5,
