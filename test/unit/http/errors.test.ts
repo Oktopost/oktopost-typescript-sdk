@@ -6,6 +6,7 @@ import {
   OktopostNotFoundError,
   OktopostRateLimitError,
   OktopostTimeoutError,
+  type OktopostApiErrors,
 } from '../../../src/http/errors.js';
 
 describe('OktopostError', () => {
@@ -67,6 +68,29 @@ describe('OktopostApiError', () => {
       const error = OktopostApiError.fromResponse(500, { Errors: {} });
       expect(error.message).toBe('Unknown API error');
     });
+
+    it('uses the first field error when API.Error is missing', () => {
+      const error = OktopostApiError.fromResponse(400, {
+        Errors: { Name: { Required: 'Name is required' } },
+      });
+      expect(error.message).toBe('Name is required');
+    });
+
+    it('skips a field group that is not an object', () => {
+      const errors = { API: 'Rate limit', Name: { Required: 'Name is required' } };
+      const error = OktopostApiError.fromResponse(400, {
+        Errors: errors as unknown as OktopostApiErrors,
+      });
+      expect(error.message).toBe('Name is required');
+    });
+
+    it('keeps the default message for an Errors list', () => {
+      const errors = [{ Id: 'a', ErrorField: 'Email', ErrorMessage: 'Invalid email' }];
+      const error = OktopostApiError.fromResponse(400, {
+        Errors: errors as unknown as OktopostApiErrors,
+      });
+      expect(error.message).toBe('Unknown API error');
+    });
   });
 });
 
@@ -121,9 +145,43 @@ describe('OktopostRateLimitError', () => {
     expect(error.message).toBe('Rate limit exceeded');
     expect(error.statusCode).toBe(429);
     expect(error.name).toBe('OktopostRateLimitError');
+    expect(error.limit).toBe('burst');
+    expect(error.retryAfter).toBeUndefined();
   });
 
-  it('extends OktopostError', () => {
+  describe('fromResponse', () => {
+    it.each([
+      ['RateLimit', 'plan'],
+      ['BurstLimit', 'burst'],
+      ['UnknownLimit', 'burst'],
+    ])('maps Errors.API.%s to limit %s', (code, limit) => {
+      const error = OktopostRateLimitError.fromResponse(429, {
+        Errors: { API: { [code]: 'Limit reached' } },
+      });
+      expect(error).toMatchObject({ message: 'Limit reached', limit });
+    });
+
+    it.each([
+      ['30', 30],
+      [' 7 ', 7],
+      ['Wed, 25 Nov 2026 12:00:42 GMT', undefined],
+      ['soon', undefined],
+      ['1.5', undefined],
+      ['-1', undefined],
+      ['', undefined],
+      [null, undefined],
+    ])('reads the Retry-After header %j as %j seconds', (header, expected) => {
+      expect(OktopostRateLimitError.fromResponse(429, undefined, header).retryAfter).toBe(expected);
+    });
+
+    it('reads the delay from the Retry-After header', () => {
+      const error = OktopostRateLimitError.fromResponse(429, undefined, '7', 'Too Many Requests');
+      expect(error).toMatchObject({ message: 'Too Many Requests', limit: 'burst', retryAfter: 7 });
+    });
+  });
+
+  it('extends OktopostApiError', () => {
+    expect(new OktopostRateLimitError()).toBeInstanceOf(OktopostApiError);
     expect(new OktopostRateLimitError()).toBeInstanceOf(OktopostError);
   });
 });

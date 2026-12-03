@@ -16,7 +16,7 @@ describe('Oktopost', () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: vi.fn().mockResolvedValue({ Result: true, User: {}, Account: {} }),
+      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
       headers: new Map(),
     });
 
@@ -31,7 +31,7 @@ describe('Oktopost', () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: vi.fn().mockResolvedValue({ Result: true, User: {}, Account: {} }),
+      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
       headers: new Map(),
     });
 
@@ -46,7 +46,7 @@ describe('Oktopost', () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: vi.fn().mockResolvedValue({ Result: true, User: {}, Account: {} }),
+      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
       headers: new Map(),
     });
 
@@ -66,11 +66,11 @@ describe('Oktopost', () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: vi.fn().mockResolvedValue({
+      text: vi.fn().mockResolvedValue(JSON.stringify({
         Result: true,
         User: { Id: '001', Name: 'John', Email: 'john@test.com', LastLogin: '2024-01-01' },
         Account: { Id: '002', Name: 'Acme' },
-      }),
+      })),
       headers: new Map(),
     });
 
@@ -96,7 +96,7 @@ describe('Oktopost', () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: vi.fn().mockResolvedValue({ Result: true }),
+      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true })),
       headers: new Map(),
     });
 
@@ -112,6 +112,40 @@ describe('Oktopost', () => {
 
     expect(onRequest).toHaveBeenCalledTimes(1);
     expect(onResponse).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes maxRateLimitWaitMs to the retry loop', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        text: vi.fn().mockResolvedValue('Too Many Requests'),
+        headers: new Headers({ 'Retry-After': '90' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
+        headers: new Headers(),
+      });
+    const client = new Oktopost({
+      accountId: 'id',
+      apiKey: 'key',
+      fetch,
+      maxRetries: 1,
+      maxRateLimitWaitMs: 90_000,
+    });
+
+    vi.useFakeTimers();
+    try {
+      const promise = client.me();
+      await vi.advanceTimersByTimeAsync(90_000);
+      await promise;
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('uses default timeout and maxRetries', () => {

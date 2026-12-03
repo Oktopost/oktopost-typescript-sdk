@@ -1,3 +1,14 @@
+export type OktopostApiErrors = Record<string, Record<string, string>>;
+
+export type OktopostRateLimitKind = 'plan' | 'burst';
+
+export const BODY_EXCERPT_LENGTH = 200;
+
+const RATE_LIMIT_CODES: ReadonlyArray<readonly [string, OktopostRateLimitKind]> = [
+  ['RateLimit', 'plan'],
+  ['BurstLimit', 'burst'],
+];
+
 export class OktopostError extends Error {
   readonly statusCode?: number;
 
@@ -9,20 +20,60 @@ export class OktopostError extends Error {
   }
 }
 
-export class OktopostApiError extends OktopostError {
-  readonly errors?: Record<string, { Error: string }>;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
-  constructor(message: string, statusCode: number, errors?: Record<string, { Error: string }>) {
+function firstErrorMessage(errors: unknown): string | undefined {
+  if (!isRecord(errors)) {
+    return undefined;
+  }
+  for (const fieldErrors of Object.values(errors)) {
+    if (!isRecord(fieldErrors)) {
+      continue;
+    }
+    for (const message of Object.values(fieldErrors)) {
+      if (typeof message === 'string' && message !== '') {
+        return message;
+      }
+    }
+  }
+  return undefined;
+}
+
+function rateLimitOf(
+  errors: OktopostApiErrors | undefined,
+): { limit: OktopostRateLimitKind; message: string } | undefined {
+  const apiErrors: unknown = errors?.API;
+  if (!isRecord(apiErrors)) {
+    return undefined;
+  }
+  for (const [code, limit] of RATE_LIMIT_CODES) {
+    const message = apiErrors[code];
+    if (typeof message === 'string') {
+      return { limit, message };
+    }
+  }
+  return undefined;
+}
+
+function parseRetryAfter(value: string | null | undefined): number | undefined {
+  const trimmed = value?.trim();
+  return trimmed !== undefined && /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+}
+
+export class OktopostApiError extends OktopostError {
+  readonly errors?: OktopostApiErrors;
+
+  constructor(message: string, statusCode: number, errors?: OktopostApiErrors) {
     super(message, statusCode);
     this.name = 'OktopostApiError';
     this.errors = errors;
   }
 
-  static fromResponse(
-    statusCode: number,
-    data: { Errors?: Record<string, { Error: string }> },
-  ): OktopostApiError {
-    const apiErrorMessage = data.Errors?.API?.Error ?? 'Unknown API error';
+  static fromResponse(statusCode: number, data: { Errors?: OktopostApiErrors }): OktopostApiError {
+    const apiErrorMessage =
+      data.Errors?.API?.Error ?? firstErrorMessage(data.Errors) ?? 'Unknown API error';
     return new OktopostApiError(apiErrorMessage, statusCode, data.Errors);
   }
 }
@@ -48,16 +99,58 @@ export class OktopostNotFoundError extends OktopostApiError {
   }
 }
 
-export class OktopostRateLimitError extends OktopostError {
-  constructor(message: string = 'Rate limit exceeded') {
-    super(message, 429);
+export interface OktopostRateLimitErrorOptions {
+  statusCode?: number;
+  limit?: OktopostRateLimitKind;
+  retryAfter?: number;
+  errors?: OktopostApiErrors;
+}
+
+export class OktopostRateLimitError extends OktopostApiError {
+  /**
+   * `plan`: the per-user API plan limit (`Errors.API.RateLimit`).
+   * `burst`: too many calls in a short time (`Errors.API.BurstLimit`, or a 429 without a known
+   * code): a short block of the user or IP, or the account-wide ceiling.
+   */
+  readonly limit: OktopostRateLimitKind;
+  /** Seconds to wait before retrying, from the `Retry-After` header. */
+  readonly retryAfter?: number;
+
+  constructor(
+    message: string = 'Rate limit exceeded',
+    options: OktopostRateLimitErrorOptions = {},
+  ) {
+    super(message, options.statusCode ?? 429, options.errors);
     this.name = 'OktopostRateLimitError';
+    this.limit = options.limit ?? 'burst';
+    this.retryAfter = options.retryAfter;
+  }
+
+  static fromResponse(
+    statusCode: number,
+    data?: { Errors?: OktopostApiErrors },
+    retryAfterHeader?: string | null,
+    bodyText?: string,
+  ): OktopostRateLimitError {
+    const rateLimit = rateLimitOf(data?.Errors);
+    return new OktopostRateLimitError(
+      rateLimit?.message ||
+        firstErrorMessage(data?.Errors) ||
+        bodyText?.trim().slice(0, BODY_EXCERPT_LENGTH) ||
+        'Too Many Requests',
+      {
+        statusCode,
+        limit: rateLimit?.limit ?? 'burst',
+        retryAfter: parseRetryAfter(retryAfterHeader),
+        errors: data?.Errors,
+      },
+    );
   }
 }
 
 export class OktopostTimeoutError extends OktopostError {
-  constructor(message: string = 'Request timed out') {
-    super(message);
+  constructor(message: string = 'Request timed out', statusCode?: number) {
+    super(message, statusCode);
     this.name = 'OktopostTimeoutError';
   }
 }

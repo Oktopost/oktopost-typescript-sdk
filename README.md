@@ -33,13 +33,14 @@ console.log(campaigns.Items);
 const client = new Oktopost({
   accountId: 'your-account-id',
   apiKey: 'your-api-key',
-  region: 'us',           // 'us' (default) or 'eu'
-  baseUrl: undefined,      // Override base URL for testing
-  timeout: 30_000,         // Request timeout in ms (default: 30s)
-  maxRetries: 3,           // Max retry attempts (default: 3)
-  fetch: customFetch,      // Custom fetch implementation
-  onRequest: (info) => {}, // Debug hook: called before each request
-  onResponse: (info) => {},// Debug hook: called after each response
+  region: 'us',               // 'us' (default) or 'eu'
+  baseUrl: undefined,         // Override base URL for testing
+  timeout: 30_000,            // Request timeout in ms, body included (default: 30s)
+  maxRetries: 3,              // Max retry attempts (default: 3)
+  maxRateLimitWaitMs: 60_000, // Longest Retry-After wait before a retry (default: 60s)
+  fetch: customFetch,         // Custom fetch implementation
+  onRequest: (info) => {},    // Debug hook: called before each request
+  onResponse: (info) => {},   // Debug hook: called after each response
 });
 ```
 
@@ -101,7 +102,9 @@ try {
   } else if (err instanceof OktopostAuthError) {
     console.log('Invalid credentials');
   } else if (err instanceof OktopostRateLimitError) {
-    console.log('Rate limited, retry after cooldown');
+    // limit: 'plan' (your API plan limit) or 'burst' (too many calls in a short time);
+    // retryAfter: seconds to wait, when the API sent Retry-After
+    console.log('Rate limited:', err.limit, err.retryAfter);
   } else if (err instanceof OktopostApiError) {
     console.log('API error:', err.message, err.errors);
   }
@@ -127,9 +130,11 @@ console.log(event.event, event.data);
 
 The SDK includes built-in retry logic and proactive rate limiting:
 
-- **Retries**: Automatically retries on 429 (rate limit) and 5xx (server errors) with exponential backoff
-- **Never retries**: 400, 401, 403, 404 (client errors)
-- **Rate limiting**: Proactively delays requests at 85% of burst limits to prevent the 15-minute lockout
+- **Retries**: Automatically retries 5xx (server errors) with exponential backoff
+- **Rate-limit errors**: A 429 throws `OktopostRateLimitError`. When its `Retry-After` fits `maxRateLimitWaitMs`, the SDK waits and retries; a longer wait (a burst block can last 15 minutes), or no `Retry-After`, throws at once so you decide. `limit` comes from the code in the response: `plan` for the per-user plan limit (`Errors.API.RateLimit`), `burst` for `Errors.API.BurstLimit` or a 429 without a known code
+- **Errors**: The body of a 401, 403, 404 or 429 is read or cancelled before the error is thrown, so the connection is released; a response that is not JSON throws `OktopostError` with up to 200 characters of its body in the message
+- **Never retries**: 400, 401, 403, 404 (client errors), or a timeout after the response headers arrived
+- **Rate limiting**: Proactively delays requests at 85% of the documented limits (60 per second, 120 per 5 seconds) to reduce the risk of the 15-minute lockout; requests sent in parallel count before they go. The throttle counts only this client's requests: other clients, processes or callers on the same account or IP share the API's limits
 
 ## TypeScript
 
