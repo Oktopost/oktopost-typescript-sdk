@@ -1,26 +1,32 @@
 # Changelog
 
-## 1.2.0
+## 2.0.0
 
 Rate limits: honor `Retry-After` and say which limit was hit.
 
+Upgrade before the API answers the plan limit with 429: on any 429, 1.x sleeps 15 minutes before each retry.
+
+### Breaking
+
+- A rate limit no longer sleeps a flat 15 minutes per retry. A 429 is retried only when its `Retry-After` fits `maxRateLimitWaitMs` (default 60 s); a longer `Retry-After`, or none, throws `OktopostRateLimitError` at once.
+- `OktopostRateLimitError` extends `OktopostApiError` (it still extends `OktopostError`) and carries the response's `Errors`. Code that checks `instanceof OktopostApiError` before `instanceof OktopostRateLimitError` now sends rate limits down the first branch: check `OktopostRateLimitError` first.
+- A 429's message comes from the body: the code's text, the first field error, or the plain-text body (up to 200 characters), instead of "Rate limit exceeded".
+- `OktopostApiError.errors`, and the `data` of `OktopostApiError.fromResponse`, are typed `OktopostApiErrors` (`Record<string, Record<string, string>>`) instead of `Record<string, { Error: string }>`. Assigning it to the old type fails, and with `noUncheckedIndexedAccess` `errors.API.Error` is `string | undefined`.
+- `OktopostApiError` without `Errors.API.Error` takes its message from the first field error instead of "Unknown API error" (the plan limit answered with 400 now says "Rate limit exceeded").
+- The response body is read with `text()` instead of `json()`. A custom `fetch` must return a `Response` (or an object with `text()`).
+- `timeout` also bounds reading the response body; it used to stop at the headers, so a body that stalled hung the call. A timeout after the headers arrived throws `OktopostTimeoutError` with the response's `statusCode` and is not retried, since the server already answered.
+- A response body that is not a JSON object throws `OktopostError` "Failed to parse JSON response …" with up to 200 characters of the body. A JSON `null` used to throw a `TypeError`, and a JSON string or number was returned as the result.
+
 ### Added
 
-- `OktopostRateLimitError.limit`, read from the code in the response: `'user'` for the per-user API plan limit (`Errors.API.RateLimit`), `'burst'` for a block after too many calls (`Errors.API.BurstLimit`, or a 429 without a known code, such as a plain-text `Too Many Requests`), `'account'` for the account-wide ceiling (`Errors.API.AccountLimit`, no block).
-- `OktopostRateLimitError.retryAfter` (seconds, from the `Retry-After` header).
+- `OktopostRateLimitError.limit` (`OktopostRateLimitKind`), from the code in the response: `'plan'` for the per-user API plan limit (`Errors.API.RateLimit`), `'burst'` for too many calls in a short time (`Errors.API.BurstLimit`, or a 429 without a known code, such as a plain-text `Too Many Requests`).
+- `OktopostRateLimitError.retryAfter`: seconds from the `Retry-After` header, read as digits only; any other value is ignored.
 - `maxRateLimitWaitMs` client option (default 60 s): the longest `Retry-After` the SDK waits before a retry.
-- Exported types `OktopostApiErrors`, `OktopostRateLimitKind`, `OktopostRateLimitErrorOptions`.
+- Exported types `OktopostApiErrors`, `OktopostRateLimitKind`, `OktopostRateLimitErrorOptions`; `OktopostTimeoutError` takes an optional `statusCode`.
 
 ### Changed
 
-- **Breaking**: A rate limit no longer sleeps a flat 15 minutes per retry. The SDK waits for `Retry-After` up to `maxRateLimitWaitMs`; a longer wait, or a burst block without `Retry-After`, throws `OktopostRateLimitError` at once. The plan limit and the account ceiling without `Retry-After` are retried with backoff.
-- **Breaking**: The per-user plan limit (`Errors.API.RateLimit`), answered with 429 or 400, throws `OktopostRateLimitError` (`limit: 'user'`, `statusCode` of the response) instead of `OktopostApiError` "Unknown API error", and is retried with backoff.
-- **Breaking**: `OktopostRateLimitError` extends `OktopostApiError` (it still extends `OktopostError`) and carries the response's `Errors`; a 429 keeps the body's message. Code that checks `instanceof OktopostApiError` before `instanceof OktopostRateLimitError` now sends rate limits down the first branch: check `OktopostRateLimitError` first.
-- `Retry-After` is read as delta-seconds or an HTTP date (IMF-fixdate); any other value is ignored.
 - The built-in throttle counts a request when it is sent, so parallel requests are counted, and follows the documented limits (60 per second, 120 per 5 seconds, at 85%) instead of 51 per minute.
-- `OktopostApiError` without `Errors.API.Error` takes its message from the first field error instead of "Unknown API error".
-- A response body that is not JSON throws `OktopostError` with up to 200 characters of the body in the message (it used to say only "Failed to parse JSON response").
-- `OktopostApiError.errors` is typed `OktopostApiErrors` (`Record<string, Record<string, string>>`), so codes other than `Error`, such as `API.RateLimit`, type-check.
 
 ### Fixed
 
