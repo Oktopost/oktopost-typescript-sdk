@@ -149,6 +149,24 @@ describe('OktopostRateLimitError', () => {
     expect(error.retryAfter).toBeUndefined();
   });
 
+  describe('fromResponse', () => {
+    it.each([
+      ['RateLimit', 'user'],
+      ['BurstLimit', 'burst'],
+      ['AccountLimit', 'account'],
+    ])('maps Errors.API.%s to limit %s', (code, limit) => {
+      const error = OktopostRateLimitError.fromResponse(429, {
+        Errors: { API: { [code]: 'Limit reached' } },
+      });
+      expect(error).toMatchObject({ message: 'Limit reached', limit });
+    });
+
+    it('reads the delay from the Retry-After header', () => {
+      const error = OktopostRateLimitError.fromResponse(429, undefined, '7', 'Too Many Requests');
+      expect(error).toMatchObject({ message: 'Too Many Requests', limit: 'burst', retryAfter: 7 });
+    });
+  });
+
   it('extends OktopostApiError', () => {
     expect(new OktopostRateLimitError()).toBeInstanceOf(OktopostApiError);
     expect(new OktopostRateLimitError()).toBeInstanceOf(OktopostError);

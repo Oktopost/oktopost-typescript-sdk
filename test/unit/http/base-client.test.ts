@@ -1,5 +1,6 @@
 import { BaseHttpClient } from '../../../src/http/base-client.js';
 import {
+  OktopostError,
   OktopostAuthError,
   OktopostPermissionError,
   OktopostNotFoundError,
@@ -34,13 +35,21 @@ function createClientFull(
 }
 
 function mockFetch(status: number, body: unknown, headers: Record<string, string> = {}) {
-  return vi.fn().mockResolvedValue({
-    ok: status >= 200 && status < 300,
-    status,
-    json: vi.fn().mockResolvedValue(body),
-    text: vi.fn().mockResolvedValue(typeof body === 'string' ? body : JSON.stringify(body)),
-    headers: new Headers(headers),
+  return vi.fn().mockImplementation(async () => response(status, body, headers));
+}
+
+function response(status: number, body: unknown, headers: Record<string, string> = {}) {
+  return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers });
+}
+
+function responseWithTrackedBody(status: number) {
+  const state = { cancelled: false };
+  const body = new ReadableStream({
+    cancel() {
+      state.cancelled = true;
+    },
   });
+  return { state, response: new Response(body, { status }) };
 }
 
 describe('BaseHttpClient', () => {
@@ -51,8 +60,7 @@ describe('BaseHttpClient', () => {
     await client.get('/me');
 
     const [, options] = fetch.mock.calls[0];
-    const expectedAuth =
-      'Basic ' + Buffer.from('testAccount:testKey', 'utf-8').toString('base64');
+    const expectedAuth = 'Basic ' + Buffer.from('testAccount:testKey', 'utf-8').toString('base64');
     expect(options.headers.Authorization).toBe(expectedAuth);
   });
 
@@ -174,25 +182,24 @@ describe('BaseHttpClient', () => {
     expect(options.body).toContain('reason=cleanup');
   });
 
-  it('maps 401 to OktopostAuthError', async () => {
-    const fetch = mockFetch(401, { Result: false });
-    const client = createClient({ fetch });
+  it.each([
+    [401, OktopostAuthError],
+    [403, OktopostPermissionError],
+    [404, OktopostNotFoundError],
+  ])('maps %i to its error and cancels the unread body', async (status, ErrorClass) => {
+    const { state, response: res } = responseWithTrackedBody(status);
+    const client = createClient({ fetch: vi.fn().mockResolvedValue(res) });
 
-    await expect(client.get('/me')).rejects.toThrow(OktopostAuthError);
+    await expect(client.get('/campaign/999')).rejects.toThrow(ErrorClass);
+    expect(state.cancelled).toBe(true);
   });
 
-  it('maps 403 to OktopostPermissionError', async () => {
-    const fetch = mockFetch(403, { Result: false });
-    const client = createClient({ fetch });
+  it('reads the whole body of a 429 before throwing', async () => {
+    const res = response(429, 'Too Many Requests');
+    const client = createClient({ fetch: vi.fn().mockResolvedValue(res) });
 
-    await expect(client.get('/admin')).rejects.toThrow(OktopostPermissionError);
-  });
-
-  it('maps 404 to OktopostNotFoundError', async () => {
-    const fetch = mockFetch(404, { Result: false });
-    const client = createClient({ fetch });
-
-    await expect(client.get('/campaign/999')).rejects.toThrow(OktopostNotFoundError);
+    await expect(client.get('/campaign')).rejects.toThrow(OktopostRateLimitError);
+    expect(res.bodyUsed).toBe(true);
   });
 
   it('maps a plain-text 429 to a burst OktopostRateLimitError with Retry-After', async () => {
@@ -230,6 +237,30 @@ describe('BaseHttpClient', () => {
       message: 'Account blocked',
       limit: 'burst',
       retryAfter: undefined,
+    });
+  });
+
+  it('maps a 429 carrying Errors.API.AccountLimit to an account OktopostRateLimitError', async () => {
+    const errors = { API: { AccountLimit: 'Too many calls for this account' } };
+    const fetch = mockFetch(429, { Result: false, Errors: errors }, { 'Retry-After': '3' });
+    const client = createClient({ fetch });
+
+    await expect(client.get('/campaign')).rejects.toMatchObject({
+      message: 'Too many calls for this account',
+      statusCode: 429,
+      limit: 'account',
+      retryAfter: 3,
+      errors,
+    });
+  });
+
+  it('maps a JSON 429 without a known code to a burst OktopostRateLimitError', async () => {
+    const fetch = mockFetch(429, { Result: false, Errors: { API: { Error: 'Slow down' } } });
+    const client = createClient({ fetch });
+
+    await expect(client.get('/campaign')).rejects.toMatchObject({
+      message: 'Slow down',
+      limit: 'burst',
     });
   });
 
@@ -286,8 +317,8 @@ describe('BaseHttpClient', () => {
   it('retries a rate limit after its Retry-After', async () => {
     const fetch = vi
       .fn()
-      .mockResolvedValueOnce(await mockFetch(429, 'Too Many Requests', { 'Retry-After': '2' })())
-      .mockResolvedValueOnce(await mockFetch(200, { Result: true, Campaigns: [] })());
+      .mockResolvedValueOnce(response(429, 'Too Many Requests', { 'Retry-After': '2' }))
+      .mockResolvedValueOnce(response(200, { Result: true, Campaigns: [] }));
     const client = createClient({ fetch, maxRetries: 1 });
 
     vi.useFakeTimers();
@@ -301,6 +332,29 @@ describe('BaseHttpClient', () => {
       vi.useRealTimers();
     }
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts the start of an unparseable body into the error', async () => {
+    const html = `<html><body>${'Bad gateway '.repeat(30)}</body></html>`;
+    const fetch = mockFetch(502, html);
+    const client = createClient({ fetch });
+
+    const error = await client.get('/campaign').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostError);
+    expect(error).toMatchObject({ statusCode: 502 });
+    expect((error as Error).message).toBe(
+      `Failed to parse JSON response from GET /campaign (status 502): ${html.slice(0, 200)}`,
+    );
+  });
+
+  it('reports an empty unparseable body without an excerpt', async () => {
+    const fetch = mockFetch(200, '');
+    const client = createClient({ fetch });
+
+    await expect(client.get('/campaign')).rejects.toThrow(
+      /^Failed to parse JSON response from GET \/campaign \(status 200\)$/,
+    );
   });
 
   it('handles Result: false in response', async () => {
@@ -317,7 +371,11 @@ describe('BaseHttpClient', () => {
     const fetchFn = vi.fn().mockResolvedValue({
       ok: false,
       status: 500,
-      json: vi.fn().mockResolvedValue({ Result: true, Errors: { API: { Error: 'Server err' } } }),
+      text: vi
+        .fn()
+        .mockResolvedValue(
+          JSON.stringify({ Result: true, Errors: { API: { Error: 'Server err' } } }),
+        ),
       headers: new Map(),
     });
     const client = createClient({ fetch: fetchFn });

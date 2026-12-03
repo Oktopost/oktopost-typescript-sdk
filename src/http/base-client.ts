@@ -9,6 +9,7 @@ import {
   OktopostTimeoutError,
   OktopostNotFoundError,
   OktopostPermissionError,
+  rateLimitOf,
   type OktopostApiErrors,
 } from './errors.js';
 import { SDK_VERSION } from '../version.js';
@@ -120,30 +121,30 @@ export class BaseHttpClient {
         }
 
         if (response.status === 401) {
+          await discardBody(response);
           throw new OktopostAuthError();
         }
 
         if (response.status === 403) {
+          await discardBody(response);
           throw new OktopostPermissionError();
         }
 
         if (response.status === 404) {
+          await discardBody(response);
           throw new OktopostNotFoundError();
         }
 
-        let data: T & {
-          Result?: boolean;
-          Errors?: OktopostApiErrors;
-        };
+        const text = await response.text().catch(() => '');
+        const data = parseJson(text) as
+          | (T & { Result?: boolean; Errors?: OktopostApiErrors })
+          | undefined;
 
-        try {
-          data = (await response.json()) as T & {
-            Result?: boolean;
-            Errors?: OktopostApiErrors;
-          };
-        } catch {
+        if (data === undefined) {
+          const excerpt = text.trim().slice(0, BODY_EXCERPT_LENGTH);
           throw new OktopostError(
-            `Failed to parse JSON response from ${method} ${path} (status ${response.status})`,
+            `Failed to parse JSON response from ${method} ${path} (status ${response.status})` +
+              (excerpt === '' ? '' : `: ${excerpt}`),
             response.status,
           );
         }
@@ -155,7 +156,7 @@ export class BaseHttpClient {
           durationMs,
         });
 
-        if (data.Errors?.API?.RateLimit !== undefined) {
+        if (rateLimitOf(data.Errors) !== undefined) {
           throw OktopostRateLimitError.fromResponse(
             response.status,
             data,
@@ -236,10 +237,20 @@ export class BaseHttpClient {
   }
 }
 
+const BODY_EXCERPT_LENGTH = 200;
+
 function parseJson(text: string): { Errors?: OktopostApiErrors } | undefined {
   try {
-    return JSON.parse(text) as { Errors?: OktopostApiErrors };
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === 'object' && parsed !== null
+      ? (parsed as { Errors?: OktopostApiErrors })
+      : undefined;
   } catch {
     return undefined;
   }
+}
+
+// undici holds the connection until an unread body is consumed or garbage-collected.
+async function discardBody(response: Response): Promise<void> {
+  await response.body?.cancel().catch(() => undefined);
 }

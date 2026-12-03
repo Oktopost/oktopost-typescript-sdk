@@ -102,7 +102,8 @@ try {
   } else if (err instanceof OktopostAuthError) {
     console.log('Invalid credentials');
   } else if (err instanceof OktopostRateLimitError) {
-    // limit: 'user' (your API plan limit) or 'burst' (a short block after too many calls);
+    // limit: 'user' (your API plan limit), 'burst' (a block after too many calls)
+    // or 'account' (the account-wide ceiling, no block);
     // retryAfter: seconds to wait, when the API sent Retry-After
     console.log('Rate limited:', err.limit, err.retryAfter);
   } else if (err instanceof OktopostApiError) {
@@ -131,7 +132,8 @@ console.log(event.event, event.data);
 The SDK includes built-in retry logic and proactive rate limiting:
 
 - **Retries**: Automatically retries 5xx (server errors) with exponential backoff
-- **Rate-limit errors**: Waits for `Retry-After` and retries, up to `maxRateLimitWaitMs`; a longer wait, or a burst block without `Retry-After` (it can last 15 minutes), throws `OktopostRateLimitError` so you decide. The per-user plan limit (`Errors.API.RateLimit`, which the API answers today with a status other than 429) is an `OktopostRateLimitError` with `limit: 'user'` and is retried with backoff
+- **Rate-limit errors**: Waits for `Retry-After` and retries, up to `maxRateLimitWaitMs`; a longer wait, or a burst block without `Retry-After` (it can last 15 minutes), throws `OktopostRateLimitError` so you decide. `limit` comes from the code in the response: `user` for the per-user plan limit (`Errors.API.RateLimit`, which the API answers today with a status other than 429), `account` for the account-wide ceiling (`Errors.API.AccountLimit`), `burst` for `Errors.API.BurstLimit` or a 429 without a known code. Without `Retry-After`, `user` and `account` are retried with backoff
+- **Errors**: The body of a 401, 403, 404 or 429 is read or cancelled before the error is thrown, so the connection is released; a response that is not JSON throws `OktopostError` with up to 200 characters of its body in the message
 - **Never retries**: 400 (other than the plan limit), 401, 403, 404 (client errors)
 - **Rate limiting**: Proactively delays requests at 85% of the documented limits (60 per second, 120 per 5 seconds) to prevent the 15-minute lockout; requests sent in parallel count before they go
 

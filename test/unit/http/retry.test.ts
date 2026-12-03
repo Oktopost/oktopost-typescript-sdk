@@ -43,9 +43,7 @@ describe('retryWithBackoff', () => {
 
   it('does not retry OktopostPermissionError', async () => {
     const fn = vi.fn().mockRejectedValue(new OktopostPermissionError());
-    await expect(retryWithBackoff(fn, { maxRetries: 3 })).rejects.toThrow(
-      OktopostPermissionError,
-    );
+    await expect(retryWithBackoff(fn, { maxRetries: 3 })).rejects.toThrow(OktopostPermissionError);
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
@@ -126,6 +124,19 @@ describe('retryWithBackoff', () => {
       expect(fn).toHaveBeenCalledTimes(2);
     });
 
+    it('retries the account ceiling after a backoff, since it does not block', async () => {
+      const fn = vi
+        .fn()
+        .mockRejectedValueOnce(new OktopostRateLimitError('Too many', { limit: 'account' }))
+        .mockResolvedValue('ok');
+
+      const promise = retryWithBackoff(fn, { maxRetries: 1, baseDelayMs: 1 });
+      await vi.advanceTimersByTimeAsync(1_001);
+
+      await expect(promise).resolves.toBe('ok');
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
     it('backs off the plan limit even past the Retry-After cap', async () => {
       const fn = vi
         .fn()
@@ -153,10 +164,7 @@ describe('retryWithBackoff', () => {
   });
 
   it('retries generic errors', async () => {
-    const fn = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('network failure'))
-      .mockResolvedValue('ok');
+    const fn = vi.fn().mockRejectedValueOnce(new Error('network failure')).mockResolvedValue('ok');
 
     const result = await retryWithBackoff(fn, { maxRetries: 1, baseDelayMs: 1 });
     expect(result).toBe('ok');

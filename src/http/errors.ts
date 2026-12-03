@@ -2,7 +2,13 @@ import { parseRetryAfter } from './retry-after.js';
 
 export type OktopostApiErrors = Record<string, Record<string, string>>;
 
-export type OktopostRateLimitKind = 'user' | 'burst';
+export type OktopostRateLimitKind = 'user' | 'burst' | 'account';
+
+const RATE_LIMIT_CODES: ReadonlyArray<readonly [string, OktopostRateLimitKind]> = [
+  ['RateLimit', 'user'],
+  ['AccountLimit', 'account'],
+  ['BurstLimit', 'burst'],
+];
 
 export class OktopostError extends Error {
   readonly statusCode?: number;
@@ -31,6 +37,22 @@ function firstErrorMessage(errors: unknown): string | undefined {
       if (typeof message === 'string' && message !== '') {
         return message;
       }
+    }
+  }
+  return undefined;
+}
+
+export function rateLimitOf(
+  errors: OktopostApiErrors | undefined,
+): { limit: OktopostRateLimitKind; message: string } | undefined {
+  const apiErrors: unknown = errors?.API;
+  if (!isRecord(apiErrors)) {
+    return undefined;
+  }
+  for (const [code, limit] of RATE_LIMIT_CODES) {
+    const message = apiErrors[code];
+    if (typeof message === 'string') {
+      return { limit, message };
     }
   }
   return undefined;
@@ -81,7 +103,13 @@ export interface OktopostRateLimitErrorOptions {
 }
 
 export class OktopostRateLimitError extends OktopostApiError {
-  /** `user`: the per-user API plan limit; `burst`: a short block after too many calls. */
+  /**
+   * `user`: the per-user API plan limit (`Errors.API.RateLimit`).
+   * `burst`: a block after too many calls in a short time (`Errors.API.BurstLimit`,
+   * or a 429 without a known code).
+   * `account`: the account-wide ceiling on calls in a short time (`Errors.API.AccountLimit`);
+   * it does not block, so a retry soon after can pass.
+   */
   readonly limit: OktopostRateLimitKind;
   /** Seconds to wait before retrying, from the `Retry-After` header. */
   readonly retryAfter?: number;
@@ -102,14 +130,15 @@ export class OktopostRateLimitError extends OktopostApiError {
     retryAfterHeader?: string | null,
     bodyText?: string,
   ): OktopostRateLimitError {
-    const userLimitMessage = data?.Errors?.API?.RateLimit;
+    const rateLimit = rateLimitOf(data?.Errors);
     return new OktopostRateLimitError(
-      userLimitMessage ??
-        firstErrorMessage(data?.Errors) ??
-        (bodyText?.trim() || 'Too Many Requests'),
+      rateLimit?.message ||
+        firstErrorMessage(data?.Errors) ||
+        bodyText?.trim() ||
+        'Too Many Requests',
       {
         statusCode,
-        limit: userLimitMessage === undefined ? 'burst' : 'user',
+        limit: rateLimit?.limit ?? 'burst',
         retryAfter: parseRetryAfter(retryAfterHeader),
         errors: data?.Errors,
       },

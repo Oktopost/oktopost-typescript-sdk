@@ -16,7 +16,7 @@ describe('Oktopost', () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: vi.fn().mockResolvedValue({ Result: true, User: {}, Account: {} }),
+      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
       headers: new Map(),
     });
 
@@ -31,7 +31,7 @@ describe('Oktopost', () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: vi.fn().mockResolvedValue({ Result: true, User: {}, Account: {} }),
+      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
       headers: new Map(),
     });
 
@@ -46,7 +46,7 @@ describe('Oktopost', () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: vi.fn().mockResolvedValue({ Result: true, User: {}, Account: {} }),
+      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
       headers: new Map(),
     });
 
@@ -66,11 +66,11 @@ describe('Oktopost', () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: vi.fn().mockResolvedValue({
+      text: vi.fn().mockResolvedValue(JSON.stringify({
         Result: true,
         User: { Id: '001', Name: 'John', Email: 'john@test.com', LastLogin: '2024-01-01' },
         Account: { Id: '002', Name: 'Acme' },
-      }),
+      })),
       headers: new Map(),
     });
 
@@ -96,7 +96,7 @@ describe('Oktopost', () => {
     const fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: vi.fn().mockResolvedValue({ Result: true }),
+      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true })),
       headers: new Map(),
     });
 
@@ -126,7 +126,7 @@ describe('Oktopost', () => {
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        json: vi.fn().mockResolvedValue({ Result: true, User: {}, Account: {} }),
+        text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
         headers: new Headers(),
       });
     const client = new Oktopost({

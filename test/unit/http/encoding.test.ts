@@ -9,7 +9,7 @@ function createClientWithFetch() {
   const fetch = vi.fn().mockResolvedValue({
     ok: true,
     status: 200,
-    json: vi.fn().mockResolvedValue({ Result: true, Items: [], Total: 0, Item: {}, Post: {}, Tags: [], Users: [] }),
+    text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, Items: [], Total: 0, Item: {}, Post: {}, Tags: [], Users: [] })),
     headers: new Map(),
   });
   const client = new BaseHttpClient({

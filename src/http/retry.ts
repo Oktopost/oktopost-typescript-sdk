@@ -71,7 +71,7 @@ function rateLimitWaitMs(
     const retryAfterMs = error.retryAfter * 1_000;
     return retryAfterMs > maxRateLimitWaitMs ? undefined : retryAfterMs;
   }
-  return error.limit === 'user' ? backoffMs(attempt, baseDelayMs) : undefined;
+  return error.limit === 'burst' ? undefined : backoffMs(attempt, baseDelayMs);
 }
 
 function backoffMs(attempt: number, baseDelayMs: number): number {
