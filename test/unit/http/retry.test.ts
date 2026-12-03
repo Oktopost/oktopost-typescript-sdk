@@ -70,6 +70,19 @@ describe('retryWithBackoff', () => {
       vi.useRealTimers();
     });
 
+    it('waits for a Retry-After equal to the default cap of 60 s', async () => {
+      const fn = vi
+        .fn()
+        .mockRejectedValueOnce(new OktopostRateLimitError('Too Many Requests', { retryAfter: 60 }))
+        .mockResolvedValue('ok');
+
+      const promise = retryWithBackoff(fn, { maxRetries: 1 });
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      await expect(promise).resolves.toBe('ok');
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
     it('waits for Retry-After before retrying', async () => {
       const fn = vi
         .fn()

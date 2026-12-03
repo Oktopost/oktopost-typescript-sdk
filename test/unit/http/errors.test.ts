@@ -153,7 +153,7 @@ describe('OktopostRateLimitError', () => {
     it.each([
       ['RateLimit', 'plan'],
       ['BurstLimit', 'burst'],
-      ['AccountLimit', 'burst'],
+      ['UnknownLimit', 'burst'],
     ])('maps Errors.API.%s to limit %s', (code, limit) => {
       const error = OktopostRateLimitError.fromResponse(429, {
         Errors: { API: { [code]: 'Limit reached' } },

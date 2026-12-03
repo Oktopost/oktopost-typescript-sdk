@@ -293,6 +293,19 @@ describe('BaseHttpClient', () => {
     });
   });
 
+  it('keeps a non-429 Errors.API.RateLimit an OktopostApiError, not a rate limit', async () => {
+    const errors = { API: { RateLimit: 'Rate limit exceeded' } };
+    const fetch = mockFetch(400, { Result: false, Errors: errors });
+    const client = createClient({ fetch, maxRetries: 3 });
+
+    const error = await client.get('/campaign').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostApiError);
+    expect(error).not.toBeInstanceOf(OktopostRateLimitError);
+    expect(error).toMatchObject({ message: 'Rate limit exceeded', statusCode: 400, errors });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('retries a rate limit after its Retry-After', async () => {
     const fetch = vi
       .fn()
