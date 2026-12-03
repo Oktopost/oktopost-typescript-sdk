@@ -105,56 +105,16 @@ describe('retryWithBackoff', () => {
       await expect(promise).resolves.toBe('ok');
     });
 
-    it('throws a burst block without Retry-After, since its length is unknown', async () => {
-      const error = new OktopostRateLimitError();
-      const fn = vi.fn().mockRejectedValue(error);
+    it.each(['plan', 'burst'] as const)(
+      'throws a %s limit without Retry-After at once',
+      async (limit) => {
+        const error = new OktopostRateLimitError('Too Many Requests', { limit });
+        const fn = vi.fn().mockRejectedValue(error);
 
-      await expect(retryWithBackoff(fn, { maxRetries: 3 })).rejects.toBe(error);
-      expect(fn).toHaveBeenCalledTimes(1);
-    });
-
-    it('retries the per-user plan limit after a backoff', async () => {
-      const fn = vi
-        .fn()
-        .mockRejectedValueOnce(new OktopostRateLimitError('Rate limit exceeded', { limit: 'user' }))
-        .mockResolvedValue('ok');
-
-      const promise = retryWithBackoff(fn, { maxRetries: 1, baseDelayMs: 1 });
-      await vi.advanceTimersByTimeAsync(1_001);
-
-      await expect(promise).resolves.toBe('ok');
-      expect(fn).toHaveBeenCalledTimes(2);
-    });
-
-    it('retries the account ceiling after a backoff, since it does not block', async () => {
-      const fn = vi
-        .fn()
-        .mockRejectedValueOnce(new OktopostRateLimitError('Too many', { limit: 'account' }))
-        .mockResolvedValue('ok');
-
-      const promise = retryWithBackoff(fn, { maxRetries: 1, baseDelayMs: 1 });
-      await vi.advanceTimersByTimeAsync(1_001);
-
-      await expect(promise).resolves.toBe('ok');
-      expect(fn).toHaveBeenCalledTimes(2);
-    });
-
-    it('backs off the plan limit even past the Retry-After cap', async () => {
-      const fn = vi
-        .fn()
-        .mockRejectedValueOnce(new OktopostRateLimitError('Rate limit exceeded', { limit: 'user' }))
-        .mockResolvedValue('ok');
-
-      const promise = retryWithBackoff(fn, {
-        maxRetries: 1,
-        baseDelayMs: 1_000,
-        maxRateLimitWaitMs: 500,
-      });
-      await vi.advanceTimersByTimeAsync(2_000);
-
-      await expect(promise).resolves.toBe('ok');
-      expect(fn).toHaveBeenCalledTimes(2);
-    });
+        await expect(retryWithBackoff(fn, { maxRetries: 3 })).rejects.toBe(error);
+        expect(fn).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('throws at once with maxRetries 0, even when Retry-After fits the cap', async () => {
       const error = new OktopostRateLimitError('Too Many Requests', { retryAfter: 1 });

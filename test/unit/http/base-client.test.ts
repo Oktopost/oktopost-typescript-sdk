@@ -253,20 +253,6 @@ describe('BaseHttpClient', () => {
     });
   });
 
-  it('maps a 429 with Errors.API.AccountLimit to an account OktopostRateLimitError', async () => {
-    const errors = { API: { AccountLimit: 'Too many calls for this account' } };
-    const fetch = mockFetch(429, { Result: false, Errors: errors }, { 'Retry-After': '3' });
-    const client = createClient({ fetch });
-
-    await expect(client.get('/campaign')).rejects.toMatchObject({
-      message: 'Too many calls for this account',
-      statusCode: 429,
-      limit: 'account',
-      retryAfter: 3,
-      errors,
-    });
-  });
-
   it('maps a JSON 429 without a known code to a burst OktopostRateLimitError', async () => {
     const fetch = mockFetch(429, { Result: false, Errors: { API: { Error: 'Slow down' } } });
     const client = createClient({ fetch });
@@ -277,15 +263,16 @@ describe('BaseHttpClient', () => {
     });
   });
 
-  it('maps a 429 carrying Errors.API.RateLimit to a user OktopostRateLimitError', async () => {
+  it('maps a 429 carrying Errors.API.RateLimit to a plan OktopostRateLimitError', async () => {
     const errors = { API: { RateLimit: 'Rate limit exceeded' } };
-    const fetch = mockFetch(429, { Result: false, Errors: errors });
+    const fetch = mockFetch(429, { Result: false, Errors: errors }, { 'Retry-After': '3725' });
     const client = createClient({ fetch });
 
     await expect(client.get('/campaign')).rejects.toMatchObject({
       message: 'Rate limit exceeded',
       statusCode: 429,
-      limit: 'user',
+      limit: 'plan',
+      retryAfter: 3725,
       errors,
     });
   });
@@ -303,27 +290,6 @@ describe('BaseHttpClient', () => {
       message: 'Too Many Requests',
       statusCode: 429,
       limit: 'burst',
-    });
-  });
-
-  it('maps a non-429 Errors.API.RateLimit to a user OktopostRateLimitError', async () => {
-    const errors = { API: { RateLimit: 'Rate limit exceeded' } };
-    const fetch = mockFetch(400, {
-      Result: false,
-      Errors: errors,
-      Codes: { API: { RateLimit: -1 } },
-    });
-    const client = createClient({ fetch });
-
-    const error = await client.get('/campaign').catch((e: unknown) => e);
-
-    expect(error).toBeInstanceOf(OktopostRateLimitError);
-    expect(error).toBeInstanceOf(OktopostApiError);
-    expect(error).toMatchObject({
-      message: 'Rate limit exceeded',
-      statusCode: 400,
-      limit: 'user',
-      errors,
     });
   });
 

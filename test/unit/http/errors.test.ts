@@ -151,14 +151,27 @@ describe('OktopostRateLimitError', () => {
 
   describe('fromResponse', () => {
     it.each([
-      ['RateLimit', 'user'],
+      ['RateLimit', 'plan'],
       ['BurstLimit', 'burst'],
-      ['AccountLimit', 'account'],
+      ['AccountLimit', 'burst'],
     ])('maps Errors.API.%s to limit %s', (code, limit) => {
       const error = OktopostRateLimitError.fromResponse(429, {
         Errors: { API: { [code]: 'Limit reached' } },
       });
       expect(error).toMatchObject({ message: 'Limit reached', limit });
+    });
+
+    it.each([
+      ['30', 30],
+      [' 7 ', 7],
+      ['Wed, 25 Nov 2026 12:00:42 GMT', undefined],
+      ['soon', undefined],
+      ['1.5', undefined],
+      ['-1', undefined],
+      ['', undefined],
+      [null, undefined],
+    ])('reads the Retry-After header %j as %j seconds', (header, expected) => {
+      expect(OktopostRateLimitError.fromResponse(429, undefined, header).retryAfter).toBe(expected);
     });
 
     it('reads the delay from the Retry-After header', () => {

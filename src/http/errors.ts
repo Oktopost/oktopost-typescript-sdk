@@ -1,14 +1,11 @@
-import { parseRetryAfter } from './retry-after.js';
-
 export type OktopostApiErrors = Record<string, Record<string, string>>;
 
-export type OktopostRateLimitKind = 'user' | 'burst' | 'account';
+export type OktopostRateLimitKind = 'plan' | 'burst';
 
 export const BODY_EXCERPT_LENGTH = 200;
 
 const RATE_LIMIT_CODES: ReadonlyArray<readonly [string, OktopostRateLimitKind]> = [
-  ['RateLimit', 'user'],
-  ['AccountLimit', 'account'],
+  ['RateLimit', 'plan'],
   ['BurstLimit', 'burst'],
 ];
 
@@ -44,7 +41,7 @@ function firstErrorMessage(errors: unknown): string | undefined {
   return undefined;
 }
 
-export function rateLimitOf(
+function rateLimitOf(
   errors: OktopostApiErrors | undefined,
 ): { limit: OktopostRateLimitKind; message: string } | undefined {
   const apiErrors: unknown = errors?.API;
@@ -58,6 +55,11 @@ export function rateLimitOf(
     }
   }
   return undefined;
+}
+
+function parseRetryAfter(value: string | null | undefined): number | undefined {
+  const trimmed = value?.trim();
+  return trimmed !== undefined && /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
 }
 
 export class OktopostApiError extends OktopostError {
@@ -106,11 +108,9 @@ export interface OktopostRateLimitErrorOptions {
 
 export class OktopostRateLimitError extends OktopostApiError {
   /**
-   * `user`: the per-user API plan limit (`Errors.API.RateLimit`).
-   * `burst`: a block after too many calls in a short time (`Errors.API.BurstLimit`,
-   * or a 429 without a known code).
-   * `account`: the account-wide ceiling on calls in a short time (`Errors.API.AccountLimit`);
-   * it does not block, so a retry soon after can pass.
+   * `plan`: the per-user API plan limit (`Errors.API.RateLimit`).
+   * `burst`: too many calls in a short time (`Errors.API.BurstLimit`, or a 429 without a known
+   * code): a short block of the user or IP, or the account-wide ceiling.
    */
   readonly limit: OktopostRateLimitKind;
   /** Seconds to wait before retrying, from the `Retry-After` header. */

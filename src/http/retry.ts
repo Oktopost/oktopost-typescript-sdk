@@ -43,7 +43,7 @@ export async function retryWithBackoff<T>(fn: () => Promise<T>, config: RetryCon
       }
 
       if (error instanceof OktopostRateLimitError) {
-        const waitMs = rateLimitWaitMs(error, attempt + 1, baseDelayMs, maxRateLimitWaitMs);
+        const waitMs = rateLimitWaitMs(error, maxRateLimitWaitMs);
         if (attempt >= maxRetries || waitMs === undefined) {
           throw error;
         }
@@ -70,15 +70,13 @@ export async function retryWithBackoff<T>(fn: () => Promise<T>, config: RetryCon
 
 function rateLimitWaitMs(
   error: OktopostRateLimitError,
-  attempt: number,
-  baseDelayMs: number,
   maxRateLimitWaitMs: number,
 ): number | undefined {
-  if (error.retryAfter !== undefined) {
-    const retryAfterMs = error.retryAfter * 1_000;
-    return retryAfterMs > maxRateLimitWaitMs ? undefined : retryAfterMs;
+  if (error.retryAfter === undefined) {
+    return undefined;
   }
-  return error.limit === 'burst' ? undefined : backoffMs(attempt, baseDelayMs);
+  const retryAfterMs = error.retryAfter * 1_000;
+  return retryAfterMs > maxRateLimitWaitMs ? undefined : retryAfterMs;
 }
 
 function backoffMs(attempt: number, baseDelayMs: number): number {

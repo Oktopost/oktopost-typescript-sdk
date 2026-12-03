@@ -9,7 +9,6 @@ import {
   OktopostTimeoutError,
   OktopostNotFoundError,
   OktopostPermissionError,
-  rateLimitOf,
   BODY_EXCERPT_LENGTH,
   type OktopostApiErrors,
 } from './errors.js';
@@ -187,14 +186,6 @@ export class BaseHttpClient {
       body: data,
       durationMs,
     });
-
-    if (rateLimitOf(data.Errors) !== undefined) {
-      throw OktopostRateLimitError.fromResponse(
-        response.status,
-        data,
-        response.headers.get('retry-after'),
-      );
-    }
 
     if (data.Result === false) {
       throw OktopostApiError.fromResponse(response.status, data);
