@@ -10,6 +10,7 @@ import {
   OktopostNotFoundError,
   OktopostPermissionError,
   rateLimitOf,
+  BODY_EXCERPT_LENGTH,
   type OktopostApiErrors,
 } from './errors.js';
 import { SDK_VERSION } from '../version.js';
@@ -98,92 +99,122 @@ export class BaseHttpClient {
           body: encodedBody,
         });
 
-        let response: Response;
+        const timeoutError = () =>
+          new OktopostTimeoutError(
+            `Request to ${method} ${path} timed out after ${this.config.timeout}ms`,
+          );
         const startTime = Date.now();
 
         try {
-          response = await this.fetchFn(url, fetchOptions);
-        } catch (error) {
-          clearTimeout(timeoutId);
-          if (error instanceof DOMException && error.name === 'AbortError') {
-            throw new OktopostTimeoutError(
-              `Request to ${method} ${path} timed out after ${this.config.timeout}ms`,
-            );
+          let response: Response;
+          try {
+            response = await this.fetchFn(url, fetchOptions);
+          } catch (error) {
+            if (error instanceof DOMException && error.name === 'AbortError') {
+              throw timeoutError();
+            }
+            throw error;
           }
-          throw error;
-        }
 
-        clearTimeout(timeoutId);
-        const durationMs = Date.now() - startTime;
-
-        if (response.status === 429) {
-          throw await this.readRateLimitError(response);
-        }
-
-        if (response.status === 401) {
-          await discardBody(response);
-          throw new OktopostAuthError();
-        }
-
-        if (response.status === 403) {
-          await discardBody(response);
-          throw new OktopostPermissionError();
-        }
-
-        if (response.status === 404) {
-          await discardBody(response);
-          throw new OktopostNotFoundError();
-        }
-
-        const text = await response.text().catch(() => '');
-        const data = parseJson(text) as
-          | (T & { Result?: boolean; Errors?: OktopostApiErrors })
-          | undefined;
-
-        if (data === undefined) {
-          const excerpt = text.trim().slice(0, BODY_EXCERPT_LENGTH);
-          throw new OktopostError(
-            `Failed to parse JSON response from ${method} ${path} (status ${response.status})` +
-              (excerpt === '' ? '' : `: ${excerpt}`),
-            response.status,
+          return await this.handleResponse<T>(
+            response,
+            method,
+            path,
+            Date.now() - startTime,
+            async () => {
+              try {
+                return await response.text();
+              } catch {
+                if (controller.signal.aborted) {
+                  throw timeoutError();
+                }
+                return '';
+              }
+            },
           );
+        } finally {
+          clearTimeout(timeoutId);
         }
-
-        this.config.onResponse?.({
-          status: response.status,
-          headers: Object.fromEntries(response.headers.entries()),
-          body: data,
-          durationMs,
-        });
-
-        if (rateLimitOf(data.Errors) !== undefined) {
-          throw OktopostRateLimitError.fromResponse(
-            response.status,
-            data,
-            response.headers.get('retry-after'),
-          );
-        }
-
-        if (data.Result === false) {
-          throw OktopostApiError.fromResponse(response.status, data);
-        }
-
-        if (!response.ok) {
-          throw new OktopostApiError(
-            `Request failed with status ${response.status}`,
-            response.status,
-            data.Errors,
-          );
-        }
-
-        return data;
       },
       { maxRetries: this.config.maxRetries, maxRateLimitWaitMs: this.config.maxRateLimitWaitMs },
     );
   }
 
-  private async readRateLimitError(response: Response): Promise<OktopostRateLimitError> {
-    const text = await response.text().catch(() => '');
+  private async handleResponse<T>(
+    response: Response,
+    method: string,
+    path: string,
+    durationMs: number,
+    readBody: () => Promise<string>,
+  ): Promise<T> {
+    if (response.status === 429) {
+      throw await this.readRateLimitError(response, readBody);
+    }
+
+    if (response.status === 401) {
+      await discardBody(response);
+      throw new OktopostAuthError();
+    }
+
+    if (response.status === 403) {
+      await discardBody(response);
+      throw new OktopostPermissionError();
+    }
+
+    if (response.status === 404) {
+      await discardBody(response);
+      throw new OktopostNotFoundError();
+    }
+
+    const text = await readBody();
+    const data = parseJson(text) as
+      | (T & { Result?: boolean; Errors?: OktopostApiErrors })
+      | undefined;
+
+    if (data === undefined) {
+      const excerpt = text.trim().slice(0, BODY_EXCERPT_LENGTH);
+      throw new OktopostError(
+        `Failed to parse JSON response from ${method} ${path} (status ${response.status})` +
+          (excerpt === '' ? '' : `: ${excerpt}`),
+        response.status,
+      );
+    }
+
+    this.config.onResponse?.({
+      status: response.status,
+      headers: Object.fromEntries(response.headers.entries()),
+      body: data,
+      durationMs,
+    });
+
+    if (rateLimitOf(data.Errors) !== undefined) {
+      throw OktopostRateLimitError.fromResponse(
+        response.status,
+        data,
+        response.headers.get('retry-after'),
+      );
+    }
+
+    if (data.Result === false) {
+      throw OktopostApiError.fromResponse(response.status, data);
+    }
+
+    if (!response.ok) {
+      throw new OktopostApiError(
+        `Request failed with status ${response.status}`,
+        response.status,
+        data.Errors,
+      );
+    }
+
+    return data;
+  }
+
+  private async readRateLimitError(
+    response: Response,
+    readBody: () => Promise<string>,
+  ): Promise<OktopostRateLimitError> {
+    const text = await readBody().catch(() => '');
     return OktopostRateLimitError.fromResponse(
       response.status,
       parseJson(text),
@@ -236,8 +267,6 @@ export class BaseHttpClient {
     params.append(key, String(value));
   }
 }
-
-const BODY_EXCERPT_LENGTH = 200;
 
 function parseJson(text: string): { Errors?: OktopostApiErrors } | undefined {
   try {

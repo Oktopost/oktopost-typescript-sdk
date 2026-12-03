@@ -1,3 +1,5 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { BaseHttpClient } from '../../../src/http/base-client.js';
 import {
   OktopostError,
@@ -60,7 +62,8 @@ describe('BaseHttpClient', () => {
     await client.get('/me');
 
     const [, options] = fetch.mock.calls[0];
-    const expectedAuth = 'Basic ' + Buffer.from('testAccount:testKey', 'utf-8').toString('base64');
+    const expectedAuth =
+      'Basic ' + Buffer.from('testAccount:testKey', 'utf-8').toString('base64');
     expect(options.headers.Authorization).toBe(expectedAuth);
   });
 
@@ -226,6 +229,16 @@ describe('BaseHttpClient', () => {
     });
   });
 
+  it('caps the message taken from a plain-text 429 body', async () => {
+    const page = `<html>${'Rate limited by the proxy. '.repeat(20)}</html>`;
+    const client = createClient({ fetch: mockFetch(429, page) });
+
+    await expect(client.get('/campaign')).rejects.toMatchObject({
+      message: page.slice(0, 200),
+      limit: 'burst',
+    });
+  });
+
   it('reads the message of a JSON 429 body', async () => {
     const fetch = mockFetch(429, {
       Result: false,
@@ -240,7 +253,7 @@ describe('BaseHttpClient', () => {
     });
   });
 
-  it('maps a 429 carrying Errors.API.AccountLimit to an account OktopostRateLimitError', async () => {
+  it('maps a 429 with Errors.API.AccountLimit to an account OktopostRateLimitError', async () => {
     const errors = { API: { AccountLimit: 'Too many calls for this account' } };
     const fetch = mockFetch(429, { Result: false, Errors: errors }, { 'Retry-After': '3' });
     const client = createClient({ fetch });
@@ -333,6 +346,21 @@ describe('BaseHttpClient', () => {
     }
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+
+  it.each(['null', '"text"', '42'])(
+    'throws the parse error for the JSON %s, which is not an object',
+    async (body) => {
+      const client = createClient({ fetch: mockFetch(200, body) });
+
+      const error = await client.get('/campaign').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OktopostError);
+      expect(error).toMatchObject({
+        statusCode: 200,
+        message: `Failed to parse JSON response from GET /campaign (status 200): ${body}`,
+      });
+    },
+  );
 
   it('puts the start of an unparseable body into the error', async () => {
     const html = `<html><body>${'Bad gateway '.repeat(30)}</body></html>`;
@@ -471,5 +499,47 @@ describe('BaseHttpClient', () => {
     const client = createClient({ fetch });
 
     await expect(client.get('/test')).rejects.toThrow(DOMException);
+  });
+
+  describe('a body that stalls after the headers', () => {
+    let server: Server;
+    let baseUrl: string;
+
+    beforeAll(async () => {
+      server = createServer((req, res) => {
+        const status = req.url?.endsWith('/rate-limited') ? 429 : 200;
+        res.writeHead(status, { 'Content-Type': 'application/json', 'Retry-After': '5' });
+        res.write('{"Result":');
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    });
+
+    afterAll(async () => {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    });
+
+    function clientWithShortTimeout() {
+      return new BaseHttpClient({
+        baseUrl,
+        accountId: 'testAccount',
+        apiKey: 'testKey',
+        timeout: 200,
+        maxRetries: 0,
+      });
+    }
+
+    it('times out instead of waiting for the body forever', async () => {
+      await expect(clientWithShortTimeout().get('/campaign')).rejects.toThrow(OktopostTimeoutError);
+    });
+
+    it('still throws the rate limit of a 429 whose body stalls', async () => {
+      await expect(clientWithShortTimeout().get('/rate-limited')).rejects.toMatchObject({
+        name: 'OktopostRateLimitError',
+        message: 'Too Many Requests',
+        retryAfter: 5,
+      });
+    });
   });
 });

@@ -4,6 +4,8 @@ export type OktopostApiErrors = Record<string, Record<string, string>>;
 
 export type OktopostRateLimitKind = 'user' | 'burst' | 'account';
 
+export const BODY_EXCERPT_LENGTH = 200;
+
 const RATE_LIMIT_CODES: ReadonlyArray<readonly [string, OktopostRateLimitKind]> = [
   ['RateLimit', 'user'],
   ['AccountLimit', 'account'],
@@ -134,7 +136,7 @@ export class OktopostRateLimitError extends OktopostApiError {
     return new OktopostRateLimitError(
       rateLimit?.message ||
         firstErrorMessage(data?.Errors) ||
-        bodyText?.trim() ||
+        bodyText?.trim().slice(0, BODY_EXCERPT_LENGTH) ||
         'Too Many Requests',
       {
         statusCode,
