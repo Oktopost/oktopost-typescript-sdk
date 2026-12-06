@@ -130,9 +130,9 @@ console.log(event.event, event.data);
 
 ## Retry & Rate Limiting
 
-- **429 responses**: The SDK retries when retries remain and `Retry-After` fits `maxRateLimitWaitMs`, even if reading the body times out. Otherwise it throws `OktopostRateLimitError`. The error's `limit` is `plan` for `Errors.API.RateLimit` and `burst` for other 429s.
-- **Other responses**: The SDK retries network errors and 5xx with exponential backoff, and a GET whose body could not be read (timeout or a dropped connection). Otherwise it never sends a request again after an answer below 500 (other than 429), so a POST that got a 2xx with an unreadable body is not repeated. An error thrown by `onResponse` is wrapped in `OktopostError` and follows the same rules. JSON parse errors include up to 200 characters of the body.
-- **Client throttle**: Each SDK client reserves slots for parallel requests at 85% of 60 requests per second and 120 per 5 seconds. Other clients sharing the same account or IP also count toward the server's limits.
+- **429 responses**: The SDK retries when retries remain and `Retry-After` fits `maxRateLimitWaitMs`, even if reading the body times out. Otherwise it throws `OktopostRateLimitError`. The error's `limit` is `plan` for `Errors.API.RateLimit` (the plan's quota, or its calls per second with `retryAfter` 1) and `burst` for other 429s.
+- **Other responses**: The SDK retries a 5xx with exponential backoff. A request that got no answer (a timeout before the headers or a network error) is retried only for a GET, or when the connection was never opened, so a POST the server may still be running is not sent twice. After an answer below 500 (other than 429) it sends nothing again, except a GET whose 2xx or 3xx body could not be read. An error thrown by `onRequest` or `onResponse` is wrapped in `OktopostHookError` and never retried. JSON parse errors include up to 200 characters of the body.
+- **Client throttle**: Each SDK client lets its requests through, parallel ones included, in the order they ask: one every 20 ms (at most 50 per second, below 85% of the API's 60) and at most 102 in 6 s (85% of 120 per 5 seconds, with 1 s to spare for network delay). Other clients sharing the same account or IP also count toward the server's limits.
 
 ## TypeScript
 
