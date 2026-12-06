@@ -9,7 +9,8 @@ import {
   OktopostTimeoutError,
   OktopostNotFoundError,
   OktopostPermissionError,
-  ResponseBodyReadError,
+  OktopostResponseBodyError,
+  OktopostHookError,
   BODY_EXCERPT_LENGTH,
   type OktopostApiErrors,
 } from './errors.js';
@@ -91,12 +92,23 @@ export class BaseHttpClient {
           fetchOptions.body = encodedBody;
         }
 
-        this.config.onRequest?.({
-          method,
-          url,
-          headers: { ...headers },
-          body: encodedBody,
-        });
+        try {
+          this.config.onRequest?.({
+            method,
+            url,
+            headers: { ...headers },
+            body: encodedBody,
+          });
+        } catch (error) {
+          throw new OktopostHookError(
+            'onRequest',
+            `The onRequest hook failed for ${method} ${path}`,
+            undefined,
+            {
+              cause: error,
+            },
+          );
+        }
 
         const startTime = Date.now();
         const timeoutId = setTimeout(() => controller.abort(), this.config.timeout);
@@ -106,8 +118,8 @@ export class BaseHttpClient {
           try {
             response = await this.fetchFn(url, fetchOptions);
           } catch (error) {
-            if (error instanceof DOMException && error.name === 'AbortError') {
-              throw this.timeoutError(method, path);
+            if (controller.signal.aborted) {
+              throw this.timeoutError(method, path, undefined, error);
             }
             throw error;
           }
@@ -159,8 +171,8 @@ export class BaseHttpClient {
     } catch (error) {
       if (response.status !== 429) {
         throw signal.aborted
-          ? this.timeoutError(method, path, response.status)
-          : new ResponseBodyReadError(
+          ? this.timeoutError(method, path, response.status, error)
+          : new OktopostResponseBodyError(
               `Failed to read the response body of ${method} ${path} (status ${response.status})`,
               response.status,
               { cause: error },
@@ -191,19 +203,33 @@ export class BaseHttpClient {
       );
     }
 
-    try {
-      this.config.onResponse?.({
-        status: response.status,
-        headers: Object.fromEntries(response.headers.entries()),
-        body: data,
-        durationMs,
-      });
-    } catch (error) {
-      throw new OktopostError(
-        `The onResponse hook failed for ${method} ${path} (status ${response.status})`,
-        response.status,
-        { cause: error },
-      );
+    const { onResponse } = this.config;
+    if (onResponse) {
+      let info: OktopostResponseInfo;
+      try {
+        info = {
+          status: response.status,
+          headers: Object.fromEntries(response.headers.entries()),
+          body: data,
+          durationMs,
+        };
+      } catch (error) {
+        throw new OktopostError(
+          `Failed to read the response headers of ${method} ${path} (status ${response.status})`,
+          response.status,
+          { cause: error },
+        );
+      }
+      try {
+        onResponse(info);
+      } catch (error) {
+        throw new OktopostHookError(
+          'onResponse',
+          `The onResponse hook failed for ${method} ${path} (status ${response.status})`,
+          response.status,
+          { cause: error },
+        );
+      }
     }
 
     if (data.Result === false) {
@@ -221,10 +247,16 @@ export class BaseHttpClient {
     return data;
   }
 
-  private timeoutError(method: string, path: string, statusCode?: number): OktopostTimeoutError {
+  private timeoutError(
+    method: string,
+    path: string,
+    statusCode: number | undefined,
+    cause: unknown,
+  ): OktopostTimeoutError {
     return new OktopostTimeoutError(
       `Request to ${method} ${path} timed out after ${this.config.timeout}ms`,
       statusCode,
+      { cause },
     );
   }
 
@@ -286,5 +318,7 @@ function parseJson(text: string): { Errors?: OktopostApiErrors } | undefined {
 
 // undici holds the connection until an unread body is consumed or garbage-collected.
 async function discardBody(response: Response): Promise<void> {
-  await response.body?.cancel().catch(() => undefined);
+  await Promise.resolve()
+    .then(() => response.body?.cancel?.())
+    .catch(() => undefined);
 }

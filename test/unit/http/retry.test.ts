@@ -7,6 +7,8 @@ import {
   OktopostRateLimitError,
   OktopostError,
   OktopostTimeoutError,
+  OktopostResponseBodyError,
+  OktopostHookError,
 } from '../../../src/http/errors.js';
 
 describe('retryWithBackoff', () => {
@@ -45,9 +47,7 @@ describe('retryWithBackoff', () => {
 
   it('does not retry OktopostPermissionError', async () => {
     const fn = vi.fn().mockRejectedValue(new OktopostPermissionError());
-    await expect(retryWithBackoff(fn, { maxRetries: 3 })).rejects.toThrow(
-      OktopostPermissionError,
-    );
+    await expect(retryWithBackoff(fn, { maxRetries: 3 })).rejects.toThrow(OktopostPermissionError);
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
@@ -100,6 +100,21 @@ describe('retryWithBackoff', () => {
       ).resolves.toBe('ok');
       expect(fn).toHaveBeenCalledTimes(2);
     });
+
+    it.each([
+      ['timed out', () => new OktopostTimeoutError('Request timed out', 400)],
+      ['failed to read', () => new OktopostResponseBodyError('Failed to read', 409)],
+    ])(
+      'is not resent after a 4xx whose body %s, even when idempotent',
+      async (_case, makeError) => {
+        const error = makeError();
+        const fn = vi.fn().mockRejectedValue(error);
+        await expect(
+          retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1, idempotent: true }),
+        ).rejects.toBe(error);
+        expect(fn).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 
   describe('rate limits', () => {
@@ -194,15 +209,58 @@ describe('retryWithBackoff', () => {
     });
   });
 
-  it('retries generic errors', async () => {
-    const fn = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('network failure'))
-      .mockResolvedValue('ok');
+  describe('a request that got no answer', () => {
+    const networkError = (code: string) =>
+      new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) });
 
-    const result = await retryWithBackoff(fn, { maxRetries: 1, baseDelayMs: 1 });
-    expect(result).toBe('ok');
-    expect(fn).toHaveBeenCalledTimes(2);
+    const noAnswer = [
+      ['a timeout before the headers', () => new OktopostTimeoutError('Request timed out')],
+      ['a dropped connection', () => networkError('UND_ERR_SOCKET')],
+      ['an unknown error', () => new Error('network failure')],
+    ] as const;
+
+    it.each(noAnswer)('is resent after %s when idempotent', async (_case, makeError) => {
+      const fn = vi.fn().mockRejectedValueOnce(makeError()).mockResolvedValue('ok');
+      await expect(
+        retryWithBackoff(fn, { maxRetries: 1, baseDelayMs: 1, idempotent: true }),
+      ).resolves.toBe('ok');
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(noAnswer)('is not resent after %s when not idempotent', async (_case, makeError) => {
+      const error = makeError();
+      const fn = vi.fn().mockRejectedValue(error);
+      await expect(retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1 })).rejects.toBe(error);
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT'])(
+      'is resent for any method when the connection was never opened (%s)',
+      async (code) => {
+        const fn = vi.fn().mockRejectedValueOnce(networkError(code)).mockResolvedValue('ok');
+        await expect(retryWithBackoff(fn, { maxRetries: 1, baseDelayMs: 1 })).resolves.toBe('ok');
+        expect(fn).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('reads the code from an error that carries it itself', async () => {
+      const error = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+      const fn = vi.fn().mockRejectedValueOnce(error).mockResolvedValue('ok');
+      await expect(retryWithBackoff(fn, { maxRetries: 1, baseDelayMs: 1 })).resolves.toBe('ok');
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it.each([
+    ['onRequest', undefined],
+    ['onResponse', 503],
+  ] as const)('never resends after the %s hook failed', async (hook, statusCode) => {
+    const error = new OktopostHookError(hook, 'The hook failed', statusCode);
+    const fn = vi.fn().mockRejectedValue(error);
+    await expect(
+      retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1, idempotent: true }),
+    ).rejects.toBe(error);
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 
   it('uses default baseDelayMs when not specified', async () => {

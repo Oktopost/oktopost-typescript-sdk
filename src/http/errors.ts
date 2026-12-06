@@ -110,9 +110,11 @@ export interface OktopostRateLimitErrorOptions {
 
 export class OktopostRateLimitError extends OktopostApiError {
   /**
-   * `plan`: the per-user API plan limit (`Errors.API.RateLimit`).
+   * `plan`: the user's API plan (`Errors.API.RateLimit`), either its quota for the period or its
+   * calls per second; `retryAfter` is 1 for the per-second rate and the time until the quota
+   * resets otherwise.
    * `burst`: too many calls in a short time (`Errors.API.BurstLimit`, or a 429 without a known
-   * code): a short block of the user or IP, or the account-wide ceiling.
+   * code): a block of the user or IP, or the account-wide ceiling.
    */
   readonly limit: OktopostRateLimitKind;
   /** Seconds to wait before retrying, from the `Retry-After` header. */
@@ -151,10 +153,36 @@ export class OktopostRateLimitError extends OktopostApiError {
 }
 
 export class OktopostTimeoutError extends OktopostError {
-  constructor(message: string = 'Request timed out', statusCode?: number) {
-    super(message, statusCode);
+  constructor(
+    message: string = 'Request timed out',
+    statusCode?: number,
+    options?: { cause?: unknown },
+  ) {
+    super(message, statusCode, options);
     this.name = 'OktopostTimeoutError';
   }
 }
 
-export class ResponseBodyReadError extends OktopostError {}
+export class OktopostResponseBodyError extends OktopostError {
+  constructor(message: string, statusCode: number, options?: { cause?: unknown }) {
+    super(message, statusCode, options);
+    this.name = 'OktopostResponseBodyError';
+  }
+}
+
+export type OktopostHook = 'onRequest' | 'onResponse';
+
+export class OktopostHookError extends OktopostError {
+  readonly hook: OktopostHook;
+
+  constructor(
+    hook: OktopostHook,
+    message: string,
+    statusCode?: number,
+    options?: { cause?: unknown },
+  ) {
+    super(message, statusCode, options);
+    this.name = 'OktopostHookError';
+    this.hook = hook;
+  }
+}
