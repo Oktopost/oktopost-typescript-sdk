@@ -364,7 +364,7 @@ describe('BaseHttpClient', () => {
     }
   });
 
-  it.each(['null', '"text"', '42'])(
+  it.each(['null', '"text"', '42', 'true', 'false'])(
     'throws the parse error for the JSON %s, which is not an object',
     async (body) => {
       const client = createClient({ fetch: mockFetch(200, body) });
@@ -378,6 +378,45 @@ describe('BaseHttpClient', () => {
       });
     },
   );
+
+  it.each([
+    ['the JSON true', 'true'],
+    ['Result false', { Result: false, Errors: { Campaign: { Name: 'Name is required' } } }],
+  ])('sends a POST once when a 200 carries %s', async (_case, body) => {
+    const fetch = mockFetch(200, body);
+    const client = createClient({ fetch, maxRetries: 1 });
+
+    await expect(client.post('/campaign', { name: 'Campaign' })).rejects.toMatchObject({
+      statusCode: 200,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the cause of a body that fails to read, and does not resend the POST', async () => {
+    const reset = new Error('socket hang up');
+    const fetch = vi.fn().mockImplementation(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(reset);
+            },
+          }),
+          { status: 200 },
+        ),
+    );
+    const client = createClient({ fetch, maxRetries: 1 });
+
+    const error = await client.post('/campaign', { name: 'Campaign' }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostError);
+    expect(error).toMatchObject({
+      statusCode: 200,
+      message: 'Failed to read the response body of POST /campaign (status 200)',
+      cause: reset,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 
   it('puts the start of an unparseable body into the error', async () => {
     const html = `<html><body>${'Bad gateway '.repeat(30)}</body></html>`;
@@ -549,15 +588,24 @@ describe('BaseHttpClient', () => {
       });
     }
 
-    it('times out instead of waiting for the body forever, and does not resend', async () => {
+    it('times out instead of waiting for the body forever, and does not resend a POST', async () => {
+      requests = 0;
+
+      await expect(
+        clientWithShortTimeout(1).post('/campaign', { name: 'Campaign' }),
+      ).rejects.toMatchObject({ name: 'OktopostTimeoutError', statusCode: 200 });
+      expect(requests).toBe(1);
+    });
+
+    it('resends a GET whose body timed out', async () => {
       requests = 0;
 
       await expect(clientWithShortTimeout(1).get('/campaign')).rejects.toMatchObject({
         name: 'OktopostTimeoutError',
         statusCode: 200,
       });
-      expect(requests).toBe(1);
-    });
+      expect(requests).toBe(2);
+    }, 10_000);
 
     it('still throws the rate limit of a 429 whose body stalls', async () => {
       await expect(clientWithShortTimeout(0).get('/rate-limited')).rejects.toMatchObject({

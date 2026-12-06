@@ -122,7 +122,11 @@ export class BaseHttpClient {
           clearTimeout(timeoutId);
         }
       },
-      { maxRetries: this.config.maxRetries, maxRateLimitWaitMs: this.config.maxRateLimitWaitMs },
+      {
+        maxRetries: this.config.maxRetries,
+        maxRateLimitWaitMs: this.config.maxRateLimitWaitMs,
+        idempotent: method === 'GET',
+      },
     );
   }
 
@@ -151,9 +155,15 @@ export class BaseHttpClient {
     let text: string;
     try {
       text = await response.text();
-    } catch {
-      if (signal.aborted && response.status !== 429) {
-        throw this.timeoutError(method, path, response.status);
+    } catch (error) {
+      if (response.status !== 429) {
+        throw signal.aborted
+          ? this.timeoutError(method, path, response.status)
+          : new OktopostError(
+              `Failed to read the response body of ${method} ${path} (status ${response.status})`,
+              response.status,
+              { cause: error },
+            );
       }
       text = '';
     }
@@ -163,7 +173,6 @@ export class BaseHttpClient {
       | undefined;
 
     if (response.status === 429) {
-      // Retry-After is available from the headers even if the body could not be read.
       throw OktopostRateLimitError.fromResponse(
         response.status,
         data,

@@ -5,6 +5,8 @@ import {
   OktopostPermissionError,
   OktopostNotFoundError,
   OktopostRateLimitError,
+  OktopostError,
+  OktopostTimeoutError,
 } from '../../../src/http/errors.js';
 
 describe('retryWithBackoff', () => {
@@ -59,6 +61,36 @@ describe('retryWithBackoff', () => {
     const fn = vi.fn().mockRejectedValue(new OktopostApiError('Bad request', 400));
     await expect(retryWithBackoff(fn, { maxRetries: 3 })).rejects.toThrow('Bad request');
     expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['an unparseable 200', new OktopostError('Failed to parse JSON response', 200)],
+    ['Result false with 200', new OktopostApiError('Unknown API error', 200)],
+    ['a 3xx', new OktopostError('Failed to parse JSON response', 302)],
+  ])('does not resend after %s, since the server answered', async (_case, error) => {
+    const fn = vi.fn().mockRejectedValue(error);
+    await expect(retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1 })).rejects.toBe(error);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a body read that timed out after the headers', () => {
+    const timedOutBody = () => new OktopostTimeoutError('Request timed out', 200);
+
+    it('is not resent when the request is not idempotent', async () => {
+      const fn = vi.fn().mockRejectedValue(timedOutBody());
+      await expect(retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1 })).rejects.toThrow(
+        OktopostTimeoutError,
+      );
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
+
+    it('is resent when the request is idempotent', async () => {
+      const fn = vi.fn().mockRejectedValueOnce(timedOutBody()).mockResolvedValue('ok');
+      await expect(
+        retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1, idempotent: true }),
+      ).resolves.toBe('ok');
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('rate limits', () => {

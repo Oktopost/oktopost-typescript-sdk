@@ -11,6 +11,7 @@ export interface RetryConfig {
   maxRetries: number;
   baseDelayMs?: number;
   maxRateLimitWaitMs?: number;
+  idempotent?: boolean;
 }
 
 const DEFAULT_MAX_RATE_LIMIT_WAIT_MS = 60_000;
@@ -23,6 +24,7 @@ export async function retryWithBackoff<T>(fn: () => Promise<T>, config: RetryCon
     maxRetries,
     baseDelayMs = 1_000,
     maxRateLimitWaitMs = DEFAULT_MAX_RATE_LIMIT_WAIT_MS,
+    idempotent = false,
   } = config;
   let attempt = 0;
 
@@ -38,12 +40,6 @@ export async function retryWithBackoff<T>(fn: () => Promise<T>, config: RetryCon
         throw error;
       }
 
-      const answeredBeforeTimeout =
-        error instanceof OktopostTimeoutError && error.statusCode !== undefined;
-      if (answeredBeforeTimeout) {
-        throw error;
-      }
-
       if (error instanceof OktopostRateLimitError) {
         const waitMs = rateLimitWaitMs(error, maxRateLimitWaitMs);
         if (attempt >= maxRetries || waitMs === undefined) {
@@ -55,7 +51,8 @@ export async function retryWithBackoff<T>(fn: () => Promise<T>, config: RetryCon
       }
 
       if (error instanceof OktopostError && error.statusCode !== undefined) {
-        if (error.statusCode >= 400 && error.statusCode < 500) {
+        const bodyTimedOutOnRead = error instanceof OktopostTimeoutError && idempotent;
+        if (error.statusCode < 500 && !bodyTimedOutOnRead) {
           throw error;
         }
       }

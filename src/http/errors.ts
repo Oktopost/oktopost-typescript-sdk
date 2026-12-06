@@ -1,4 +1,6 @@
-export type OktopostApiErrors = Record<string, Record<string, string>>;
+import type { OktopostApiErrors } from '../types/common.js';
+
+export type { OktopostApiErrors };
 
 export type OktopostRateLimitKind = 'plan' | 'burst';
 
@@ -7,8 +9,8 @@ export const BODY_EXCERPT_LENGTH = 200;
 export class OktopostError extends Error {
   readonly statusCode?: number;
 
-  constructor(message: string, statusCode?: number) {
-    super(message);
+  constructor(message: string, statusCode?: number, options?: ErrorOptions) {
+    super(message, options);
     this.name = 'OktopostError';
     this.statusCode = statusCode;
     Object.setPrototypeOf(this, new.target.prototype);

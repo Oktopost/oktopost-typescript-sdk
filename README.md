@@ -131,7 +131,7 @@ console.log(event.event, event.data);
 ## Retry & Rate Limiting
 
 - **429 responses**: The SDK retries when retries remain and `Retry-After` fits `maxRateLimitWaitMs`, even if reading the body times out. Otherwise it throws `OktopostRateLimitError`. The error's `limit` is `plan` for `Errors.API.RateLimit` and `burst` for other 429s.
-- **Other responses**: The SDK retries 5xx with exponential backoff. It never retries 400, 401, 403, 404 or a body read timeout after a status other than 429. JSON parse errors include up to 200 characters of the body.
+- **Other responses**: The SDK retries network errors and 5xx with exponential backoff, and a GET whose body read timed out. It never sends a request again after an answer below 500 (other than 429), so a POST that got a 2xx with an unreadable body is not repeated. JSON parse errors include up to 200 characters of the body.
 - **Client throttle**: Each SDK client reserves slots for parallel requests at 85% of 60 requests per second and 120 per 5 seconds. Other clients sharing the same account or IP also count toward the server's limits.
 
 ## TypeScript
