@@ -9,7 +9,7 @@ export const BODY_EXCERPT_LENGTH = 200;
 export class OktopostError extends Error {
   readonly statusCode?: number;
 
-  constructor(message: string, statusCode?: number, options?: ErrorOptions) {
+  constructor(message: string, statusCode?: number, options?: { cause?: unknown }) {
     super(message, options);
     this.name = 'OktopostError';
     this.statusCode = statusCode;
@@ -156,3 +156,5 @@ export class OktopostTimeoutError extends OktopostError {
     this.name = 'OktopostTimeoutError';
   }
 }
+
+export class ResponseBodyReadError extends OktopostError {}

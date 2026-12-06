@@ -5,6 +5,7 @@ import {
   OktopostPermissionError,
   OktopostNotFoundError,
   OktopostTimeoutError,
+  ResponseBodyReadError,
 } from './errors.js';
 
 export interface RetryConfig {
@@ -51,8 +52,9 @@ export async function retryWithBackoff<T>(fn: () => Promise<T>, config: RetryCon
       }
 
       if (error instanceof OktopostError && error.statusCode !== undefined) {
-        const bodyTimedOutOnRead = error instanceof OktopostTimeoutError && idempotent;
-        if (error.statusCode < 500 && !bodyTimedOutOnRead) {
+        const bodyUnread =
+          error instanceof OktopostTimeoutError || error instanceof ResponseBodyReadError;
+        if (error.statusCode < 500 && !(idempotent && bodyUnread)) {
           throw error;
         }
       }

@@ -9,6 +9,7 @@ import {
   OktopostTimeoutError,
   OktopostNotFoundError,
   OktopostPermissionError,
+  ResponseBodyReadError,
   BODY_EXCERPT_LENGTH,
   type OktopostApiErrors,
 } from './errors.js';
@@ -159,7 +160,7 @@ export class BaseHttpClient {
       if (response.status !== 429) {
         throw signal.aborted
           ? this.timeoutError(method, path, response.status)
-          : new OktopostError(
+          : new ResponseBodyReadError(
               `Failed to read the response body of ${method} ${path} (status ${response.status})`,
               response.status,
               { cause: error },
@@ -190,12 +191,20 @@ export class BaseHttpClient {
       );
     }
 
-    this.config.onResponse?.({
-      status: response.status,
-      headers: Object.fromEntries(response.headers.entries()),
-      body: data,
-      durationMs,
-    });
+    try {
+      this.config.onResponse?.({
+        status: response.status,
+        headers: Object.fromEntries(response.headers.entries()),
+        body: data,
+        durationMs,
+      });
+    } catch (error) {
+      throw new OktopostError(
+        `The onResponse hook failed for ${method} ${path} (status ${response.status})`,
+        response.status,
+        { cause: error },
+      );
+    }
 
     if (data.Result === false) {
       throw OktopostApiError.fromResponse(response.status, data);

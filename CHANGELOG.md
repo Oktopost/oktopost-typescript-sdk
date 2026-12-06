@@ -10,9 +10,10 @@
 - `OktopostApiError.errors`, the `data` of `OktopostApiError.fromResponse` and `BaseApiResponse.Errors` are typed `OktopostApiErrors` (`Record<string, Record<string, string>>`) instead of `Record<string, { Error: string }>`. Assigning it to the old type fails, and with `noUncheckedIndexedAccess` `errors.API.Error` is `string | undefined`.
 - `OktopostApiError` without `Errors.API.Error` takes its message from the first field error instead of "Unknown API error"; a non-429 answer with `Result: false` carrying `Errors.API.RateLimit` is an `OktopostApiError` with that code's text as its message.
 - The response body is read with `text()` instead of `json()`. A custom `fetch` must return a `Response` (or an object with `text()`) and honor the supplied `AbortSignal` while reading its body.
-- `timeout` also bounds reading the response body. A body read timeout throws `OktopostTimeoutError` with the response's `statusCode`; a GET is retried, other methods are not. A 429 still follows the rate-limit retry rules using the `Retry-After` header even if its body times out.
+- `timeout` also bounds reading the response body. A body read timeout throws `OktopostTimeoutError` with the response's `statusCode`. After a status below 500 it is retried only for a GET; after a 5xx it is retried like any 5xx. A 429 still follows the rate-limit retry rules using the `Retry-After` header even if its body times out.
 - An answer below 500, other than a 429, is never sent again: a 2xx or 3xx whose body cannot be read or parsed, or that carries `Result: false`, throws at once. 1.x retried it with backoff, so a POST could run twice.
-- A body that fails to read for another reason throws `OktopostError` "Failed to read the response body …" with the status and the read error as `cause`, instead of the JSON parse error.
+- A body that fails to read for another reason throws `OktopostError` "Failed to read the response body …" with the status and the read error as `cause`, instead of the JSON parse error; it is retried like a body read timeout.
+- An error thrown by the `onResponse` hook is wrapped in `OktopostError` "The onResponse hook failed …" with the status and the hook's error as `cause`, so it follows the same retry rules instead of resending the request.
 - A response body that is a JSON `null`, boolean, string or number throws `OktopostError` "Failed to parse JSON response …" with up to 200 characters of the body. A JSON `null` used to throw a `TypeError`, and a JSON boolean, string or number was returned as the result.
 - The client throttle uses 85% of the documented limits (60 per second and 120 per 5 seconds) and counts parallel requests. Removing the 51-per-minute cap lets bulk jobs average about 20 requests per second and makes them more likely to reach a server limit.
 
@@ -21,7 +22,7 @@
 - `OktopostRateLimitError.limit` (`OktopostRateLimitKind`), from the code in the response: `'plan'` for the per-user API plan limit (`Errors.API.RateLimit`), `'burst'` for too many calls in a short time (`Errors.API.BurstLimit`, or a 429 without a known code, such as a plain-text `Too Many Requests`).
 - `OktopostRateLimitError.retryAfter`: seconds from an integer `Retry-After` header within JavaScript's safe integer range.
 - `maxRateLimitWaitMs` client option (default 60 s): the longest `Retry-After` the SDK waits before a retry.
-- Exported types `OktopostApiErrors`, `OktopostRateLimitKind`, `OktopostRateLimitErrorOptions`; `OktopostTimeoutError` takes an optional `statusCode`, `OktopostError` optional `ErrorOptions` (`cause`).
+- Exported types `OktopostApiErrors`, `OktopostRateLimitKind`, `OktopostRateLimitErrorOptions`; `OktopostTimeoutError` takes an optional `statusCode`, `OktopostError` an optional `{ cause }`.
 
 ### Fixed
 

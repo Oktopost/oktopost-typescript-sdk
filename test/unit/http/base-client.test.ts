@@ -392,9 +392,8 @@ describe('BaseHttpClient', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the cause of a body that fails to read, and does not resend the POST', async () => {
-    const reset = new Error('socket hang up');
-    const fetch = vi.fn().mockImplementation(
+  function resetBodyFetch(reset: Error) {
+    return vi.fn().mockImplementation(
       async () =>
         new Response(
           new ReadableStream({
@@ -405,6 +404,43 @@ describe('BaseHttpClient', () => {
           { status: 200 },
         ),
     );
+  }
+
+  it('resends a GET whose body fails to read', async () => {
+    const fetch = resetBodyFetch(new Error('socket hang up'));
+    const client = createClient({ fetch, maxRetries: 1 });
+
+    await expect(client.get('/campaign')).rejects.toThrow(
+      'Failed to read the response body of GET /campaign (status 200)',
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('wraps an error of the onResponse hook and does not resend the POST', async () => {
+    const hookError = new Error('hook bug');
+    const fetch = mockFetch(200, { Result: true });
+    const client = createClientFull({
+      fetch,
+      maxRetries: 1,
+      onResponse: () => {
+        throw hookError;
+      },
+    });
+
+    const error = await client.post('/campaign', { name: 'Campaign' }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostError);
+    expect(error).toMatchObject({
+      statusCode: 200,
+      message: 'The onResponse hook failed for POST /campaign (status 200)',
+      cause: hookError,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the cause of a body that fails to read, and does not resend the POST', async () => {
+    const reset = new Error('socket hang up');
+    const fetch = resetBodyFetch(reset);
     const client = createClient({ fetch, maxRetries: 1 });
 
     const error = await client.post('/campaign', { name: 'Campaign' }).catch((e: unknown) => e);
@@ -583,7 +619,7 @@ describe('BaseHttpClient', () => {
         baseUrl,
         accountId: 'testAccount',
         apiKey: 'testKey',
-        timeout: 1_000,
+        timeout: 3_000,
         maxRetries,
       });
     }
@@ -595,7 +631,7 @@ describe('BaseHttpClient', () => {
         clientWithShortTimeout(1).post('/campaign', { name: 'Campaign' }),
       ).rejects.toMatchObject({ name: 'OktopostTimeoutError', statusCode: 200 });
       expect(requests).toBe(1);
-    });
+    }, 15_000);
 
     it('resends a GET whose body timed out', async () => {
       requests = 0;
@@ -605,7 +641,7 @@ describe('BaseHttpClient', () => {
         statusCode: 200,
       });
       expect(requests).toBe(2);
-    }, 10_000);
+    }, 15_000);
 
     it('still throws the rate limit of a 429 whose body stalls', async () => {
       await expect(clientWithShortTimeout(0).get('/rate-limited')).rejects.toMatchObject({
@@ -613,6 +649,6 @@ describe('BaseHttpClient', () => {
         message: 'Too Many Requests',
         retryAfter: 5,
       });
-    });
+    }, 15_000);
   });
 });

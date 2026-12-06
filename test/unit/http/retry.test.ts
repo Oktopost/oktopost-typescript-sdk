@@ -84,6 +84,15 @@ describe('retryWithBackoff', () => {
       expect(fn).toHaveBeenCalledTimes(1);
     });
 
+    it('is resent for any method after a 5xx, like any 5xx', async () => {
+      const fn = vi
+        .fn()
+        .mockRejectedValueOnce(new OktopostTimeoutError('Request timed out', 503))
+        .mockResolvedValue('ok');
+      await expect(retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1 })).resolves.toBe('ok');
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
     it('is resent when the request is idempotent', async () => {
       const fn = vi.fn().mockRejectedValueOnce(timedOutBody()).mockResolvedValue('ok');
       await expect(
