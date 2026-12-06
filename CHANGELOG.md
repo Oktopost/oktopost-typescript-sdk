@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- Node.js 24.22.3 or later is required (`engines`), the latest Node.js 24 security release; Node.js 20 and 22 are no longer supported or tested.
 - SDK 1.x waited 15 minutes per 429 retry. In 2.0.0, retries use `Retry-After` up to `maxRateLimitWaitMs` (60 s by default). A missing or longer delay raises `OktopostRateLimitError` after the body read or its timeout.
 - `OktopostRateLimitError` extends `OktopostApiError` (it still extends `OktopostError`) and carries the response's `Errors`. Code that checks `instanceof OktopostApiError` before `instanceof OktopostRateLimitError` now sends rate limits down the first branch: check `OktopostRateLimitError` first.
 - A 429's message comes from the body: the code's text, the first field error, or the plain-text body (up to 200 characters), instead of "Rate limit exceeded".

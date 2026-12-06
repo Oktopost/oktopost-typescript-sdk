@@ -10,7 +10,7 @@ npm install oktopost
 
 ## Requirements
 
-- Node.js 20 or later
+- Node.js 24.22.3 or later
 - An Oktopost account with API access
 
 ## Quick Start
