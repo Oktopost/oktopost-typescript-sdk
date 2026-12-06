@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { BaseHttpClient } from '../../../src/http/base-client.js';
@@ -326,6 +327,43 @@ describe('BaseHttpClient', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it('retries a POST using Retry-After when a custom fetch times out reading a 429 body', async () => {
+    const transport = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementationOnce(async (_input, init) => {
+        const signal = init?.signal;
+        const body = new ReadableStream({
+          start(controller) {
+            signal?.addEventListener('abort', () => controller.error(signal.reason), {
+              once: true,
+            });
+          },
+        });
+        return new Response(body, { status: 429, headers: { 'Retry-After': '2' } });
+      })
+      .mockResolvedValueOnce(response(200, { Result: true }));
+    const fetch: typeof globalThis.fetch = (input, init) => transport(input, init);
+    const timeout = 100;
+    const client = createClient({ fetch, timeout, maxRetries: 1 });
+
+    vi.useFakeTimers();
+    try {
+      const promise = client.post('/campaign', { Name: 'Campaign' });
+      await vi.advanceTimersByTimeAsync(timeout);
+      expect(transport.mock.calls[0][1]?.signal?.aborted).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(transport).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(transport).toHaveBeenCalledTimes(2);
+      expect(transport.mock.calls[1][1]).toMatchObject({ method: 'POST', body: 'Name=Campaign' });
+      await expect(promise).resolves.toEqual({ Result: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(['null', '"text"', '42'])(
     'throws the parse error for the JSON %s, which is not an object',
     async (body) => {
@@ -492,7 +530,7 @@ describe('BaseHttpClient', () => {
         res.writeHead(status, { 'Content-Type': 'application/json', 'Retry-After': '5' });
         res.write('{"Result":');
       });
-      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      await once(server.listen(0, '127.0.0.1'), 'listening');
       baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     });
 

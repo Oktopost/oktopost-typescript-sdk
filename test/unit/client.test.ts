@@ -13,12 +13,7 @@ describe('Oktopost', () => {
   });
 
   it('uses US base URL by default', async () => {
-    const fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
-      headers: new Map(),
-    });
+    const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
 
     const client = new Oktopost({ accountId: 'id', apiKey: 'key', fetch });
     await client.me();
@@ -28,12 +23,7 @@ describe('Oktopost', () => {
   });
 
   it('uses EU base URL when region is eu', async () => {
-    const fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
-      headers: new Map(),
-    });
+    const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
 
     const client = new Oktopost({ accountId: 'id', apiKey: 'key', region: 'eu', fetch });
     await client.me();
@@ -43,12 +33,7 @@ describe('Oktopost', () => {
   });
 
   it('uses custom baseUrl when provided', async () => {
-    const fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
-      headers: new Map(),
-    });
+    const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
 
     const client = new Oktopost({
       accountId: 'id',
@@ -63,16 +48,13 @@ describe('Oktopost', () => {
   });
 
   it('me() calls GET /me', async () => {
-    const fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: vi.fn().mockResolvedValue(JSON.stringify({
+    const fetch = vi.fn().mockResolvedValue(
+      Response.json({
         Result: true,
         User: { Id: '001', Name: 'John', Email: 'john@test.com', LastLogin: '2024-01-01' },
         Account: { Id: '002', Name: 'Acme' },
-      })),
-      headers: new Map(),
-    });
+      }),
+    );
 
     const client = new Oktopost({ accountId: 'id', apiKey: 'key', fetch });
     const result = await client.me();
@@ -93,12 +75,7 @@ describe('Oktopost', () => {
   it('passes onRequest and onResponse hooks', async () => {
     const onRequest = vi.fn();
     const onResponse = vi.fn();
-    const fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true })),
-      headers: new Map(),
-    });
+    const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true }));
 
     const client = new Oktopost({
       accountId: 'id',
@@ -117,18 +94,10 @@ describe('Oktopost', () => {
   it('passes maxRateLimitWaitMs to the retry loop', async () => {
     const fetch = vi
       .fn()
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 429,
-        text: vi.fn().mockResolvedValue('Too Many Requests'),
-        headers: new Headers({ 'Retry-After': '90' }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        text: vi.fn().mockResolvedValue(JSON.stringify({ Result: true, User: {}, Account: {} })),
-        headers: new Headers(),
-      });
+      .mockResolvedValueOnce(
+        new Response('Too Many Requests', { status: 429, headers: { 'Retry-After': '90' } }),
+      )
+      .mockResolvedValueOnce(Response.json({ Result: true, User: {}, Account: {} }));
     const client = new Oktopost({
       accountId: 'id',
       apiKey: 'key',

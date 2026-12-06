@@ -19,6 +19,7 @@ export interface OktopostConfig {
   timeout?: number;
   maxRetries?: number;
   maxRateLimitWaitMs?: number;
+  /** The implementation must honor the supplied AbortSignal through the response body read. */
   fetch?: typeof globalThis.fetch;
   onRequest?: (info: OktopostRequestInfo) => void;
   onResponse?: (info: OktopostResponseInfo) => void;

@@ -168,6 +168,7 @@ describe('OktopostRateLimitError', () => {
       ['soon', undefined],
       ['1.5', undefined],
       ['-1', undefined],
+      ['9007199254740992', undefined],
       ['', undefined],
       [null, undefined],
     ])('reads the Retry-After header %j as %j seconds', (header, expected) => {

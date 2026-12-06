@@ -10,7 +10,7 @@ npm install oktopost
 
 ## Requirements
 
-- Node.js 18 or later
+- Node.js 20 or later
 - An Oktopost account with API access
 
 ## Quick Start
@@ -33,16 +33,18 @@ console.log(campaigns.Items);
 const client = new Oktopost({
   accountId: 'your-account-id',
   apiKey: 'your-api-key',
-  region: 'us',               // 'us' (default) or 'eu'
-  baseUrl: undefined,         // Override base URL for testing
-  timeout: 30_000,            // Request timeout in ms, body included (default: 30s)
-  maxRetries: 3,              // Max retry attempts (default: 3)
+  region: 'us', // 'us' (default) or 'eu'
+  baseUrl: undefined, // Override base URL for testing
+  timeout: 30_000, // Request timeout in ms, body included (default: 30s)
+  maxRetries: 3, // Max retry attempts (default: 3)
   maxRateLimitWaitMs: 60_000, // Longest Retry-After wait before a retry (default: 60s)
-  fetch: customFetch,         // Custom fetch implementation
-  onRequest: (info) => {},    // Debug hook: called before each request
-  onResponse: (info) => {},   // Debug hook: called after each response
+  fetch: customFetch, // Custom fetch implementation
+  onRequest: (info) => {}, // Debug hook: called before each request
+  onResponse: (info) => {}, // Debug hook for decoded responses (except 401, 403, 404 and 429)
 });
 ```
+
+A custom `fetch` must honor the supplied `AbortSignal` through the body read. Wrappers around the built-in `fetch` should forward the request options, including `signal`.
 
 ## API Namespaces
 
@@ -128,13 +130,9 @@ console.log(event.event, event.data);
 
 ## Retry & Rate Limiting
 
-The SDK includes built-in retry logic and proactive rate limiting:
-
-- **Retries**: Automatically retries 5xx (server errors) with exponential backoff
-- **Rate-limit errors**: A 429 throws `OktopostRateLimitError`. When its `Retry-After` fits `maxRateLimitWaitMs`, the SDK waits and retries; a longer wait (a burst block can last 15 minutes), or no `Retry-After`, throws at once so you decide. `limit` comes from the code in the response: `plan` for the per-user plan limit (`Errors.API.RateLimit`), `burst` for `Errors.API.BurstLimit` or a 429 without a known code
-- **Errors**: The body of a 401, 403, 404 or 429 is read or cancelled before the error is thrown, so the connection is released; a response that is not JSON throws `OktopostError` with up to 200 characters of its body in the message
-- **Never retries**: 400, 401, 403, 404 (client errors), or a timeout after the response headers arrived
-- **Rate limiting**: Proactively delays requests at 85% of the documented limits (60 per second, 120 per 5 seconds) to reduce the risk of the 15-minute lockout; requests sent in parallel count before they go. The throttle counts only this client's requests: other clients, processes or callers on the same account or IP share the API's limits
+- **429 responses**: The SDK retries when retries remain and `Retry-After` fits `maxRateLimitWaitMs`, even if reading the body times out. Otherwise it throws `OktopostRateLimitError`. The error's `limit` is `plan` for `Errors.API.RateLimit` and `burst` for other 429s.
+- **Other responses**: The SDK retries 5xx with exponential backoff. It never retries 400, 401, 403, 404 or a body read timeout after a status other than 429. JSON parse errors include up to 200 characters of the body.
+- **Client throttle**: Each SDK client reserves slots for parallel requests at 85% of 60 requests per second and 120 per 5 seconds. Other clients sharing the same account or IP also count toward the server's limits.
 
 ## TypeScript
 

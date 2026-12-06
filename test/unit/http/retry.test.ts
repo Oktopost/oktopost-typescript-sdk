@@ -118,6 +118,21 @@ describe('retryWithBackoff', () => {
       await expect(promise).resolves.toBe('ok');
     });
 
+    it('throws when Retry-After exceeds the Node.js timer range', async () => {
+      const error = new OktopostRateLimitError('Too Many Requests', { retryAfter: 2_147_484 });
+      const fn = vi.fn().mockRejectedValue(error);
+
+      const result = retryWithBackoff(fn, {
+        maxRetries: 1,
+        maxRateLimitWaitMs: 2_147_484_000,
+      }).catch((failure: unknown) => failure);
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(await result).toBe(error);
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
+
     it.each(['plan', 'burst'] as const)(
       'throws a %s limit without Retry-After at once',
       async (limit) => {

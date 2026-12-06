@@ -4,11 +4,6 @@ export type OktopostRateLimitKind = 'plan' | 'burst';
 
 export const BODY_EXCERPT_LENGTH = 200;
 
-const RATE_LIMIT_CODES: ReadonlyArray<readonly [string, OktopostRateLimitKind]> = [
-  ['RateLimit', 'plan'],
-  ['BurstLimit', 'burst'],
-];
-
 export class OktopostError extends Error {
   readonly statusCode?: number;
 
@@ -48,18 +43,23 @@ function rateLimitOf(
   if (!isRecord(apiErrors)) {
     return undefined;
   }
-  for (const [code, limit] of RATE_LIMIT_CODES) {
-    const message = apiErrors[code];
-    if (typeof message === 'string') {
-      return { limit, message };
-    }
+  const { RateLimit, BurstLimit } = apiErrors;
+  if (typeof RateLimit === 'string') {
+    return { limit: 'plan', message: RateLimit };
+  }
+  if (typeof BurstLimit === 'string') {
+    return { limit: 'burst', message: BurstLimit };
   }
   return undefined;
 }
 
 function parseRetryAfter(value: string | null | undefined): number | undefined {
   const trimmed = value?.trim();
-  return trimmed !== undefined && /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+  if (trimmed === undefined || !/^\d+$/.test(trimmed)) {
+    return undefined;
+  }
+  const seconds = Number(trimmed);
+  return Number.isSafeInteger(seconds) ? seconds : undefined;
 }
 
 export class OktopostApiError extends OktopostError {

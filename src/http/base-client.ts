@@ -22,6 +22,7 @@ export interface HttpClientConfig {
   timeout: number;
   maxRetries: number;
   maxRateLimitWaitMs?: number;
+  /** The implementation must honor the supplied AbortSignal through the response body read. */
   fetch?: typeof globalThis.fetch;
   onRequest?: (info: OktopostRequestInfo) => void;
   onResponse?: (info: OktopostResponseInfo) => void;
@@ -69,8 +70,6 @@ export class BaseHttpClient {
         await this.rateLimiter.acquire();
 
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), this.config.timeout);
-
         const headers: Record<string, string> = {
           Authorization: this.authHeader,
           Accept: 'application/json',
@@ -98,12 +97,8 @@ export class BaseHttpClient {
           body: encodedBody,
         });
 
-        const timeoutError = (statusCode?: number) =>
-          new OktopostTimeoutError(
-            `Request to ${method} ${path} timed out after ${this.config.timeout}ms`,
-            statusCode,
-          );
         const startTime = Date.now();
+        const timeoutId = setTimeout(() => controller.abort(), this.config.timeout);
 
         try {
           let response: Response;
@@ -111,7 +106,7 @@ export class BaseHttpClient {
             response = await this.fetchFn(url, fetchOptions);
           } catch (error) {
             if (error instanceof DOMException && error.name === 'AbortError') {
-              throw timeoutError();
+              throw this.timeoutError(method, path);
             }
             throw error;
           }
@@ -121,16 +116,7 @@ export class BaseHttpClient {
             method,
             path,
             Date.now() - startTime,
-            async () => {
-              try {
-                return await response.text();
-              } catch {
-                if (controller.signal.aborted) {
-                  throw timeoutError(response.status);
-                }
-                return '';
-              }
-            },
+            controller.signal,
           );
         } finally {
           clearTimeout(timeoutId);
@@ -145,12 +131,8 @@ export class BaseHttpClient {
     method: string,
     path: string,
     durationMs: number,
-    readBody: () => Promise<string>,
+    signal: AbortSignal,
   ): Promise<T> {
-    if (response.status === 429) {
-      throw await this.readRateLimitError(response, readBody);
-    }
-
     if (response.status === 401) {
       await discardBody(response);
       throw new OktopostAuthError();
@@ -166,10 +148,29 @@ export class BaseHttpClient {
       throw new OktopostNotFoundError();
     }
 
-    const text = await readBody();
+    let text: string;
+    try {
+      text = await response.text();
+    } catch {
+      if (signal.aborted && response.status !== 429) {
+        throw this.timeoutError(method, path, response.status);
+      }
+      text = '';
+    }
+
     const data = parseJson(text) as
       | (T & { Result?: boolean; Errors?: OktopostApiErrors })
       | undefined;
+
+    if (response.status === 429) {
+      // Retry-After is available from the headers even if the body could not be read.
+      throw OktopostRateLimitError.fromResponse(
+        response.status,
+        data,
+        response.headers.get('retry-after'),
+        text,
+      );
+    }
 
     if (data === undefined) {
       const excerpt = text.trim().slice(0, BODY_EXCERPT_LENGTH);
@@ -202,16 +203,10 @@ export class BaseHttpClient {
     return data;
   }
 
-  private async readRateLimitError(
-    response: Response,
-    readBody: () => Promise<string>,
-  ): Promise<OktopostRateLimitError> {
-    const text = await readBody().catch(() => '');
-    return OktopostRateLimitError.fromResponse(
-      response.status,
-      parseJson(text),
-      response.headers.get('retry-after'),
-      text,
+  private timeoutError(method: string, path: string, statusCode?: number): OktopostTimeoutError {
+    return new OktopostTimeoutError(
+      `Request to ${method} ${path} timed out after ${this.config.timeout}ms`,
+      statusCode,
     );
   }
 

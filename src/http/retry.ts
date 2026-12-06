@@ -15,6 +15,8 @@ export interface RetryConfig {
 
 const DEFAULT_MAX_RATE_LIMIT_WAIT_MS = 60_000;
 const MAX_BACKOFF_MS = 60_000;
+// Node.js treats a setTimeout delay above this limit as 1 ms.
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 export async function retryWithBackoff<T>(fn: () => Promise<T>, config: RetryConfig): Promise<T> {
   const {
@@ -76,7 +78,8 @@ function rateLimitWaitMs(
     return undefined;
   }
   const retryAfterMs = error.retryAfter * 1_000;
-  return retryAfterMs > maxRateLimitWaitMs ? undefined : retryAfterMs;
+  const maxWaitMs = Math.min(maxRateLimitWaitMs, MAX_TIMER_DELAY_MS);
+  return retryAfterMs >= 0 && retryAfterMs <= maxWaitMs ? retryAfterMs : undefined;
 }
 
 function backoffMs(attempt: number, baseDelayMs: number): number {
