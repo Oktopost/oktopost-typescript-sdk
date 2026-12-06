@@ -1,44 +1,55 @@
 const PER_SECOND_LIMIT = 60;
 const PER_5_SECOND_LIMIT = 120;
 const SAFETY_FACTOR = 0.85;
+// The API counts calls in whole seconds as they arrive, so calls sent a full window apart can
+// still land in one of its windows when the network delays some of them.
+const ARRIVAL_SKEW_MARGIN_MS = 1_000;
 
-const WINDOWS = [
-  { durationMs: 1_000, limit: Math.floor(PER_SECOND_LIMIT * SAFETY_FACTOR) },
-  { durationMs: 5_000, limit: Math.floor(PER_5_SECOND_LIMIT * SAFETY_FACTOR) },
-];
-
-const LONGEST_WINDOW_MS = Math.max(...WINDOWS.map((window) => window.durationMs));
+const MIN_INTERVAL_MS = Math.ceil(1_000 / Math.floor(PER_SECOND_LIMIT * SAFETY_FACTOR));
+const WINDOW_MS = 5_000 + ARRIVAL_SKEW_MARGIN_MS;
+const WINDOW_LIMIT = Math.floor(PER_5_SECOND_LIMIT * SAFETY_FACTOR);
 
 export class RateLimiter {
-  private timestamps: number[] = [];
+  private readonly releaseTimes: number[] = [];
+  private readonly waiting: (() => void)[] = [];
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
-  async acquire(): Promise<void> {
-    while (true) {
-      const now = Date.now();
-      this.timestamps = this.timestamps.filter((t) => t > now - LONGEST_WINDOW_MS);
+  acquire(): Promise<void> {
+    return new Promise((resolve) => {
+      this.waiting.push(resolve);
+      this.release();
+    });
+  }
 
+  private release(): void {
+    if (this.timer !== undefined) {
+      return;
+    }
+    while (this.waiting.length > 0) {
+      const now = performance.now();
       const waitMs = this.msUntilFree(now);
-      if (waitMs <= 0) {
-        this.timestamps.push(now);
+      if (waitMs > 0) {
+        this.timer = setTimeout(() => {
+          this.timer = undefined;
+          this.release();
+        }, Math.ceil(waitMs));
         return;
       }
-
-      await this.sleep(waitMs);
+      this.releaseTimes.push(now);
+      this.waiting.shift()?.();
     }
   }
 
   private msUntilFree(now: number): number {
-    let waitMs = 0;
-    for (const { durationMs, limit } of WINDOWS) {
-      const inWindow = this.timestamps.filter((t) => t > now - durationMs);
-      if (inWindow.length >= limit) {
-        waitMs = Math.max(waitMs, inWindow[inWindow.length - limit] + durationMs - now);
-      }
+    while (this.releaseTimes.length > 0 && this.releaseTimes[0] <= now - WINDOW_MS) {
+      this.releaseTimes.shift();
     }
-    return waitMs;
-  }
-
-  private sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+    const last = this.releaseTimes.at(-1);
+    const spacingWaitMs = last === undefined ? 0 : last + MIN_INTERVAL_MS - now;
+    const windowWaitMs =
+      this.releaseTimes.length >= WINDOW_LIMIT
+        ? this.releaseTimes[this.releaseTimes.length - WINDOW_LIMIT] + WINDOW_MS - now
+        : 0;
+    return Math.max(spacingWaitMs, windowWaitMs);
   }
 }
