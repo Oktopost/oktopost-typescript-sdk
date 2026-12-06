@@ -1,1 +1,3 @@
-export const SDK_VERSION = '2.0.0';
+import { version } from '../package.json';
+
+export const SDK_VERSION: string = version;

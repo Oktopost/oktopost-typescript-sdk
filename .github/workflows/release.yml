@@ -29,15 +29,6 @@ jobs:
         run: npm install -g npm@latest
 
 
-      - name: Check SDK_VERSION matches the tag
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          TAG_VERSION=${GITHUB_REF#refs/tags/}
-          grep -qF "SDK_VERSION = '$TAG_VERSION';" src/version.ts || {
-            echo "::error::src/version.ts does not say SDK_VERSION = '$TAG_VERSION' (it goes into the User-Agent)"
-            exit 1
-          }
-
       - name: Dependencies
         run: npm ci
 
@@ -57,7 +48,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           TAG_VERSION=${GITHUB_REF#refs/tags/}
-          npm version "$TAG_VERSION" --no-git-tag-version --allow-same-version
+          npm version "$TAG_VERSION" --no-git-tag-version
 
       - run: npm publish
         if: startsWith(github.ref, 'refs/tags/')
