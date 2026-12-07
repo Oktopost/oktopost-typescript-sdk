@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   Advocate,
@@ -17,7 +18,7 @@ export class AdvocatesResource extends BaseResource {
       `/advocate/${id}`,
       params,
     );
-    return response.Advocate;
+    return unwrap(response, 'Advocate');
   }
 
   async list(params?: AdvocateListParams): Promise<PaginatedApiResponse<AdvocateListItem>> {

@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseHttpClient } from '../../http/base-client.js';
 import type {
   BaseApiResponse,
@@ -15,20 +16,22 @@ import type {
 } from '../../types/publishing.js';
 
 export class CalendarCustomEventsResource extends BaseResource {
+  /** `Items` is in the API's order: descending by `_order`, which defaults to `created`. */
   async list(
     params?: CustomCalendarEventListParams,
   ): Promise<PaginatedApiResponse<CustomCalendarEvent>> {
-    return this.httpClient.get<PaginatedApiResponse<CustomCalendarEvent>>(
-      '/calendar/custom-events',
-      params,
-    );
+    // The API keys Items by event ID, in the query's order, and sends [] when no event matches.
+    const response = await this.httpClient.get<
+      BaseApiResponse & { Items: Record<string, CustomCalendarEvent> | []; Total: number }
+    >('/calendar/custom-events', params);
+    return { ...response, Items: Object.values(unwrap(response, 'Items')) };
   }
 
   async get(id: string): Promise<CustomCalendarEvent> {
     const response = await this.httpClient.get<
       SingleApiResponse<'Item', CustomCalendarEvent>
     >('/calendar/custom-events', { id });
-    return response.Item;
+    return unwrap(response, 'Item');
   }
 
   async create(
@@ -37,7 +40,7 @@ export class CalendarCustomEventsResource extends BaseResource {
     const response = await this.httpClient.post<
       SingleApiResponse<'Item', CustomCalendarEvent>
     >('/calendar/custom-events', params);
-    return response.Item;
+    return unwrap(response, 'Item');
   }
 
   async update(
@@ -56,7 +59,7 @@ export class CalendarCustomEventsResource extends BaseResource {
       '/calendar/custom-events',
       { body: payload },
     );
-    return response.Item;
+    return unwrap(response, 'Item');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

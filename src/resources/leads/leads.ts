@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type { Lead, LeadListParams } from '../../types/leads.js';
 
@@ -7,7 +8,7 @@ export class LeadsResource extends BaseResource {
     const response = await this.httpClient.get<SingleApiResponse<'Lead', Lead>>(
       `/lead/${id}`,
     );
-    return response.Lead;
+    return unwrap(response, 'Lead');
   }
 
   async list(params?: LeadListParams): Promise<PaginatedApiResponse<Lead>> {

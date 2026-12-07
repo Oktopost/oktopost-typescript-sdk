@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   Campaign,
@@ -15,7 +16,7 @@ export class CampaignsResource extends BaseResource {
       `/campaign/${id}`,
       params,
     );
-    return response.Campaign;
+    return unwrap(response, 'Campaign');
   }
 
   async list(params?: CampaignListParams): Promise<PaginatedApiResponse<CampaignListItem>> {
@@ -39,7 +40,7 @@ export class CampaignsResource extends BaseResource {
       '/campaign',
       params,
     );
-    return response.Campaign;
+    return unwrap(response, 'Campaign');
   }
 
   async update(id: string, params: UpdateCampaignParams): Promise<Campaign> {
@@ -47,7 +48,7 @@ export class CampaignsResource extends BaseResource {
       `/campaign/${id}`,
       params,
     );
-    return response.Campaign;
+    return unwrap(response, 'Campaign');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

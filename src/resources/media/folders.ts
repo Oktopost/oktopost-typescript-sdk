@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type {
   BaseApiResponse,
   PaginatedApiResponse,
@@ -24,21 +25,21 @@ export class FoldersResource extends BaseResource {
     const response = await this.httpClient.get<
       SingleApiResponse<'Folder', Folder>
     >(`/media-folder/${id}`);
-    return response.Folder;
+    return unwrap(response, 'Folder');
   }
 
   async create(params: CreateFolderParams): Promise<Folder> {
     const response = await this.httpClient.post<
       SingleApiResponse<'Folder', Folder>
     >('/media-folder', params);
-    return response.Folder;
+    return unwrap(response, 'Folder');
   }
 
   async rename(id: string, name: string): Promise<Folder> {
     const response = await this.httpClient.post<
       SingleApiResponse<'Folder', Folder>
     >(`/media-folder/${id}`, { name });
-    return response.Folder;
+    return unwrap(response, 'Folder');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

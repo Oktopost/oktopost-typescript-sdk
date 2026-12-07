@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   CannedResponse,
@@ -21,13 +22,13 @@ export class CannedResponsesResource extends BaseResource {
     const response = await this.httpClient.get<
       SingleApiResponse<'CannedResponse', CannedResponse>
     >(`/canned-response/${id}`);
-    return response.CannedResponse;
+    return unwrap(response, 'CannedResponse');
   }
 
   async create(params: CreateCannedResponseParams): Promise<CannedResponse> {
     const response = await this.httpClient.post<
       SingleApiResponse<'CannedResponse', CannedResponse>
     >('/canned-response', params);
-    return response.CannedResponse;
+    return unwrap(response, 'CannedResponse');
   }
 }

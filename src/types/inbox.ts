@@ -44,6 +44,33 @@ export interface ConversationTimelineEntry {
   CreatedBy?: string;
 }
 
+/**
+ * The conversation as the network holds it, shaped by its kind: the comment threads of a post, the
+ * messages of a private conversation, or a public Twitter conversation.
+ */
+export type ConversationTimelineContent =
+  | { TotalCount: number; Replies: Record<string, unknown>[]; Profiles: Record<string, unknown>[] }
+  | { Messages: Record<string, unknown>[] }
+  | { Conversation: Record<string, unknown> | null };
+
+/** A note, share, like or LinkedIn topics change recorded on a conversation. */
+export interface ConversationTimelineEvent {
+  Id: string;
+  Created: string;
+  CreatedBy: string;
+  IsVisible: boolean;
+  ItemId: string;
+  ObjectType: 'Note' | 'Share' | 'Like' | 'LinkedInTopics';
+  /** The event's own fields, which depend on `ObjectType`. */
+  Data: Record<string, unknown> | null;
+}
+
+export interface ConversationTimeline {
+  /** `null` when the API returns no content for this page of the timeline. */
+  Content: ConversationTimelineContent | null;
+  AuditTrail: ConversationTimelineEvent[];
+}
+
 export interface ConversationAssignment {
   ItemId: string;
   AssigneeId: string;

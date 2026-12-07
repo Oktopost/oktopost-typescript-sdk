@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   AssignConversationParams,
@@ -8,6 +9,7 @@ import type {
   ConversationListResponse,
   ConversationStatus,
   ConversationTagRef,
+  ConversationTimeline,
   ConversationTimelineEntry,
   ConversationTimelineParams,
   CreateSalesforceCaseParams,
@@ -19,9 +21,10 @@ export class ConversationsResource extends BaseResource {
     const response = await this.httpClient.get<
       BaseApiResponse & { Conversations: { Total: number; Items: Conversation[] } }
     >('/conversation', params);
+    const conversations = unwrap(response, 'Conversations');
     return {
-      Items: response.Conversations.Items,
-      Total: response.Conversations.Total,
+      Items: conversations.Items,
+      Total: conversations.Total,
     };
   }
 
@@ -29,7 +32,7 @@ export class ConversationsResource extends BaseResource {
     const response = await this.httpClient.get<SingleApiResponse<'Conversation', Conversation>>(
       `/conversation/${id}`,
     );
-    return response.Conversation;
+    return unwrap(response, 'Conversation');
   }
 
   async updateStatus(id: string, status: ConversationStatus): Promise<BaseApiResponse> {
@@ -39,25 +42,26 @@ export class ConversationsResource extends BaseResource {
   async getTimeline(
     id: string,
     params?: ConversationTimelineParams,
-  ): Promise<ConversationTimelineEntry[]> {
-    const response = await this.httpClient.get<
-      SingleApiResponse<'Timeline', ConversationTimelineEntry[]>
-    >(`/conversation/${id}/timeline`, params);
-    return response.Timeline;
+  ): Promise<ConversationTimeline> {
+    const response = await this.httpClient.get<SingleApiResponse<'Timeline', ConversationTimeline>>(
+      `/conversation/${id}/timeline`,
+      params,
+    );
+    return unwrap(response, 'Timeline');
   }
 
   async assign(id: string, params: AssignConversationParams): Promise<ConversationAssignment> {
     const response = await this.httpClient.post<
       SingleApiResponse<'Assignment', ConversationAssignment>
     >(`/conversation/${id}/assign`, params);
-    return response.Assignment;
+    return unwrap(response, 'Assignment');
   }
 
   async addNote(id: string, note: string): Promise<ConversationTimelineEntry> {
     const response = await this.httpClient.post<
       SingleApiResponse<'Note', ConversationTimelineEntry>
     >(`/conversation/${id}/note`, { note });
-    return response.Note;
+    return unwrap(response, 'Note');
   }
 
   async updateTags(id: string, tags: string[]): Promise<ConversationTagRef[]> {
@@ -65,7 +69,7 @@ export class ConversationsResource extends BaseResource {
       `/conversation/${id}/tag`,
       { tags },
     );
-    return response.Tags;
+    return unwrap(response, 'Tags');
   }
 
   async reply(id: string, params: ReplyConversationParams): Promise<BaseApiResponse> {

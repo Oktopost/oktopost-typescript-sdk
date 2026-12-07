@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { LinksResource } from '../../../../src/resources/publishing/links.js';
 import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('LinksResource', () => {
   it('getByHash calls GET /link/{hash}', async () => {
@@ -43,16 +44,40 @@ describe('LinksResource', () => {
 
     expect(items).toHaveLength(1);
   });
+});
 
-  it('update calls POST /link/{id} and returns first item', async () => {
-    const http = createMockHttpClient();
-    const links = new LinksResource(http);
-    const mockItem = { Id: 'link1', LongUrl: 'https://new-url.com' };
-    (http.post as any).mockResolvedValue({ Result: true, Items: [mockItem], Total: 1 });
+describe('links.update at the fetch boundary', () => {
+  it('posts the long URL and returns the saved link', async () => {
+    // LinkController.php:99 answers json('Link', $link->getData()): BaseObject's Id, Created,
+    // Modified, then Link::_initData (library/Oktopost/Link.php:32-46).
+    const link = {
+      Id: '008000000000001',
+      Created: '2026-10-12 14:03:11',
+      Modified: '2026-12-07 09:41:52',
+      AccountId: '001000000000001',
+      CampaignId: '002000000000001',
+      MessageId: '005000000000001',
+      PostId: '004000000000001',
+      PostlogId: '007000000000001',
+      CommentId: '',
+      CommentLogId: '',
+      Hash: 'aB3xY9',
+      LongUrl: 'https://www.oktopost.com/blog/b2b-social?utm_source=linkedin',
+      ShortUrl: 'https://okt.to/aB3xY9',
+      Clicks: 42,
+      Converts: 3,
+    };
+    const api = createFakeApi([{ Result: true, Link: link }]);
 
-    const result = await links.update('link1', { longUrl: 'https://new-url.com' });
+    const result = await api.client.publishing.links.update('008000000000001', {
+      longUrl: 'https://www.oktopost.com/blog/b2b-social?utm_source=linkedin',
+    });
 
-    expect(http.post).toHaveBeenCalledWith('/link/link1', { longUrl: 'https://new-url.com' });
-    expect(result).toEqual(mockItem);
+    expect(api.requests[0]).toMatchObject({
+      method: 'POST',
+      url: 'https://api.oktopost.com/v2/link/008000000000001',
+      body: 'longUrl=https%3A%2F%2Fwww.oktopost.com%2Fblog%2Fb2b-social%3Futm_source%3Dlinkedin',
+    });
+    expect(result).toEqual(link);
   });
 });

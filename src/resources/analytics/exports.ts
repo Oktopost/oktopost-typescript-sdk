@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type { ExportItem, ExportDetail, ExportListParams } from '../../types/analytics.js';
 
@@ -7,7 +8,7 @@ export class ExportsResource extends BaseResource {
     const response = await this.httpClient.get<BaseApiResponse & { Export: ExportDetail }>(
       `/bi-export/${id}`,
     );
-    return response.Export;
+    return unwrap(response, 'Export');
   }
 
   async list(
@@ -16,6 +17,6 @@ export class ExportsResource extends BaseResource {
     const response = await this.httpClient.get<
       BaseApiResponse & { Exports: ExportItem[]; Total: number }
     >('/bi-export', params);
-    return { Exports: response.Exports, Total: response.Total };
+    return { Exports: unwrap(response, 'Exports'), Total: unwrap(response, 'Total') };
   }
 }

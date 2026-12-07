@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type { NotificationSettings, UpdateNotificationParams } from '../../types/account.js';
 
@@ -7,7 +8,7 @@ export class NotificationsResource extends BaseResource {
     const response = await this.httpClient.get<BaseApiResponse & { Items: NotificationSettings }>(
       '/notification',
     );
-    return response.Items;
+    return unwrap(response, 'Items');
   }
 
   async update(params: UpdateNotificationParams): Promise<NotificationSettings> {
@@ -15,6 +16,6 @@ export class NotificationsResource extends BaseResource {
       '/notification',
       params,
     );
-    return response.Items;
+    return unwrap(response, 'Items');
   }
 }

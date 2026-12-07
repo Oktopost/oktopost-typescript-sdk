@@ -1,11 +1,12 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type { Team, CreateTeamParams, UpdateTeamParams } from '../../types/account.js';
 
 export class TeamsResource extends BaseResource {
   async get(id: string): Promise<Team> {
     const response = await this.httpClient.get<SingleApiResponse<'Team', Team>>(`/team/${id}`);
-    return response.Team;
+    return unwrap(response, 'Team');
   }
 
   async list(): Promise<PaginatedApiResponse<Team>> {
@@ -21,7 +22,7 @@ export class TeamsResource extends BaseResource {
       '/team',
       params,
     );
-    return response.Team;
+    return unwrap(response, 'Team');
   }
 
   async update(id: string, params: UpdateTeamParams): Promise<Team> {
@@ -29,7 +30,7 @@ export class TeamsResource extends BaseResource {
       `/team/${id}`,
       params,
     );
-    return response.Team;
+    return unwrap(response, 'Team');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

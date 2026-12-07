@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   StreamTab,
@@ -11,7 +12,7 @@ export class StreamTabsResource extends BaseResource {
     const response = await this.httpClient.get<SingleApiResponse<'StreamTab', StreamTab>>(
       `/stream-tab/${id}`,
     );
-    return response.StreamTab;
+    return unwrap(response, 'StreamTab');
   }
 
   async list(): Promise<PaginatedApiResponse<StreamTab>> {
@@ -23,7 +24,7 @@ export class StreamTabsResource extends BaseResource {
       '/stream-tab',
       params,
     );
-    return response.StreamTab;
+    return unwrap(response, 'StreamTab');
   }
 
   async update(id: string, params: UpdateStreamTabParams): Promise<StreamTab> {
@@ -31,7 +32,7 @@ export class StreamTabsResource extends BaseResource {
       `/stream-tab/${id}`,
       params,
     );
-    return response.StreamTab;
+    return unwrap(response, 'StreamTab');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

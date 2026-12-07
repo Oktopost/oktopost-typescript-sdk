@@ -528,6 +528,25 @@ export interface LinkListItem {
   CredentialId: string;
 }
 
+/** A tracked link as stored, the answer to `links.update()`. */
+export interface LinkRecord {
+  Id: string;
+  Created: string;
+  Modified: string;
+  AccountId: string;
+  CampaignId: string;
+  MessageId: string | null;
+  PostId: string;
+  PostlogId: string | null;
+  CommentId: string;
+  CommentLogId: string;
+  Hash: string;
+  LongUrl: string;
+  ShortUrl: string;
+  Clicks: number;
+  Converts: number;
+}
+
 export interface LinkListParams extends PaginationParams {
   hash?: string;
   credentialIds?: string;

@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   SocialProfile,
@@ -13,7 +14,7 @@ export class SocialProfilesResource extends BaseResource {
     const response = await this.httpClient.get<SingleApiResponse<'Credential', SocialProfile>>(
       `/credential/${id}`,
     );
-    return response.Credential;
+    return unwrap(response, 'Credential');
   }
 
   async list(params?: SocialProfileListParams): Promise<PaginatedApiResponse<SocialProfile>> {
@@ -28,7 +29,7 @@ export class SocialProfilesResource extends BaseResource {
       `/credential/${id}`,
       params,
     );
-    return response.Credential;
+    return unwrap(response, 'Credential');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   Upload,
@@ -12,7 +13,7 @@ export class UploadsResource extends BaseResource {
     const response = await this.httpClient.get<SingleApiResponse<'Upload', Upload>>(
       `/upload/${id}`,
     );
-    return response.Upload;
+    return unwrap(response, 'Upload');
   }
 
   async list(params?: UploadListParams): Promise<PaginatedApiResponse<Upload>> {
@@ -33,7 +34,7 @@ export class UploadsResource extends BaseResource {
       '/upload',
       params,
     );
-    return response.Upload;
+    return unwrap(response, 'Upload');
   }
 
   async validateVideo(
@@ -42,6 +43,6 @@ export class UploadsResource extends BaseResource {
     const response = await this.httpClient.get<
       BaseApiResponse & { Validations: Record<string, VideoValidation> }
     >(`/video-validate/${mediaId}`);
-    return response.Validations ?? {};
+    return unwrap(response, 'Validations');
   }
 }

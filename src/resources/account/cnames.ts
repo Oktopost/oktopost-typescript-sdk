@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type { Cname, CreateCnameParams, UpdateCnameParams } from '../../types/account.js';
 
@@ -12,7 +13,7 @@ export class CnamesResource extends BaseResource {
       '/cname',
       params,
     );
-    return response.Cname;
+    return unwrap(response, 'Cname');
   }
 
   async update(id: string, params: UpdateCnameParams): Promise<Cname> {
@@ -20,7 +21,7 @@ export class CnamesResource extends BaseResource {
       `/cname/${id}`,
       params,
     );
-    return response.Cname;
+    return unwrap(response, 'Cname');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

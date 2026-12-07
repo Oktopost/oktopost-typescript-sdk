@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   Post,
@@ -15,10 +16,8 @@ export class PostsResource extends BaseResource {
     const response = await this.httpClient.get<
       SingleApiResponse<'Post', Post> & { Stats?: PostStats }
     >(`/post/${id}`, params);
-    if (response.Stats) {
-      return { ...response.Post, Stats: response.Stats };
-    }
-    return response.Post;
+    const post = unwrap(response, 'Post');
+    return response.Stats ? { ...post, Stats: response.Stats } : post;
   }
 
   async list(params?: PostListParams): Promise<PaginatedApiResponse<Post>> {
@@ -39,7 +38,7 @@ export class PostsResource extends BaseResource {
       '/post',
       params,
     );
-    return response.Post;
+    return unwrap(response, 'Post');
   }
 
   async update(id: string, params: UpdatePostParams): Promise<Post> {
@@ -51,7 +50,7 @@ export class PostsResource extends BaseResource {
       `/post/${id}`,
       body,
     );
-    return response.Post;
+    return unwrap(response, 'Post');
   }
 
   async changeCampaign(
@@ -62,7 +61,7 @@ export class PostsResource extends BaseResource {
       `/post/${id}/change-campaign`,
       params,
     );
-    return response.Post;
+    return unwrap(response, 'Post');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

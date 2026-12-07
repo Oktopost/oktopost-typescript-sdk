@@ -14,6 +14,7 @@ import {
   BODY_EXCERPT_LENGTH,
   type OktopostApiErrors,
 } from './errors.js';
+import { rememberOrigin } from './unwrap.js';
 import { SDK_VERSION } from '../version.js';
 import type { OktopostRequestInfo, OktopostResponseInfo } from '../types/common.js';
 
@@ -272,6 +273,7 @@ export class BaseHttpClient {
       );
     }
 
+    rememberOrigin(data, method, path, response.status);
     return data;
   }
 

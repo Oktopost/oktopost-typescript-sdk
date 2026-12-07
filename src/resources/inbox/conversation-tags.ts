@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type {
   BaseApiResponse,
   PaginatedApiResponse,
@@ -25,7 +26,7 @@ export class ConversationTagsResource extends BaseResource {
     const response = await this.httpClient.get<SingleApiResponse<'Tag', ConversationTag>>(
       `/conversation-tag/${id}`,
     );
-    return response.Tag;
+    return unwrap(response, 'Tag');
   }
 
   async update(id: string, params: UpdateConversationTagParams): Promise<BaseApiResponse> {

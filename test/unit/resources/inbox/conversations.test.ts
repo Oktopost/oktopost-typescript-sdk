@@ -1,6 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { ConversationsResource } from '../../../../src/resources/inbox/conversations.js';
+import type { ConversationTimeline } from '../../../../src/types/inbox.js';
 import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('ConversationsResource', () => {
   it('list calls GET /conversation and unwraps the nested envelope', async () => {
@@ -57,20 +59,6 @@ describe('ConversationsResource', () => {
 
     expect(http.post).toHaveBeenCalledWith('/conversation/eit1', { status: 'closed' });
     expect(result).toEqual({ Result: true });
-  });
-
-  it('getTimeline calls GET /conversation/:id/timeline and returns Timeline', async () => {
-    const http = createMockHttpClient();
-    const conversations = new ConversationsResource(http);
-    const timeline = [{ Id: 'eat1', Type: 'note', Content: 'hi' }];
-    (http.get as any).mockResolvedValue({ Result: true, Timeline: timeline });
-
-    const result = await conversations.getTimeline('eit1', { last_loaded_id: 'eat9' });
-
-    expect(http.get).toHaveBeenCalledWith('/conversation/eit1/timeline', {
-      last_loaded_id: 'eat9',
-    });
-    expect(result).toEqual(timeline);
   });
 
   it('assign calls POST /conversation/:id/assign and returns Assignment', async () => {
@@ -152,5 +140,55 @@ describe('ConversationsResource', () => {
       case_owner: '005',
     });
     expect(result).toEqual({ Result: true });
+  });
+});
+
+describe('conversations.getTimeline at the fetch boundary', () => {
+  // ConversationTimelineController.php:63 answers json('Timeline', Mapper::getArrayFor($timeline)),
+  // one TimelineContent (engagement/src/Engagement/TimelineContent.php:21-24). This Content is a
+  // post with no comments yet (ItemContent/PostCommentsThreads.php); the event is an AuditTrail
+  // (AuditTrail.php:28-36) carrying a LogNote (Log/LogNote.php, AbstractLog.php).
+  const timeline = {
+    Content: { TotalCount: 0, Replies: [], Profiles: [] },
+    AuditTrail: [
+      {
+        Id: 'eat000000000001',
+        Created: '2026-12-07 10:02:44',
+        CreatedBy: '00A000000000001',
+        IsVisible: true,
+        ItemId: 'eit000000000001',
+        ObjectType: 'Note',
+        Data: {
+          Id: 'ean000000000001',
+          Created: '2026-12-07 10:02:44',
+          AuditTrailId: 'eat000000000001',
+          Modified: '2026-12-07 10:02:44',
+          Message: 'Customer asked for the webinar recording',
+          AdditionalData: null,
+          IsDeleted: false,
+        },
+      },
+    ],
+  };
+
+  // ItemModule.php:668: a later page with no content returns TimelineContent's defaults.
+  const emptyTimeline = { Content: null, AuditTrail: [] };
+
+  it.each([
+    ['a note on a post', timeline],
+    ['no content', emptyTimeline],
+  ])('returns the Timeline object (%s)', async (_case, body) => {
+    const api = createFakeApi([{ Result: true, Timeline: body }]);
+
+    const result = await api.client.inbox.conversations.getTimeline('eit000000000001', {
+      last_loaded_id: 'eat000000000009',
+    });
+
+    expect(api.requests[0]).toMatchObject({
+      method: 'GET',
+      url: 'https://api.oktopost.com/v2/conversation/eit000000000001/timeline?last_loaded_id=eat000000000009',
+    });
+    expect(result).toEqual(body);
+    expectTypeOf(result).toEqualTypeOf<ConversationTimeline>();
   });
 });

@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   MediaItem,
@@ -12,7 +13,7 @@ export class MediaResource extends BaseResource {
     const response = await this.httpClient.get<SingleApiResponse<'Media', MediaItem>>(
       `/media/${id}`,
     );
-    return response.Media;
+    return unwrap(response, 'Media');
   }
 
   async list(params?: MediaListParams): Promise<PaginatedApiResponse<MediaListItem>> {
@@ -36,7 +37,7 @@ export class MediaResource extends BaseResource {
       '/media',
       params,
     );
-    return response.Media;
+    return unwrap(response, 'Media');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

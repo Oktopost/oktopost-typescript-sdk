@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   User,
@@ -11,7 +12,7 @@ import type {
 export class UsersResource extends BaseResource {
   async get(id: string): Promise<User> {
     const response = await this.httpClient.get<SingleApiResponse<'User', User>>(`/user/${id}`);
-    return response.User;
+    return unwrap(response, 'User');
   }
 
   async list(params?: UserListParams): Promise<PaginatedApiResponse<UserListItem>> {
@@ -29,7 +30,7 @@ export class UsersResource extends BaseResource {
       '/user',
       params,
     );
-    return response.User;
+    return unwrap(response, 'User');
   }
 
   async update(id: string, params: UpdateUserParams): Promise<User> {
@@ -37,7 +38,7 @@ export class UsersResource extends BaseResource {
       `/user/${id}`,
       params,
     );
-    return response.User;
+    return unwrap(response, 'User');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

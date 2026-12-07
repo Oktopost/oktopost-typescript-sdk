@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type { Comment, CommentListParams } from '../../types/inbox.js';
 
@@ -8,6 +9,6 @@ export class CommentsResource extends BaseResource {
       '/comments',
       params,
     );
-    return response.Data;
+    return unwrap(response, 'Data');
   }
 }

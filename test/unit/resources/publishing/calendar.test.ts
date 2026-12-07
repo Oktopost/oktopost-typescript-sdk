@@ -4,6 +4,7 @@ import {
   CalendarCustomEventsResource,
 } from '../../../../src/resources/publishing/calendar.js';
 import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('CalendarResource', () => {
   it('get calls POST /calendar with params', async () => {
@@ -60,19 +61,6 @@ describe('CalendarResource', () => {
 });
 
 describe('CalendarCustomEventsResource', () => {
-  it('list calls GET /calendar/custom-events with params', async () => {
-    const http = createMockHttpClient();
-    const events = new CalendarCustomEventsResource(http);
-    const mockResponse = { Result: true, Items: [{ ID: '0CE1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
-
-    const params = { campaignIds: ['002abc'], after: 1785542400 };
-    const result = await events.list(params);
-
-    expect(http.get).toHaveBeenCalledWith('/calendar/custom-events', params);
-    expect(result).toEqual(mockResponse);
-  });
-
   it('get calls GET /calendar/custom-events?id= and returns Item', async () => {
     const http = createMockHttpClient();
     const events = new CalendarCustomEventsResource(http);
@@ -143,5 +131,74 @@ describe('CalendarCustomEventsResource', () => {
 
     expect(http.delete).toHaveBeenCalledWith('/calendar/custom-events', { id: '0CE1' });
     expect(result.Result).toBe(true);
+  });
+});
+
+describe('calendar.customEvents.list at the fetch boundary', () => {
+  // CustomCalendarEventsController.php:248 answers Items => Narrow::toArray($events): the events keyed
+  // by ID in the query's order (CustomEventsModule.php:303-313), with empty fields such as
+  // Description '' and Campaigns [] dropped. Each campaign is Campaign::getRelevantFields()
+  // (library/Oktopost/Campaign.php:837-846); CustomEventsModule::save stores whole days.
+  const retro = {
+    ID: '0CE000000000003',
+    Title: 'Quarter retro',
+    Color: '#9b59b6',
+    StartDateTime: '2026-09-28 00:00:00',
+    EndDateTime: '2026-09-28 23:59:59',
+  };
+  const launch = {
+    ID: '0CE000000000001',
+    Title: 'Product launch',
+    Description: 'Launch the new product website',
+    Color: '#3492bf',
+    StartDateTime: '2026-08-10 00:00:00',
+    EndDateTime: '2026-08-14 23:59:59',
+    Campaigns: [
+      {
+        Id: '002000000000001',
+        Name: 'Product Launch',
+        Url: 'https://www.oktopost.com/launch',
+        Color: '#3492bf',
+        Status: 'active',
+      },
+    ],
+  };
+  const review = {
+    ID: '0CE000000000002',
+    Title: 'Campaign review',
+    Description: 'First week of campaign performance',
+    Color: '#19d1a3',
+    StartDateTime: '2026-08-17 00:00:00',
+    EndDateTime: '2026-08-17 23:59:59',
+  };
+
+  it('returns the events as an array in the order the API keyed them', async () => {
+    const api = createFakeApi([
+      {
+        Result: true,
+        Items: { [retro.ID]: retro, [launch.ID]: launch, [review.ID]: review },
+        Total: 3,
+      },
+    ]);
+
+    const page = await api.client.publishing.calendar.customEvents.list({
+      campaignIds: ['002000000000001'],
+      _count: 25,
+    });
+
+    expect(api.requests[0]).toMatchObject({
+      method: 'GET',
+      url: 'https://api.oktopost.com/v2/calendar/custom-events?campaignIds%5B%5D=002000000000001&_count=25',
+    });
+    expect(page).toEqual({ Result: true, Items: [retro, launch, review], Total: 3 });
+  });
+
+  it('returns an empty array when no event matches', async () => {
+    // CustomCalendarEventsController.php:246 sends a literal [] for no events.
+    const api = createFakeApi([{ Result: true, Items: [], Total: 0 }]);
+
+    const page = await api.client.publishing.calendar.customEvents.list();
+
+    expect(page).toEqual({ Result: true, Items: [], Total: 0 });
   });
 });

@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   Dashboard,
@@ -24,7 +25,7 @@ export class DashboardsResource extends BaseResource {
     const response = await this.httpClient.get<SingleApiResponse<'Dashboard', Dashboard>>(
       `/dashboard/${id}`,
     );
-    return response.Dashboard;
+    return unwrap(response, 'Dashboard');
   }
 
   async getReportData(

@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   WebhookConfig,
@@ -12,7 +13,7 @@ export class WebhookConfigsResource extends BaseResource {
     const response = await this.httpClient.get<SingleApiResponse<'Webhook', WebhookConfig>>(
       `/webhook/${id}`,
     );
-    return response.Webhook;
+    return unwrap(response, 'Webhook');
   }
 
   async list(params?: WebhookConfigListParams): Promise<PaginatedApiResponse<WebhookConfig>> {
@@ -36,7 +37,7 @@ export class WebhookConfigsResource extends BaseResource {
       '/webhook',
       params,
     );
-    return response.Webhook;
+    return unwrap(response, 'Webhook');
   }
 
   async update(id: string, params: UpdateWebhookConfigParams): Promise<WebhookConfig> {
@@ -44,7 +45,7 @@ export class WebhookConfigsResource extends BaseResource {
       `/webhook/${id}`,
       params,
     );
-    return response.Webhook;
+    return unwrap(response, 'Webhook');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

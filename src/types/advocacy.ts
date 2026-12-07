@@ -353,6 +353,24 @@ export interface Topic {
   LastUsedDate: string;
 }
 
+/**
+ * A board topic, the answer to `topics.create()` and `topics.update()`. After `update()`, `Name`
+ * is the new name and `Modified` is still the time of the previous change.
+ */
+export interface BoardTopic {
+  Id: string;
+  Created: string;
+  Modified: string;
+  AccountId: string;
+  BoardId: string;
+  CreatedBy: string;
+  Name: string;
+  Color: string;
+  Texture: string;
+  Position: number;
+  LastUsedDate: string;
+}
+
 export interface TopicListParams {
   q?: string;
   boardId?: string;

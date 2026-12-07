@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type { Workflow, WorkflowListParams, WorkflowGetParams } from '../../types/approvals.js';
 
@@ -15,6 +16,6 @@ export class WorkflowsResource extends BaseResource {
       '/workflow',
       params,
     );
-    return response.Items;
+    return unwrap(response, 'Items');
   }
 }

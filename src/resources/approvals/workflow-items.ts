@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type {
   WorkflowItem,
@@ -21,7 +22,7 @@ export class WorkflowItemsResource extends BaseResource {
       '/workflow-item',
       params,
     );
-    return response.Data;
+    return unwrap(response, 'Data');
   }
 
   async approve(id: string, params?: ApproveRejectParams): Promise<WorkflowItem> {

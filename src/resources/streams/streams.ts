@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   Stream,
@@ -13,7 +14,7 @@ export class StreamsResource extends BaseResource {
       '/stream',
       params,
     );
-    return response.Items;
+    return unwrap(response, 'Items');
   }
 
   async create(params: CreateStreamParams): Promise<Stream> {
@@ -21,7 +22,7 @@ export class StreamsResource extends BaseResource {
       '/stream',
       params,
     );
-    return response.Stream;
+    return unwrap(response, 'Stream');
   }
 
   async updatePosition(id: string, params: UpdateStreamPositionParams): Promise<Stream> {
@@ -29,7 +30,7 @@ export class StreamsResource extends BaseResource {
       `/stream/${id}`,
       params,
     );
-    return response.Stream;
+    return unwrap(response, 'Stream');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type { FollowerDataPoint, FollowersParams } from '../../types/analytics.js';
 
@@ -8,6 +9,6 @@ export class FollowersResource extends BaseResource {
       `/followers/${credentialId}`,
       params,
     );
-    return response.Data;
+    return unwrap(response, 'Data');
   }
 }

@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
 import type {
   Message,
@@ -13,7 +14,7 @@ export class MessagesResource extends BaseResource {
       `/message/${id}`,
       params,
     );
-    return response.Message;
+    return unwrap(response, 'Message');
   }
 
   async list(params?: MessageListParams): Promise<PaginatedApiResponse<Message>> {
@@ -34,7 +35,7 @@ export class MessagesResource extends BaseResource {
       '/message',
       params,
     );
-    return response.Message;
+    return unwrap(response, 'Message');
   }
 
   async update(id: string, params: UpdateMessageParams): Promise<Message> {
@@ -42,7 +43,7 @@ export class MessagesResource extends BaseResource {
       `/message/${id}`,
       params,
     );
-    return response.Message;
+    return unwrap(response, 'Message');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {

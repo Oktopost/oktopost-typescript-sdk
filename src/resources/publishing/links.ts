@@ -1,11 +1,18 @@
 import { BaseResource } from '../base-resource.js';
+import { unwrap } from '../../http/unwrap.js';
 import type { PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
-import type { Link, LinkListItem, LinkListParams, UpdateLinkParams } from '../../types/publishing.js';
+import type {
+  Link,
+  LinkListItem,
+  LinkListParams,
+  LinkRecord,
+  UpdateLinkParams,
+} from '../../types/publishing.js';
 
 export class LinksResource extends BaseResource {
   async getByHash(hash: string): Promise<Link> {
     const response = await this.httpClient.get<SingleApiResponse<'Link', Link>>(`/link/${hash}`);
-    return response.Link;
+    return unwrap(response, 'Link');
   }
 
   async list(params?: LinkListParams): Promise<PaginatedApiResponse<LinkListItem>> {
@@ -21,14 +28,11 @@ export class LinksResource extends BaseResource {
     yield* this.autoPaginate<LinkListItem>('/link', params);
   }
 
-  async update(id: string, params: UpdateLinkParams): Promise<LinkListItem> {
-    const response = await this.httpClient.post<PaginatedApiResponse<LinkListItem>>(
+  async update(id: string, params: UpdateLinkParams): Promise<LinkRecord> {
+    const response = await this.httpClient.post<SingleApiResponse<'Link', LinkRecord>>(
       `/link/${id}`,
       params,
     );
-    if (!response.Items || response.Items.length === 0) {
-      throw new Error(`Link update for '${id}' returned no items`);
-    }
-    return response.Items[0];
+    return unwrap(response, 'Link');
   }
 }
