@@ -1,0 +1,60 @@
+# Contributing
+
+## Setup
+
+- Node.js: the version in `.nvmrc`, which is also the `engines` floor. CI runs that version and the newest Node.js LTS line (26). When the floor moves, change `.nvmrc`, `engines`, the CI matrix and `@types/node` together.
+- `npm ci` installs the toolchain. The package has no runtime dependencies; keep it that way.
+
+## Checks
+
+`npm run check` is the gate. CI and the Release workflow run it, and every change must pass it before review. It runs, in order:
+
+| Script                  | What it does                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `npm run typecheck`     | `tsc --noEmit` over `src/` and `test/`                                        |
+| `npm run lint`          | ESLint over `src/`, `test/`, `examples/`, `scripts/` and the config files     |
+| `npm run format:check`  | Prettier over `docs/`, `examples/`, `scripts/`, `.github/` and the root files |
+| `npm test`              | Vitest unit tests                                                             |
+| `npm run check:package` | Builds, packs the tarball and checks it as a consumer gets it (below)         |
+
+`npm run check:package` (`scripts/check-package/check-package.mjs`) installs the packed tarball into a temporary consumer project and checks:
+
+- that the packed `package.json` has no dependencies of any kind and no install scripts;
+- `attw` (Are the Types Wrong) and `publint --strict` on the tarball;
+- the export names of every entry point (`oktopost`, `oktopost/webhooks`), value and type-only, for both `import` and `require`, from the declarations and at runtime, against `scripts/check-package/exports.json`;
+- the declarations of every entry point, for both `import` and `require`, against `scripts/check-package/declarations/<entry>.d.ts`: the shipped `.d.ts` printed without comments, top-level declarations sorted by name, formatted by Prettier. A changed signature, a removed field or a parameter that becomes required shows up as a diff of these files;
+- that every type in the shipped declarations is exported, so a consumer can name every type a public signature uses;
+- that the runtime `SDK_VERSION` equals the packed `package.json` version;
+- a consumer typecheck of every entry point, importing every exported name, under `moduleResolution` `node16`, `nodenext`, `bundler` and `node10`, with `skipLibCheck: false`;
+- that `examples/*.ts` and the TypeScript snippets in the packed `README.md` compile against the package. Snippets may use the free names declared in `scripts/check-package/readme-globals.d.ts` (`client`, `rawBody`, ...); add one there when a new snippet needs it.
+
+When a check fails, the script keeps the tarball and the consumer project and prints their path, so the failing `tsc -p <tsconfig>` can be rerun by hand.
+
+Known failures live in `EXPECTED_FAILURES` at the top of the script. They still run and are reported as expected; once one passes, the run fails until its entry is removed, so a fix switches the check on.
+
+Changing the public API on purpose: run `npm run check:package -- --update-exports`. It rewrites `exports.json` (export names) and `declarations/` (signatures). Review both diffs and describe the change in `CHANGELOG.md`. A removed or renamed export, a removed field or a new required parameter is a breaking change.
+
+`npm run format` formats the same paths as `format:check`. `src/` and `test/` are not under Prettier yet; they will be formatted in one pass and then added to both scripts.
+
+## Commits and pull requests
+
+- Conventional Commits with the ticket as scope: `type(TICKET-123): summary`. Types: feat, fix, refactor, perf, test, docs, style, build, ci, chore, revert.
+- One pull request per change, filled in from `.github/pull_request_template.md`. Every user-visible change gets a `CHANGELOG.md` entry; breaking changes go under "Breaking".
+
+## Releasing
+
+The version lives only in the git tag. `package.json` keeps `1.1.0` as a placeholder; do not bump it. The Release workflow sets the version from the tag before it builds.
+
+Before the first release tag, an admin must set up the `release` environment with a required reviewer, the tag ruleset and the npm trusted publisher (`docs/repository-settings.md`). GitHub creates the environment without protection the first time a job uses it, so a tag pushed earlier would publish without an approval.
+
+1. Merge the release changes, including the `CHANGELOG.md` entry, into `main`.
+2. Tag the merge commit on `main` with the bare version and push the tag: `git tag -a 3.1.0 -m 3.1.0 && git push origin 3.1.0`. No `v` prefix.
+3. The Release workflow (`.github/workflows/release.yml`):
+   - refuses a tag whose commit is not on the first-parent history of `main` (a commit that was once its tip), a tag that is not a semver version, a version that is already on npm, and a version below the current `latest`;
+   - sets the version from the tag, runs `npm run check` and keeps the checked tarball;
+   - waits in the `release` environment for approval, then publishes that exact tarball with npm trusted publishing (OIDC) and provenance.
+4. npm dist-tags: a prerelease (`3.1.0-rc.1`) goes to `next`; anything else becomes `latest`. Releases from `main` only move forward: this workflow cannot release a fix for an older major (a backport), which needs its own release setup first.
+
+Do not publish from a laptop. `prepublishOnly` runs `npm run check` as a guard, but only the workflow publishes with provenance.
+
+Repository and npm settings the workflow relies on are listed in `docs/repository-settings.md`.

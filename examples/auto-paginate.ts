@@ -16,7 +16,10 @@ async function main() {
 
   console.log('Collecting all tags into an array:');
   const allTags = await collectAll(client.publishing.tags.listAll());
-  console.log(`Got ${allTags.length} tags:`, allTags.map(t => t.Name));
+  console.log(
+    `Got ${allTags.length} tags:`,
+    allTags.map((t) => t.Tag),
+  );
 }
 
 main().catch(console.error);

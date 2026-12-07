@@ -14,4 +14,5 @@ export default defineConfig({
   treeshake: true,
   minify: false,
   hash: false,
+  fixedExtension: false,
 });

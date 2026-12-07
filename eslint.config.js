@@ -1,8 +1,9 @@
+import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/', 'node_modules/', 'coverage/'],
+    ignores: ['dist/', 'node_modules/', 'coverage/', 'scripts/check-package/declarations/'],
   },
   ...tseslint.configs.recommended,
   {
@@ -11,4 +12,5 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'off',
     },
   },
+  eslintConfigPrettier,
 );

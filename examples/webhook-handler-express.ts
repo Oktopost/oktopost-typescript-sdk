@@ -1,5 +1,5 @@
 import express from 'express';
-import { verifyWebhookSignature, constructEvent } from 'oktopost/webhooks';
+import { constructEvent } from 'oktopost/webhooks';
 
 const app = express();
 const WEBHOOK_SECRET = process.env.OKTOPOST_WEBHOOK_SECRET!;
