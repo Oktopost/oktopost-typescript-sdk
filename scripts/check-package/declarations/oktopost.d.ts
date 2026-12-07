@@ -193,6 +193,19 @@ export declare class BoardMessagesResource extends BaseResource {
   add(params: AddBoardMessageParams): Promise<BaseApiResponse>;
   remove(params: RemoveBoardMessageParams): Promise<BaseApiResponse>;
 }
+interface BoardTopic {
+  Id: string;
+  Created: string;
+  Modified: string;
+  AccountId: string;
+  BoardId: string;
+  CreatedBy: string;
+  Name: string;
+  Color: string;
+  Texture: string;
+  Position: number;
+  LastUsedDate: string;
+}
 export declare class BoardsResource extends BaseResource {
   get(id: string): Promise<Board>;
   list(): Promise<PaginatedApiResponse<Board>>;
@@ -525,12 +538,37 @@ export declare class ConversationTagsResource extends BaseResource {
   update(id: string, params: UpdateConversationTagParams): Promise<BaseApiResponse>;
   delete(id: string): Promise<BaseApiResponse>;
 }
+interface ConversationTimeline {
+  Content: ConversationTimelineContent | null;
+  AuditTrail: ConversationTimelineEvent[];
+}
+type ConversationTimelineContent =
+  | {
+      TotalCount: number;
+      Replies: Record<string, unknown>[];
+      Profiles: Record<string, unknown>[];
+    }
+  | {
+      Messages: Record<string, unknown>[];
+    }
+  | {
+      Conversation: Record<string, unknown> | null;
+    };
 interface ConversationTimelineEntry {
   Id: string;
   Type: string;
   Created: string;
   Content: string;
   CreatedBy?: string;
+}
+interface ConversationTimelineEvent {
+  Id: string;
+  Created: string;
+  CreatedBy: string;
+  IsVisible: boolean;
+  ItemId: string;
+  ObjectType: 'Note' | 'Share' | 'Like' | 'LinkedInTopics';
+  Data: Record<string, unknown> | null;
 }
 interface ConversationTimelineParams {
   last_loaded_id?: string;
@@ -539,10 +577,7 @@ export declare class ConversationsResource extends BaseResource {
   list(params?: ConversationListParams): Promise<ConversationListResponse>;
   get(id: string): Promise<Conversation>;
   updateStatus(id: string, status: ConversationStatus): Promise<BaseApiResponse>;
-  getTimeline(
-    id: string,
-    params?: ConversationTimelineParams,
-  ): Promise<ConversationTimelineEntry[]>;
+  getTimeline(id: string, params?: ConversationTimelineParams): Promise<ConversationTimeline>;
   assign(id: string, params: AssignConversationParams): Promise<ConversationAssignment>;
   addNote(id: string, note: string): Promise<ConversationTimelineEntry>;
   updateTags(id: string, tags: string[]): Promise<ConversationTagRef[]>;
@@ -991,13 +1026,30 @@ interface LinkListParams extends PaginationParams {
   credentialIds?: string;
   ids?: string;
 }
+interface LinkRecord {
+  Id: string;
+  Created: string;
+  Modified: string;
+  AccountId: string;
+  CampaignId: string;
+  MessageId: string | null;
+  PostId: string;
+  PostlogId: string | null;
+  CommentId: string;
+  CommentLogId: string;
+  Hash: string;
+  LongUrl: string;
+  ShortUrl: string;
+  Clicks: number;
+  Converts: number;
+}
 export declare class LinksResource extends BaseResource {
   getByHash(hash: string): Promise<Link>;
   list(params?: LinkListParams): Promise<PaginatedApiResponse<LinkListItem>>;
   listAll(
     params?: Omit<LinkListParams, '_page' | '_count'>,
   ): AsyncGenerator<LinkListItem, void, undefined>;
-  update(id: string, params: UpdateLinkParams): Promise<LinkListItem>;
+  update(id: string, params: UpdateLinkParams): Promise<LinkRecord>;
 }
 interface MeResponse extends BaseApiResponse {
   User: {
@@ -1654,8 +1706,8 @@ export declare class TopicsResource extends BaseResource {
   listAll(
     params?: Omit<TopicListParams, '_page' | '_count'>,
   ): AsyncGenerator<Topic, void, undefined>;
-  create(params: CreateTopicParams): Promise<Topic>;
-  update(id: string, params: UpdateTopicParams): Promise<Topic>;
+  create(params: CreateTopicParams): Promise<BoardTopic | null>;
+  update(id: string, params: UpdateTopicParams): Promise<BoardTopic>;
   delete(id: string): Promise<BaseApiResponse>;
 }
 interface UpdateCampaignParams {
@@ -1993,6 +2045,7 @@ export type {
   BaseApiResponse,
   Board,
   BoardConfig,
+  BoardTopic,
   BulkInviteAdvocateEntry,
   BulkInviteAdvocateError,
   BulkInviteAdvocatesParams,
@@ -2028,7 +2081,10 @@ export type {
   ConversationTag,
   ConversationTagListParams,
   ConversationTagRef,
+  ConversationTimeline,
+  ConversationTimelineContent,
   ConversationTimelineEntry,
+  ConversationTimelineEvent,
   ConversationTimelineParams,
   ConversionTag,
   CreateCampaignParams,
@@ -2084,6 +2140,7 @@ export type {
   Link,
   LinkListItem,
   LinkListParams,
+  LinkRecord,
   MeResponse,
   MediaItem,
   MediaListItem,
