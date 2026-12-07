@@ -7,6 +7,7 @@ import type {
   ReInviteAdvocateParams,
   InviteAdvocatesResponse,
 } from '../../../../src/types/advocacy.js';
+import type { OktopostApiErrors } from '../../../../src/types/common.js';
 
 describe('AdvocatesResource', () => {
   it('get calls GET /advocate/{id}', async () => {
@@ -168,9 +169,9 @@ describe('InviteAdvocateParams (type-level)', () => {
     void invalidPartial;
   });
 
-  it('exposes Errors on the invite response (backward-compat)', () => {
+  it('exposes Errors on the invite response', () => {
     expectTypeOf<InviteAdvocatesResponse>().toExtend<{
-      Errors?: Record<string, { Error: string }>;
+      Errors?: OktopostApiErrors;
     }>();
   });
 });

@@ -1,11 +1,17 @@
+import { once } from 'node:events';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { BaseHttpClient } from '../../../src/http/base-client.js';
 import {
+  OktopostError,
   OktopostAuthError,
   OktopostPermissionError,
   OktopostNotFoundError,
   OktopostRateLimitError,
   OktopostTimeoutError,
   OktopostApiError,
+  OktopostResponseBodyError,
+  OktopostHookError,
 } from '../../../src/http/errors.js';
 
 function createClient(overrides: Partial<Parameters<typeof createClientFull>[0]> = {}) {
@@ -34,12 +40,21 @@ function createClientFull(
 }
 
 function mockFetch(status: number, body: unknown, headers: Record<string, string> = {}) {
-  return vi.fn().mockResolvedValue({
-    ok: status >= 200 && status < 300,
-    status,
-    json: vi.fn().mockResolvedValue(body),
-    headers: new Map(Object.entries(headers)),
+  return vi.fn().mockImplementation(async () => response(status, body, headers));
+}
+
+function response(status: number, body: unknown, headers: Record<string, string> = {}) {
+  return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers });
+}
+
+function responseWithTrackedBody(status: number) {
+  const state = { cancelled: false };
+  const body = new ReadableStream({
+    cancel() {
+      state.cancelled = true;
+    },
   });
+  return { state, response: new Response(body, { status }) };
 }
 
 describe('BaseHttpClient', () => {
@@ -173,32 +188,347 @@ describe('BaseHttpClient', () => {
     expect(options.body).toContain('reason=cleanup');
   });
 
-  it('maps 401 to OktopostAuthError', async () => {
-    const fetch = mockFetch(401, { Result: false });
-    const client = createClient({ fetch });
+  it.each([
+    [401, OktopostAuthError],
+    [403, OktopostPermissionError],
+    [404, OktopostNotFoundError],
+  ])('maps %i to its error and cancels the unread body', async (status, ErrorClass) => {
+    const { state, response: res } = responseWithTrackedBody(status);
+    const client = createClient({ fetch: vi.fn().mockResolvedValue(res) });
 
-    await expect(client.get('/me')).rejects.toThrow(OktopostAuthError);
+    await expect(client.get('/campaign/999')).rejects.toThrow(ErrorClass);
+    expect(state.cancelled).toBe(true);
   });
 
-  it('maps 403 to OktopostPermissionError', async () => {
-    const fetch = mockFetch(403, { Result: false });
-    const client = createClient({ fetch });
+  it('maps a 401 whose body has no cancel(), as with node-fetch 2', async () => {
+    const res = { status: 401, ok: false, headers: new Headers(), body: {} } as unknown as Response;
+    const fetch = vi.fn().mockResolvedValue(res);
+    const client = createClient({ fetch, maxRetries: 1 });
 
-    await expect(client.get('/admin')).rejects.toThrow(OktopostPermissionError);
+    await expect(client.get('/campaign/999')).rejects.toThrow(OktopostAuthError);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('maps 404 to OktopostNotFoundError', async () => {
-    const fetch = mockFetch(404, { Result: false });
-    const client = createClient({ fetch });
+  it('does not resend a GET whose headers cannot be listed for onResponse', async () => {
+    const headers = { get: () => null } as unknown as Headers;
+    const res = { status: 200, ok: true, headers, text: async () => '{"Result":true}' };
+    const fetch = vi.fn().mockResolvedValue(res as unknown as Response);
+    const client = createClientFull({ fetch, maxRetries: 2, onResponse: vi.fn() });
 
-    await expect(client.get('/campaign/999')).rejects.toThrow(OktopostNotFoundError);
+    const error = await client.get('/campaign').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostError);
+    expect(error).not.toBeInstanceOf(OktopostHookError);
+    expect(error).toMatchObject({ statusCode: 200, cause: expect.any(TypeError) });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('maps 429 to OktopostRateLimitError', async () => {
-    const fetch = mockFetch(429, {});
-    const client = createClient({ fetch });
+  it('reads the whole body of a 429 before throwing', async () => {
+    const res = response(429, 'Too Many Requests');
+    const client = createClient({ fetch: vi.fn().mockResolvedValue(res) });
 
     await expect(client.get('/campaign')).rejects.toThrow(OktopostRateLimitError);
+    expect(res.bodyUsed).toBe(true);
+  });
+
+  it('maps a plain-text 429 to a burst OktopostRateLimitError with Retry-After', async () => {
+    const fetch = mockFetch(429, 'Too Many Requests', { 'Retry-After': '30' });
+    const client = createClient({ fetch });
+
+    const error = await client.get('/campaign').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostRateLimitError);
+    expect(error).toMatchObject({
+      message: 'Too Many Requests',
+      statusCode: 429,
+      limit: 'burst',
+      retryAfter: 30,
+    });
+  });
+
+  it('keeps the text of a plain-text 429 body as the message', async () => {
+    const fetch = mockFetch(429, 'Blocked for 15 minutes');
+    const client = createClient({ fetch });
+
+    await expect(client.get('/campaign')).rejects.toMatchObject({
+      message: 'Blocked for 15 minutes',
+    });
+  });
+
+  it('caps the message taken from a plain-text 429 body', async () => {
+    const page = `<html>${'Rate limited by the proxy. '.repeat(20)}</html>`;
+    const client = createClient({ fetch: mockFetch(429, page) });
+
+    await expect(client.get('/campaign')).rejects.toMatchObject({
+      message: page.slice(0, 200),
+      limit: 'burst',
+    });
+  });
+
+  it('reads the message of a JSON 429 body', async () => {
+    const fetch = mockFetch(429, {
+      Result: false,
+      Errors: { API: { BurstLimit: 'Account blocked' } },
+    });
+    const client = createClient({ fetch });
+
+    await expect(client.get('/campaign')).rejects.toMatchObject({
+      message: 'Account blocked',
+      limit: 'burst',
+      retryAfter: undefined,
+    });
+  });
+
+  it('maps a JSON 429 without a known code to a burst OktopostRateLimitError', async () => {
+    const fetch = mockFetch(429, { Result: false, Errors: { API: { Error: 'Slow down' } } });
+    const client = createClient({ fetch });
+
+    await expect(client.get('/campaign')).rejects.toMatchObject({
+      message: 'Slow down',
+      limit: 'burst',
+    });
+  });
+
+  it('maps a 429 carrying Errors.API.RateLimit to a plan OktopostRateLimitError', async () => {
+    const errors = { API: { RateLimit: 'Rate limit exceeded' } };
+    const fetch = mockFetch(429, { Result: false, Errors: errors }, { 'Retry-After': '3725' });
+    const client = createClient({ fetch });
+
+    await expect(client.get('/campaign')).rejects.toMatchObject({
+      message: 'Rate limit exceeded',
+      statusCode: 429,
+      limit: 'plan',
+      retryAfter: 3725,
+      errors,
+    });
+  });
+
+  it('maps a 429 whose body cannot be read to a burst OktopostRateLimitError', async () => {
+    const fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      text: vi.fn().mockRejectedValue(new Error('body stream already read')),
+      headers: new Headers(),
+    });
+    const client = createClient({ fetch });
+
+    await expect(client.get('/campaign')).rejects.toMatchObject({
+      message: 'Too Many Requests',
+      statusCode: 429,
+      limit: 'burst',
+    });
+  });
+
+  it('keeps a non-429 Errors.API.RateLimit an OktopostApiError, not a rate limit', async () => {
+    const errors = { API: { RateLimit: 'Rate limit exceeded' } };
+    const fetch = mockFetch(400, { Result: false, Errors: errors });
+    const client = createClient({ fetch, maxRetries: 3 });
+
+    const error = await client.get('/campaign').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostApiError);
+    expect(error).not.toBeInstanceOf(OktopostRateLimitError);
+    expect(error).toMatchObject({ message: 'Rate limit exceeded', statusCode: 400, errors });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a rate limit after its Retry-After', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(response(429, 'Too Many Requests', { 'Retry-After': '2' }))
+      .mockResolvedValueOnce(response(200, { Result: true, Campaigns: [] }));
+    const client = createClient({ fetch, maxRetries: 1 });
+
+    vi.useFakeTimers();
+    try {
+      const promise = client.get('/campaign');
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(promise).resolves.toEqual({ Result: true, Campaigns: [] });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a POST using Retry-After when a custom fetch times out reading a 429 body', async () => {
+    const transport = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementationOnce(async (_input, init) => {
+        const signal = init?.signal;
+        const body = new ReadableStream({
+          start(controller) {
+            signal?.addEventListener('abort', () => controller.error(signal.reason), {
+              once: true,
+            });
+          },
+        });
+        return new Response(body, { status: 429, headers: { 'Retry-After': '2' } });
+      })
+      .mockResolvedValueOnce(response(200, { Result: true }));
+    const fetch: typeof globalThis.fetch = (input, init) => transport(input, init);
+    const timeout = 100;
+    const client = createClient({ fetch, timeout, maxRetries: 1 });
+
+    vi.useFakeTimers();
+    try {
+      const promise = client.post('/campaign', { Name: 'Campaign' });
+      await vi.advanceTimersByTimeAsync(timeout);
+      expect(transport.mock.calls[0][1]?.signal?.aborted).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(transport).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(transport).toHaveBeenCalledTimes(2);
+      expect(transport.mock.calls[1][1]).toMatchObject({ method: 'POST', body: 'Name=Campaign' });
+      await expect(promise).resolves.toEqual({ Result: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['null', '"text"', '42', 'true', 'false'])(
+    'throws the parse error for the JSON %s, which is not an object',
+    async (body) => {
+      const client = createClient({ fetch: mockFetch(200, body) });
+
+      const error = await client.get('/campaign').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OktopostError);
+      expect(error).toMatchObject({
+        statusCode: 200,
+        message: `Failed to parse JSON response from GET /campaign (status 200): ${body}`,
+      });
+    },
+  );
+
+  it.each([
+    ['the JSON true', 'true'],
+    ['Result false', { Result: false, Errors: { Campaign: { Name: 'Name is required' } } }],
+  ])('sends a POST once when a 200 carries %s', async (_case, body) => {
+    const fetch = mockFetch(200, body);
+    const client = createClient({ fetch, maxRetries: 1 });
+
+    await expect(client.post('/campaign', { name: 'Campaign' })).rejects.toMatchObject({
+      statusCode: 200,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  function resetBodyFetch(reset: Error) {
+    return vi.fn().mockImplementation(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(reset);
+            },
+          }),
+          { status: 200 },
+        ),
+    );
+  }
+
+  it('resends a GET whose body fails to read', async () => {
+    const fetch = resetBodyFetch(new Error('socket hang up'));
+    const client = createClient({ fetch, maxRetries: 1 });
+
+    await expect(client.get('/campaign')).rejects.toThrow(
+      'Failed to read the response body of GET /campaign (status 200)',
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([200, 503])(
+    'wraps an error of the onResponse hook after a %i and does not resend the GET',
+    async (status) => {
+      const hookError = new Error('hook bug');
+      const fetch = mockFetch(status, { Result: true });
+      const client = createClientFull({
+        fetch,
+        maxRetries: 1,
+        onResponse: () => {
+          throw hookError;
+        },
+      });
+
+      const error = await client.get('/campaign').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OktopostHookError);
+      expect(error).toMatchObject({
+        name: 'OktopostHookError',
+        hook: 'onResponse',
+        statusCode: status,
+        message: `The onResponse hook failed for GET /campaign (status ${status})`,
+        cause: hookError,
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('wraps an error of the onRequest hook and sends nothing', async () => {
+    const hookError = new Error('hook bug');
+    const fetch = mockFetch(200, { Result: true });
+    const client = createClientFull({
+      fetch,
+      maxRetries: 1,
+      onRequest: () => {
+        throw hookError;
+      },
+    });
+
+    const error = await client.get('/campaign').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostHookError);
+    expect(error).toMatchObject({
+      hook: 'onRequest',
+      statusCode: undefined,
+      message: 'The onRequest hook failed for GET /campaign',
+      cause: hookError,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps the cause of a body that fails to read, and does not resend the POST', async () => {
+    const reset = new Error('socket hang up');
+    const fetch = resetBodyFetch(reset);
+    const client = createClient({ fetch, maxRetries: 1 });
+
+    const error = await client.post('/campaign', { name: 'Campaign' }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostResponseBodyError);
+    expect(error).toMatchObject({
+      name: 'OktopostResponseBodyError',
+      statusCode: 200,
+      message: 'Failed to read the response body of POST /campaign (status 200)',
+      cause: reset,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts the start of an unparseable body into the error', async () => {
+    const html = `<html><body>${'Bad gateway '.repeat(30)}</body></html>`;
+    const fetch = mockFetch(502, html);
+    const client = createClient({ fetch });
+
+    const error = await client.get('/campaign').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostError);
+    expect(error).toMatchObject({ statusCode: 502 });
+    expect((error as Error).message).toBe(
+      `Failed to parse JSON response from GET /campaign (status 502): ${html.slice(0, 200)}`,
+    );
+  });
+
+  it('reports an empty unparseable body without an excerpt', async () => {
+    const fetch = mockFetch(200, '');
+    const client = createClient({ fetch });
+
+    await expect(client.get('/campaign')).rejects.toThrow(
+      /^Failed to parse JSON response from GET \/campaign \(status 200\)$/,
+    );
   });
 
   it('handles Result: false in response', async () => {
@@ -215,7 +545,11 @@ describe('BaseHttpClient', () => {
     const fetchFn = vi.fn().mockResolvedValue({
       ok: false,
       status: 500,
-      json: vi.fn().mockResolvedValue({ Result: true, Errors: { API: { Error: 'Server err' } } }),
+      text: vi
+        .fn()
+        .mockResolvedValue(
+          JSON.stringify({ Result: true, Errors: { API: { Error: 'Server err' } } }),
+        ),
       headers: new Map(),
     });
     const client = createClient({ fetch: fetchFn });
@@ -248,12 +582,65 @@ describe('BaseHttpClient', () => {
     expect(typeof onResponse.mock.calls[0][0].durationMs).toBe('number');
   });
 
-  it('handles timeout as OktopostTimeoutError', async () => {
-    const abortError = new DOMException('The operation was aborted', 'AbortError');
-    const fetch = vi.fn().mockRejectedValue(abortError);
-    const client = createClient({ fetch, timeout: 100 });
+  function fetchRejectingOnAbort(abortError: () => unknown) {
+    return vi.fn().mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(abortError()), { once: true });
+        }),
+    );
+  }
 
-    await expect(client.get('/slow')).rejects.toThrow(OktopostTimeoutError);
+  it.each([
+    ['a DOMException', () => new DOMException('The operation was aborted', 'AbortError')],
+    [
+      'its own abort error',
+      () => Object.assign(new Error('The user aborted a request.'), { name: 'AbortError' }),
+    ],
+    ['a TypeError', () => new TypeError('fetch failed')],
+  ])(
+    'turns a fetch that rejects with %s on timeout into OktopostTimeoutError',
+    async (_c, make) => {
+      const fetchError = make();
+      const client = createClient({ fetch: fetchRejectingOnAbort(() => fetchError), timeout: 20 });
+
+      const error = await client.get('/slow').catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(OktopostTimeoutError);
+      expect(error).toMatchObject({ statusCode: undefined, cause: fetchError });
+    },
+  );
+
+  it('does not resend a POST that timed out before the headers', async () => {
+    const fetch = fetchRejectingOnAbort(() => new DOMException('aborted', 'AbortError'));
+    const client = createClient({ fetch, timeout: 20, maxRetries: 1 });
+
+    await expect(client.post('/campaign', { name: 'Campaign' })).rejects.toThrow(
+      OktopostTimeoutError,
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears its timeout timer once a request settles', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = createClient({
+        fetch: vi
+          .fn()
+          .mockResolvedValueOnce(response(200, { Result: true }))
+          .mockResolvedValueOnce(response(200, 'not json')),
+      });
+
+      await client.get('/campaign');
+      expect(vi.getTimerCount()).toBe(0);
+
+      const failed = client.get('/campaign').catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(20);
+      expect(await failed).toBeInstanceOf(OktopostError);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('skips null/undefined values in form body', async () => {
@@ -311,5 +698,68 @@ describe('BaseHttpClient', () => {
     const client = createClient({ fetch });
 
     await expect(client.get('/test')).rejects.toThrow(DOMException);
+  });
+
+  describe('a body that stalls after the headers', () => {
+    let server: Server;
+    let baseUrl: string;
+    let requests = 0;
+
+    beforeAll(async () => {
+      server = createServer((req, res) => {
+        requests++;
+        const status = req.url?.endsWith('/rate-limited') ? 429 : 200;
+        res.writeHead(status, { 'Content-Type': 'application/json', 'Retry-After': '5' });
+        res.write('{"Result":');
+      });
+      await once(server.listen(0, '127.0.0.1'), 'listening');
+      baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    });
+
+    afterAll(async () => {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    });
+
+    function clientWithShortTimeout(maxRetries: number) {
+      return new BaseHttpClient({
+        baseUrl,
+        accountId: 'testAccount',
+        apiKey: 'testKey',
+        timeout: 3_000,
+        maxRetries,
+      });
+    }
+
+    it('times out instead of waiting for the body forever, and does not resend a POST', async () => {
+      requests = 0;
+
+      await expect(
+        clientWithShortTimeout(1).post('/campaign', { name: 'Campaign' }),
+      ).rejects.toMatchObject({
+        name: 'OktopostTimeoutError',
+        statusCode: 200,
+        cause: expect.objectContaining({ name: 'AbortError' }),
+      });
+      expect(requests).toBe(1);
+    }, 15_000);
+
+    it('resends a GET whose body timed out', async () => {
+      requests = 0;
+
+      await expect(clientWithShortTimeout(1).get('/campaign')).rejects.toMatchObject({
+        name: 'OktopostTimeoutError',
+        statusCode: 200,
+      });
+      expect(requests).toBe(2);
+    }, 15_000);
+
+    it('still throws the rate limit of a 429 whose body stalls', async () => {
+      await expect(clientWithShortTimeout(0).get('/rate-limited')).rejects.toMatchObject({
+        name: 'OktopostRateLimitError',
+        message: 'Too Many Requests',
+        retryAfter: 5,
+      });
+    }, 15_000);
   });
 });

@@ -6,12 +6,8 @@ import { DashboardsResource } from '../../../src/resources/analytics/dashboards.
 import { PostsResource } from '../../../src/resources/publishing/posts.js';
 
 function createClientWithFetch() {
-  const fetch = vi.fn().mockResolvedValue({
-    ok: true,
-    status: 200,
-    json: vi.fn().mockResolvedValue({ Result: true, Items: [], Total: 0, Item: {}, Post: {}, Tags: [], Users: [] }),
-    headers: new Map(),
-  });
+  const body = { Result: true, Items: [], Total: 0, Item: {}, Post: {}, Tags: [], Users: [] };
+  const fetch = vi.fn().mockResolvedValue(Response.json(body));
   const client = new BaseHttpClient({
     baseUrl: 'https://api.oktopost.com/v2',
     accountId: 'testAccount',

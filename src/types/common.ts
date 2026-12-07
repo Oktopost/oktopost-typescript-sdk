@@ -1,6 +1,8 @@
+export type OktopostApiErrors = Record<string, Record<string, string>>;
+
 export interface BaseApiResponse {
   Result: boolean;
-  Errors?: Record<string, { Error: string }>;
+  Errors?: OktopostApiErrors;
 }
 
 export type SingleApiResponse<K extends string, T> = BaseApiResponse & {
