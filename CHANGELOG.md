@@ -4,6 +4,18 @@
 
 ### Breaking
 
+- `BaseHttpClient.put(path, params)` and `delete(path, params)` (reached through `client.getHttpClient()`) send `params` on the query string instead of a form body. The API never read a PUT or DELETE body (except on `/calendar/custom-events`), so calls that passed parameters this way now take effect. To send a form body with a PUT, call `request('PUT', path, { body })`. For PUT and DELETE, the `onRequest` hook now sees the parameters in `url`, and `body` is `undefined`.
+- `advocacy.topics.create()` resolves to `BoardTopic | null` instead of `Topic`. It used to resolve `undefined` on every call. It resolves `null` when the API user's role may not create topics; if the board already has a topic with that name, you get the existing one.
+- `advocacy.topics.update()` resolves to `BoardTopic` instead of `Topic`. It used to resolve `undefined`. `Name` is the new name; `Modified` still shows the previous change, because the API answers with the topic as it was before the rename.
+- `publishing.links.update()` resolves to `LinkRecord` instead of `LinkListItem`. It used to throw `Error: Link update for '…' returned no items` on every call.
+- `inbox.conversations.getTimeline()` resolves to `ConversationTimeline` (`{ Content, AuditTrail }`) instead of `ConversationTimelineEntry[]`; the API always sent the object.
+- `publishing.calendar.customEvents.list()` returns `Items` as an array, in the API's order. At runtime it used to be an object keyed by event ID, despite the array type.
+- When a successful response lacks the key a method reads, the method throws an `OktopostError` that names the request and the key, instead of resolving `undefined`. The same applies to `publishing.postLog.listByPost()` and `uploads.validateVideo()`, which used to resolve `[]` and `{}`.
+- `streams.streams.create()` sends the profile as `credential`; `credentialId` and `network` are removed (the API takes the network from the profile). `type` is a `StreamType`, `keyword` is required for `keyword` streams, and `user` (an X handle) is required for `feed` streams and not accepted for other types. `CreateStreamParams` is a type alias, so it can no longer be extended with `interface … extends`. The old parameters failed on every call with "Missing value for parameter credential".
+- `inbox.conversationTags.list()` takes `_count` typed `ConversationTagPageSize` (1 to 20, default 20) instead of `25 | 50 | 100`, and `_order` typed `ConversationTagOrder`; `ConversationTagListParams` no longer extends `PaginationParams`.
+- `inbox.comments.list()` no longer accepts `postlogId` (the API ignored it and returned the whole account's comments); use `inbox.comments.listByPostlog()`. `CommentListParams` is a type alias.
+- `approvals.workflowItems.list()` takes `_page` and `_count` instead of `page` and `count`, which the API never read.
+- `leads.activities.list()` returns `LeadActivityListResponse` (`Items` and `Next`) instead of `PaginatedApiResponse<LeadActivity>`: the API never sent `Total`. It accepts `_count` (1 to 100) and `next`.
 - `POST`, `PUT` and `DELETE` requests are no longer sent again after a 5xx answer, a 5xx whose body read timed out included: the API can answer 5xx after it saved the write, so a second send could repeat it (create a second post, run an integration action twice). `GET` requests are retried as before. Set `retryWritesOnServerError: true` to retry writes after a 5xx when every write the client sends is safe to repeat. A write is still sent again when the connection was never opened, and after a 429 whose `Retry-After` fits `maxRateLimitWaitMs`.
 - A request that got no response throws `OktopostConnectionError` (extends `OktopostError`) instead of what `fetch` threw, such as Node's `TypeError: fetch failed`. That error is its `cause`, and `code` holds the system error code (`ECONNREFUSED`, `ENOTFOUND`, `UND_ERR_SOCKET`, …) from the error or its `cause`. An error a custom `fetch` throws on its own, an `AbortError` or `TimeoutError` included, is wrapped the same way; only the client's `timeout` gives `OktopostTimeoutError`. Replace checks such as `err instanceof TypeError && err.message === 'fetch failed'` with `err instanceof OktopostConnectionError`, and read `err.code` instead of `err.cause.code`.
 - The constructor throws `OktopostConfigError` (extends `OktopostError`) instead of `Error` for a missing `accountId` or `apiKey`, and instead of a `TypeError` when called without a config. It now checks the other options too, with `null` counting as not set, and these inputs, which 2.0.0 accepted, throw:
@@ -23,6 +35,9 @@
 
 ### Added
 
+- `BaseHttpClient.request(method, path, { query, body })`, with the exported types `HttpMethod` and `RequestOptions`. A GET with a body throws `OktopostError`.
+- `inbox.comments.listByPostlog(postlogId, { beforeDate, beforeCommentId }?)`. The API pages it only for X; both comment methods are marked deprecated, as the API marks `/v2/comments`.
+- Types: `BoardTopic`, `LinkRecord`, `ConversationTimeline`, `ConversationTimelineContent`, `ConversationTimelineEvent`, `StreamType`, `ConversationTagPageSize`, `ConversationTagOrder`, `CommentsByPostlogParams`, `LeadActivityListResponse`.
 - `requestId` on every error built from a response: the `X-Trace-ID` header the API gave the request, which Oktopost support can look up.
 - `OktopostApiError.codes`: the response's `Codes`, the numeric code of each message keyed like `errors`, such as `{ Post: { License: 30004 } }`.
 - `OktopostApiError.messages`: every message the response carried, in order, those in `Errors` and the top-level `Error` alike; `message` is `messages[0]` when there is one.
@@ -31,6 +46,12 @@
 
 ### Fixed
 
+- `account.socialProfiles.update()` sends `POST /credential/:id` with a form body; the PUT body was ignored.
+- `approvals.workflowItemNotes.create()` sends `POST /workflow-item-note/:id` with `note` in the body instead of a PUT with the note on the URL.
+- `account.teamEntities.remove()`, `advocacy.advocates.delete()` and `advocacy.boardMessages.remove()` send their parameters on the query string; they failed with 400 because the API ignored the DELETE body. `publishing.calendar.customEvents.delete()` sends `id` on the query string.
+- `inbox.conversationTags.list()` and `listAll()` work: `list()` sends `_count=20` when none is given and `listAll()` pages by 20, the API's maximum. Both failed on every call.
+- `approvals.workflowItems.list()` pages: it used to return the first 20 items on every call.
+- `leads.activities.listAll()` follows `Next` and returns every activity; it used to stop after the first 100. It throws `OktopostError` if the API returns the same page again instead of looping.
 - A 401, 403 or 404 no longer loses what the API said: a license refusal (code 30004) can be told from a missing permission, and a missing entity from an unknown route.
 - An upload the API refused with a 400 whose body is `{ Result: true, Error }` throws with that `Error` as its message instead of "Request failed with status 400".
 - `maxRateLimitWaitMs: null` waits up to the 60 s default; 2.0.0 treated it as 0 and threw at once for any `Retry-After` above 0.
