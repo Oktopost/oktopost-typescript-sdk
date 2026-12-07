@@ -481,12 +481,25 @@ interface Comment {
   Network: string;
   PostlogId: string;
 }
-interface CommentListParams {
-  postlogId?: string;
+type CommentListParams = {
   network?: string;
+} & (
+  | {
+      beforeDate: string;
+      beforeActivityId: string;
+    }
+  | {
+      beforeDate?: never;
+      beforeActivityId?: never;
+    }
+);
+interface CommentsByPostlogParams {
+  beforeDate: string;
+  beforeCommentId: string;
 }
 export declare class CommentsResource extends BaseResource {
   list(params?: CommentListParams): Promise<Comment[]>;
+  listByPostlog(postlogId: string, params?: CommentsByPostlogParams): Promise<Comment[]>;
 }
 interface Conversation {
   Id: string;
@@ -522,9 +535,36 @@ interface ConversationTag {
   Id: string;
   Value: string;
 }
-interface ConversationTagListParams extends PaginationParams {
+interface ConversationTagListParams {
   q?: string;
+  _page?: number;
+  _count?: ConversationTagPageSize;
+  _order?: ConversationTagOrder;
 }
+type ConversationTagOrder =
+  | `${'created' | 'tag'}${'' | ',0' | ',1'}`
+  | `${'created' | 'tag'}${'' | ',0' | ',1'}|${'created' | 'tag'}${'' | ',0' | ',1'}`;
+type ConversationTagPageSize =
+  | 1
+  | 2
+  | 3
+  | 4
+  | 5
+  | 6
+  | 7
+  | 8
+  | 9
+  | 10
+  | 11
+  | 12
+  | 13
+  | 14
+  | 15
+  | 16
+  | 17
+  | 18
+  | 19
+  | 20;
 interface ConversationTagRef {
   Id: string;
   Name: string;
@@ -681,14 +721,23 @@ interface CreateSalesforceCaseParams {
   case_description?: string;
 }
 type CreateStoryParams = CreateNormalStoryParams | CreateRepostStoryParams;
-interface CreateStreamParams {
+type CreateStreamParams = {
   streamTabId: string;
-  network: string;
-  credentialId: string;
-  type: string;
-  keyword?: string;
+  credential: string;
   position?: number;
-}
+} & (
+  | {
+      type: 'keyword';
+      keyword: string;
+    }
+  | {
+      type: 'feed';
+      user: string;
+    }
+  | {
+      type: Exclude<StreamType, 'keyword' | 'feed'>;
+    }
+);
 interface CreateStreamTabParams {
   name: string;
 }
@@ -946,9 +995,9 @@ interface Lead {
   RemoteLeads: LeadRemoteLink[];
 }
 export declare class LeadActivitiesResource extends BaseResource {
-  list(params?: LeadActivityListParams): Promise<PaginatedApiResponse<LeadActivity>>;
+  list(params?: LeadActivityListParams): Promise<LeadActivityListResponse>;
   listAll(
-    params?: Omit<LeadActivityListParams, '_page' | '_count'>,
+    params?: Omit<LeadActivityListParams, '_count' | 'next'>,
   ): AsyncGenerator<LeadActivity, void, undefined>;
   delete(id: string, leadId: string): Promise<BaseApiResponse>;
 }
@@ -965,6 +1014,12 @@ interface LeadActivity {
 }
 interface LeadActivityListParams {
   leadId?: string;
+  _count?: number;
+  next?: string;
+}
+interface LeadActivityListResponse extends BaseApiResponse {
+  Items: LeadActivity[];
+  Next?: string;
 }
 export declare class LeadLinksResource extends BaseResource {
   replace(params: ReplaceLeadLinkParams): Promise<BaseApiResponse>;
@@ -1628,6 +1683,7 @@ export declare class StreamTabsResource extends BaseResource {
   update(id: string, params: UpdateStreamTabParams): Promise<StreamTab>;
   delete(id: string): Promise<BaseApiResponse>;
 }
+type StreamType = 'keyword' | 'mention' | 'feed' | 'favorite' | 'home' | 'page' | 'tags';
 export declare class StreamsNamespace {
   readonly tabs: StreamTabsResource;
   readonly streams: StreamsResource;
@@ -1961,8 +2017,8 @@ interface WorkflowItemAuthor {
   Email: string;
 }
 interface WorkflowItemListParams {
-  page?: number;
-  count?: number;
+  _page?: number;
+  _count?: number;
   stepId?: string;
   workflowId?: string;
   withHistory?: 0 | 1;
@@ -2072,6 +2128,7 @@ export type {
   Cname,
   Comment,
   CommentListParams,
+  CommentsByPostlogParams,
   Conversation,
   ConversationAssignment,
   ConversationItemType,
@@ -2080,6 +2137,8 @@ export type {
   ConversationStatus,
   ConversationTag,
   ConversationTagListParams,
+  ConversationTagOrder,
+  ConversationTagPageSize,
   ConversationTagRef,
   ConversationTimeline,
   ConversationTimelineContent,
@@ -2134,6 +2193,7 @@ export type {
   Lead,
   LeadActivity,
   LeadActivityListParams,
+  LeadActivityListResponse,
   LeadListParams,
   LeadProfile,
   LeadRemoteLink,
@@ -2184,6 +2244,7 @@ export type {
   Stream,
   StreamListParams,
   StreamTab,
+  StreamType,
   Tag,
   TagListParams,
   TargetingPreset,

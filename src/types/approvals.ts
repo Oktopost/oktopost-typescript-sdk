@@ -51,8 +51,10 @@ export interface WorkflowItemAuthor {
 }
 
 export interface WorkflowItemListParams {
-  page?: number;
-  count?: number;
+  /** Zero-based. The API ignores it for an account that has no workflows. */
+  _page?: number;
+  /** 1 to 1000; the API defaults to 20. */
+  _count?: number;
   stepId?: string;
   workflowId?: string;
   withHistory?: 0 | 1;

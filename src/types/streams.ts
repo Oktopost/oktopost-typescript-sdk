@@ -28,14 +28,27 @@ export interface StreamListParams {
   position?: number;
 }
 
-export interface CreateStreamParams {
+/**
+ * The stream types the API accepts. Which ones a profile can use depends on its network: Twitter
+ * takes `keyword`, `mention`, `feed`, `favorite` and `home`; LinkedIn `page`; Facebook `page` and
+ * `tags`; Instagram `page` and `keyword`.
+ */
+export type StreamType = 'keyword' | 'mention' | 'feed' | 'favorite' | 'home' | 'page' | 'tags';
+
+export type CreateStreamParams = {
   streamTabId: string;
-  network: string;
-  credentialId: string;
-  type: string;
-  keyword?: string;
+  /** The social profile ID. The API takes the stream's network from this profile. */
+  credential: string;
   position?: number;
-}
+} & (
+  | { type: 'keyword'; keyword: string }
+  | {
+      type: 'feed';
+      /** The X handle whose posts the stream shows. */
+      user: string;
+    }
+  | { type: Exclude<StreamType, 'keyword' | 'feed'> }
+);
 
 export interface UpdateStreamPositionParams {
   position: number;

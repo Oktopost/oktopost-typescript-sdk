@@ -224,6 +224,7 @@ export type {
 export type {
   Comment,
   CommentListParams,
+  CommentsByPostlogParams,
   ConversationItemType,
   ConversationStatus,
   ConversationTagRef,
@@ -241,6 +242,8 @@ export type {
   CreateSalesforceCaseParams,
   ConversationTag,
   ConversationTagListParams,
+  ConversationTagPageSize,
+  ConversationTagOrder,
   UpdateConversationTagParams,
   CannedResponseVisibility,
   CannedResponseAuthor,
@@ -304,6 +307,7 @@ export type {
   UpdateStreamTabParams,
   Stream,
   StreamListParams,
+  StreamType,
   CreateStreamParams,
   UpdateStreamPositionParams,
 } from './types/streams.js';
@@ -315,6 +319,7 @@ export type {
   LeadListParams,
   LeadActivity,
   LeadActivityListParams,
+  LeadActivityListResponse,
   ReplaceLeadLinkParams,
 } from './types/leads.js';
 
