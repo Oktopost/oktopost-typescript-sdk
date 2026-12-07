@@ -6,7 +6,6 @@ import {
   OktopostNotFoundError,
   OktopostRateLimitError,
   OktopostTimeoutError,
-  type OktopostApiErrors,
 } from '../../../src/http/errors.js';
 
 describe('OktopostError', () => {
@@ -30,13 +29,19 @@ describe('OktopostError', () => {
 });
 
 describe('OktopostApiError', () => {
-  it('sets message, statusCode, and errors', () => {
-    const errors = { API: { Error: 'Something failed' } };
-    const error = new OktopostApiError('api error', 400, errors);
-    expect(error.message).toBe('api error');
-    expect(error.statusCode).toBe(400);
-    expect(error.errors).toEqual(errors);
-    expect(error.name).toBe('OktopostApiError');
+  it('sets message, statusCode, errors, codes and request id', () => {
+    const errors = { Post: { License: 'Your license does not include Publishing' } };
+    const codes = { Post: { License: 30004 } };
+    const error = new OktopostApiError('api error', 400, { errors, codes, requestId: 'r7Kq2xPa' });
+    expect(error).toMatchObject({
+      message: 'api error',
+      statusCode: 400,
+      errors,
+      codes,
+      messages: ['Your license does not include Publishing'],
+      requestId: 'r7Kq2xPa',
+      name: 'OktopostApiError',
+    });
   });
 
   it('extends OktopostError', () => {
@@ -51,45 +56,33 @@ describe('OktopostApiError', () => {
   });
 
   describe('fromResponse', () => {
-    it('creates error from API response with Errors', () => {
+    it('creates the error of the status from API response with Errors', () => {
       const data = { Errors: { API: { Error: 'Not found' } } };
       const error = OktopostApiError.fromResponse(404, data);
+      expect(error).toBeInstanceOf(OktopostNotFoundError);
       expect(error.message).toBe('Not found');
       expect(error.statusCode).toBe(404);
       expect(error.errors).toEqual(data.Errors);
     });
 
-    it('uses default message when API error is missing', () => {
-      const error = OktopostApiError.fromResponse(500, {});
+    it('uses default message for a failure without errors', () => {
+      // JsonResponse::failSilently() (library/Oktopost/Web/JsonResponse.php:159-162).
+      const error = OktopostApiError.fromResponse(400, { Result: false });
       expect(error.message).toBe('Unknown API error');
     });
 
-    it('uses default message when Errors.API is missing', () => {
-      const error = OktopostApiError.fromResponse(500, { Errors: {} });
-      expect(error.message).toBe('Unknown API error');
+    it('uses default message for an empty Errors list', () => {
+      // ErrorController (api/modules/default/controllers/ErrorController.php:40-43) after an
+      // exception that added no error.
+      const error = OktopostApiError.fromResponse(500, { Result: false, Errors: [] });
+      expect(error).toMatchObject({ message: 'Unknown API error', errors: undefined });
     });
 
-    it('uses the first field error when API.Error is missing', () => {
+    it('uses the first message the API sent', () => {
       const error = OktopostApiError.fromResponse(400, {
         Errors: { Name: { Required: 'Name is required' } },
       });
       expect(error.message).toBe('Name is required');
-    });
-
-    it('skips a field group that is not an object', () => {
-      const errors = { API: 'Rate limit', Name: { Required: 'Name is required' } };
-      const error = OktopostApiError.fromResponse(400, {
-        Errors: errors as unknown as OktopostApiErrors,
-      });
-      expect(error.message).toBe('Name is required');
-    });
-
-    it('keeps the default message for an Errors list', () => {
-      const errors = [{ Id: 'a', ErrorField: 'Email', ErrorMessage: 'Invalid email' }];
-      const error = OktopostApiError.fromResponse(400, {
-        Errors: errors as unknown as OktopostApiErrors,
-      });
-      expect(error.message).toBe('Unknown API error');
     });
   });
 });
@@ -97,7 +90,9 @@ describe('OktopostApiError', () => {
 describe('OktopostAuthError', () => {
   it('has correct defaults', () => {
     const error = new OktopostAuthError();
-    expect(error.message).toBe('Authentication failed: invalid Account ID or API Key');
+    expect(error.message).toBe(
+      'Unauthorized: the API refused the credentials or access to this resource',
+    );
     expect(error.statusCode).toBe(401);
     expect(error.name).toBe('OktopostAuthError');
   });
@@ -107,7 +102,8 @@ describe('OktopostAuthError', () => {
     expect(error.message).toBe('custom auth error');
   });
 
-  it('extends OktopostError', () => {
+  it('extends OktopostApiError', () => {
+    expect(new OktopostAuthError()).toBeInstanceOf(OktopostApiError);
     expect(new OktopostAuthError()).toBeInstanceOf(OktopostError);
   });
 });

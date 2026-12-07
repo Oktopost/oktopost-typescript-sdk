@@ -3,6 +3,7 @@ import { OktopostError } from './errors.js';
 interface ResponseOrigin {
   request: string;
   statusCode: number;
+  requestId?: string;
 }
 
 const originOf = new WeakMap<object, ResponseOrigin>();
@@ -12,8 +13,9 @@ export function rememberOrigin(
   method: string,
   path: string,
   statusCode: number,
+  requestId?: string,
 ): void {
-  originOf.set(body, { request: `${method} ${path}`, statusCode });
+  originOf.set(body, { request: `${method} ${path}`, statusCode, requestId });
 }
 
 /**
@@ -26,7 +28,9 @@ export function unwrap<B extends object, K extends keyof B & string>(body: B, ke
   if (!Object.hasOwn(body, key)) {
     const origin = originOf.get(body);
     const from = origin ? ` from ${origin.request} (status ${origin.statusCode})` : '';
-    throw new OktopostError(`The response${from} has no '${key}'`, origin?.statusCode);
+    throw new OktopostError(`The response${from} has no '${key}'`, origin?.statusCode, {
+      requestId: origin?.requestId,
+    });
   }
   return body[key];
 }

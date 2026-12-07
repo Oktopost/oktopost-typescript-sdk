@@ -1,4 +1,15 @@
-export type OktopostApiErrors = Record<string, Record<string, string>>;
+/**
+ * The `Errors` of a failed response, as the API sent it. Most failures send groups of messages
+ * keyed by type, `{ Post: { License: '…' } }`. Some endpoints send one message per key,
+ * `{ Error: '…' }`, a list, `['…']`, or a list under a key, `{ Errors: ['…'] }`.
+ */
+export type OktopostApiErrors = Record<string, string | string[] | Record<string, string>> | string[];
+
+/**
+ * The `Codes` of a failed response: the numeric code of each message in `Errors`, keyed the same
+ * way. Most codes are -1; some name a case, such as 30004 for `Post.License`.
+ */
+export type OktopostApiCodes = Record<string, Record<string, number>>;
 
 export interface BaseApiResponse {
   Result: boolean;

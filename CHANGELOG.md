@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.0.0
+
+### Breaking
+
+- `POST`, `PUT` and `DELETE` requests are no longer sent again after a 5xx answer, a 5xx whose body read timed out included: the API can answer 5xx after it saved the write, so a second send could repeat it (create a second post, run an integration action twice). `GET` requests are retried as before. Set `retryWritesOnServerError: true` to retry writes after a 5xx when every write the client sends is safe to repeat. A write is still sent again when the connection was never opened, and after a 429 whose `Retry-After` fits `maxRateLimitWaitMs`.
+- A request that got no response throws `OktopostConnectionError` (extends `OktopostError`) instead of what `fetch` threw, such as Node's `TypeError: fetch failed`. That error is its `cause`, and `code` holds the system error code (`ECONNREFUSED`, `ENOTFOUND`, `UND_ERR_SOCKET`, …) from the error or its `cause`. An error a custom `fetch` throws on its own, an `AbortError` or `TimeoutError` included, is wrapped the same way; only the client's `timeout` gives `OktopostTimeoutError`. Replace checks such as `err instanceof TypeError && err.message === 'fetch failed'` with `err instanceof OktopostConnectionError`, and read `err.code` instead of `err.cause.code`.
+- The constructor throws `OktopostConfigError` (extends `OktopostError`) instead of `Error` for a missing `accountId` or `apiKey`, and instead of a `TypeError` when called without a config. It now checks the other options too, with `null` counting as not set, and these inputs, which 2.0.0 accepted, throw:
+  - `timeout` that is not a finite number from 1 to 2147483647: `0`, negative numbers, `NaN`, `Infinity` and larger numbers, which Node.js timers fire after 1 ms, so 2.0.0 timed out every request at once; and non-numbers such as `'30000'`, which 2.0.0 coerced. Fractions are accepted.
+  - `maxRetries` that is not a whole number, 0 or more: negative numbers (2.0.0 never retried), fractions, `NaN` and `Infinity` (2.0.0 retried without limit), and non-numbers such as `'3'`.
+  - `maxRateLimitWaitMs` that is negative, `NaN` or not a number, which 2.0.0 treated as "never wait": use `0` instead. Fractions and `Infinity` are accepted; the wait is still capped at 2147483647 ms.
+  - `region` other than `'us'` or `'eu'` when `baseUrl` is not set, such as `'EU'` or `''` (2.0.0 failed every request with a `TypeError` from `new URL`). With `baseUrl` set, `region` is ignored, as before.
+  - `baseUrl` that is not an absolute `http` or `https` URL, or that carries a user name, a password, a query or a fragment (2.0.0 failed every request or sent it to the wrong path).
+  - `fetch`, `onRequest` or `onResponse` that is not a function (2.0.0 failed at the first request), and `retryWritesOnServerError` that is not a boolean.
+- `OktopostAuthError` extends `OktopostApiError` (it extended `OktopostError`), so a 401 is also `instanceof OktopostApiError`: in a chain of `instanceof` checks, test `OktopostAuthError` before `OktopostApiError`. Its default message is "Unauthorized: the API refused the credentials or access to this resource" instead of "Authentication failed: invalid Account ID or API Key", since the API also answers 401 for a user without access to the account, an account not in good standing, and a failed integration login.
+- Error messages are the API's own text. A 401, 403 or 404 takes its message, `errors` and `codes` from the response body (for example "Could not find user or account", "Your license does not include Publishing", "Integration not found") instead of a fixed text, which remains the default when the body has no message. The body is read within `timeout` instead of being cancelled, so a body that stalls delays the error until `timeout`. For every error answer, the message is the first message the API sent; 2.0.0 took `Errors.API.Error` first, which is the generic text the API appends after the specific reason ("The page you are looking for was not found" after "Pipeline with ID … not found"). Messages are also read from `Errors` sent as `{ Error: '…' }`, as a list or as a list under a key, and from the top-level `Error` of the upload endpoint, where 2.0.0 said "Unknown API error" or "Request failed with status N". Code that matched on the old fixed texts should check the error class, `codes` or `errors` instead.
+- `OktopostApiErrors`, the type of `OktopostApiError.errors` and `BaseApiResponse.Errors`, is `Record<string, string | string[] | Record<string, string>> | string[]` instead of `Record<string, Record<string, string>>`: some endpoints send one message per key, a list, or a list under a key. `err.errors?.API` and `err.errors?.Post?.License` no longer compile: use `err.codes` (always keyed by group, then type), `err.messages`, or narrow with `!Array.isArray(err.errors)` and check that the group is an object before reading it.
+- `errors` and `codes` are `undefined` when the API sent them empty (`Errors: []`, as for an unknown route) instead of `[]`.
+- `OktopostApiError`'s constructor takes an options object as its third parameter, `new OktopostApiError(message, statusCode, { errors, codes, messages, cause, requestId })`, instead of `errors`: wrap the old argument as `{ errors }`. `OktopostAuthError`, `OktopostPermissionError` and `OktopostNotFoundError` take `(message?, options?)`.
+- `OktopostApiError.fromResponse(statusCode, body)` returns the subclass for the status (`OktopostAuthError` for 401, `OktopostPermissionError` for 403, `OktopostNotFoundError` for 404, `OktopostRateLimitError` for 429) instead of an `OktopostApiError`, and also reads `Result`, `Codes` and `Error` from the body.
+- A 429 takes its message from the first message the API sent, then the plain-text body. A JSON 429 body without any message gives "Too Many Requests" instead of the raw JSON text.
+
+### Added
+
+- `requestId` on every error built from a response: the `X-Trace-ID` header the API gave the request, which Oktopost support can look up.
+- `OktopostApiError.codes`: the response's `Codes`, the numeric code of each message keyed like `errors`, such as `{ Post: { License: 30004 } }`.
+- `OktopostApiError.messages`: every message the response carried, in order, those in `Errors` and the top-level `Error` alike; `message` is `messages[0]` when there is one.
+- `retryWritesOnServerError` client option (default `false`).
+- Exported errors `OktopostConnectionError` (`code`, `cause`) and `OktopostConfigError`, and types `OktopostApiCodes`, `OktopostErrorOptions` and `OktopostApiErrorOptions`. `OktopostError`, `OktopostTimeoutError`, `OktopostResponseBodyError` and `OktopostHookError` take `requestId` in their options.
+
+### Fixed
+
+- A 401, 403 or 404 no longer loses what the API said: a license refusal (code 30004) can be told from a missing permission, and a missing entity from an unknown route.
+- An upload the API refused with a 400 whose body is `{ Result: true, Error }` throws with that `Error` as its message instead of "Request failed with status 400".
+- `maxRateLimitWaitMs: null` waits up to the 60 s default; 2.0.0 treated it as 0 and threw at once for any `Retry-After` above 0.
+
 ## 2.0.0
 
 ### Breaking

@@ -9,6 +9,7 @@ import {
   OktopostTimeoutError,
   OktopostResponseBodyError,
   OktopostHookError,
+  OktopostConnectionError,
 } from '../../../src/http/errors.js';
 
 describe('retryWithBackoff', () => {
@@ -19,24 +20,44 @@ describe('retryWithBackoff', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
-  it('retries on 5xx errors up to maxRetries', async () => {
+  it('resends an idempotent request after 5xx errors up to maxRetries', async () => {
     const fn = vi
       .fn()
       .mockRejectedValueOnce(new OktopostApiError('Server error', 500))
       .mockRejectedValueOnce(new OktopostApiError('Server error', 502))
       .mockResolvedValue('recovered');
 
-    const result = await retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1 });
+    const result = await retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1, idempotent: true });
     expect(result).toBe('recovered');
     expect(fn).toHaveBeenCalledTimes(3);
   });
 
   it('throws after maxRetries exhausted', async () => {
     const fn = vi.fn().mockRejectedValue(new OktopostApiError('Server error', 500));
-    await expect(retryWithBackoff(fn, { maxRetries: 2, baseDelayMs: 1 })).rejects.toThrow(
-      'Server error',
-    );
+    await expect(
+      retryWithBackoff(fn, { maxRetries: 2, baseDelayMs: 1, idempotent: true }),
+    ).rejects.toThrow('Server error');
     expect(fn).toHaveBeenCalledTimes(3);
+  });
+
+  describe('a 5xx answer to a request that is not idempotent', () => {
+    it('is not resent by default, since the server may have saved the write', async () => {
+      const error = new OktopostApiError('An unexpected error has occurred', 500);
+      const fn = vi.fn().mockRejectedValue(error);
+      await expect(retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1 })).rejects.toBe(error);
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
+
+    it('is resent when the caller allows resending writes after a 5xx', async () => {
+      const fn = vi
+        .fn()
+        .mockRejectedValueOnce(new OktopostApiError('An unexpected error has occurred', 500))
+        .mockResolvedValue('ok');
+      await expect(
+        retryWithBackoff(fn, { maxRetries: 1, baseDelayMs: 1, retryWritesOnServerError: true }),
+      ).resolves.toBe('ok');
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('does not retry OktopostAuthError', async () => {
@@ -84,13 +105,11 @@ describe('retryWithBackoff', () => {
       expect(fn).toHaveBeenCalledTimes(1);
     });
 
-    it('is resent for any method after a 5xx, like any 5xx', async () => {
-      const fn = vi
-        .fn()
-        .mockRejectedValueOnce(new OktopostTimeoutError('Request timed out', 503))
-        .mockResolvedValue('ok');
-      await expect(retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1 })).resolves.toBe('ok');
-      expect(fn).toHaveBeenCalledTimes(2);
+    it('is not resent after a 5xx when not idempotent, like any 5xx', async () => {
+      const error = new OktopostTimeoutError('Request timed out', 503);
+      const fn = vi.fn().mockRejectedValue(error);
+      await expect(retryWithBackoff(fn, { maxRetries: 3, baseDelayMs: 1 })).rejects.toBe(error);
+      expect(fn).toHaveBeenCalledTimes(1);
     });
 
     it('is resent when the request is idempotent', async () => {
@@ -211,12 +230,20 @@ describe('retryWithBackoff', () => {
 
   describe('a request that got no answer', () => {
     const networkError = (code: string) =>
-      new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) });
+      new OktopostConnectionError('Request to POST /post got no response', {
+        cause: new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) }),
+      });
 
     const noAnswer = [
       ['a timeout before the headers', () => new OktopostTimeoutError('Request timed out')],
       ['a dropped connection', () => networkError('UND_ERR_SOCKET')],
-      ['an unknown error', () => new Error('network failure')],
+      [
+        'an error without a code',
+        () =>
+          new OktopostConnectionError('Request to POST /post got no response', {
+            cause: new Error('network failure'),
+          }),
+      ],
     ] as const;
 
     it.each(noAnswer)('is resent after %s when idempotent', async (_case, makeError) => {
@@ -243,8 +270,10 @@ describe('retryWithBackoff', () => {
       },
     );
 
-    it('reads the code from an error that carries it itself', async () => {
-      const error = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+    it('reads the code from what fetch threw when it carries the code itself', async () => {
+      const error = new OktopostConnectionError('Request to POST /post got no response', {
+        cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+      });
       const fn = vi.fn().mockRejectedValueOnce(error).mockResolvedValue('ok');
       await expect(retryWithBackoff(fn, { maxRetries: 1, baseDelayMs: 1 })).resolves.toBe('ok');
       expect(fn).toHaveBeenCalledTimes(2);
@@ -270,7 +299,7 @@ describe('retryWithBackoff', () => {
       .mockResolvedValue('ok');
 
     vi.useFakeTimers();
-    const promise = retryWithBackoff(fn, { maxRetries: 1 });
+    const promise = retryWithBackoff(fn, { maxRetries: 1, idempotent: true });
     await vi.advanceTimersByTimeAsync(2_500);
     const result = await promise;
     vi.useRealTimers();

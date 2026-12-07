@@ -952,6 +952,7 @@ interface HttpClientConfig {
   timeout: number;
   maxRetries: number;
   maxRateLimitWaitMs?: number;
+  retryWritesOnServerError?: boolean;
   fetch?: typeof globalThis.fetch;
   onRequest?: (info: OktopostRequestInfo) => void;
   onResponse?: (info: OktopostResponseInfo) => void;
@@ -1278,19 +1279,30 @@ export declare class Oktopost {
   me(): Promise<MeResponse>;
   getHttpClient(): BaseHttpClient;
 }
+type OktopostApiCodes = Record<string, Record<string, number>>;
 export declare class OktopostApiError extends OktopostError {
   readonly errors?: OktopostApiErrors;
-  constructor(message: string, statusCode: number, errors?: OktopostApiErrors);
+  readonly codes?: OktopostApiCodes;
+  readonly messages: string[];
+  constructor(message: string, statusCode: number, options?: OktopostApiErrorOptions);
   static fromResponse(
     statusCode: number,
     data: {
+      Result?: boolean;
       Errors?: OktopostApiErrors;
+      Codes?: OktopostApiCodes;
+      Error?: string;
     },
   ): OktopostApiError;
 }
-type OktopostApiErrors = Record<string, Record<string, string>>;
-export declare class OktopostAuthError extends OktopostError {
-  constructor(message?: string);
+interface OktopostApiErrorOptions extends OktopostErrorOptions {
+  errors?: OktopostApiErrors;
+  codes?: OktopostApiCodes;
+  messages?: string[];
+}
+type OktopostApiErrors = Record<string, string | string[] | Record<string, string>> | string[];
+export declare class OktopostAuthError extends OktopostApiError {
+  constructor(message?: string, options?: OktopostApiErrorOptions);
 }
 interface OktopostConfig {
   accountId: string;
@@ -1300,19 +1312,31 @@ interface OktopostConfig {
   timeout?: number;
   maxRetries?: number;
   maxRateLimitWaitMs?: number;
+  retryWritesOnServerError?: boolean;
   fetch?: typeof globalThis.fetch;
   onRequest?: (info: OktopostRequestInfo) => void;
   onResponse?: (info: OktopostResponseInfo) => void;
 }
-export declare class OktopostError extends Error {
-  readonly statusCode?: number;
+export declare class OktopostConfigError extends OktopostError {
+  constructor(message: string);
+}
+export declare class OktopostConnectionError extends OktopostError {
+  readonly code?: string;
   constructor(
     message: string,
-    statusCode?: number,
     options?: {
       cause?: unknown;
     },
   );
+}
+export declare class OktopostError extends Error {
+  readonly statusCode?: number;
+  readonly requestId?: string;
+  constructor(message: string, statusCode?: number, options?: OktopostErrorOptions);
+}
+interface OktopostErrorOptions {
+  cause?: unknown;
+  requestId?: string;
 }
 type OktopostHook = 'onRequest' | 'onResponse';
 export declare class OktopostHookError extends OktopostError {
@@ -1321,16 +1345,14 @@ export declare class OktopostHookError extends OktopostError {
     hook: OktopostHook,
     message: string,
     statusCode?: number,
-    options?: {
-      cause?: unknown;
-    },
+    options?: OktopostErrorOptions,
   );
 }
 export declare class OktopostNotFoundError extends OktopostApiError {
-  constructor(message?: string);
+  constructor(message?: string, options?: OktopostApiErrorOptions);
 }
 export declare class OktopostPermissionError extends OktopostApiError {
-  constructor(message?: string);
+  constructor(message?: string, options?: OktopostApiErrorOptions);
 }
 export declare class OktopostRateLimitError extends OktopostApiError {
   readonly limit: OktopostRateLimitKind;
@@ -1340,16 +1362,16 @@ export declare class OktopostRateLimitError extends OktopostApiError {
     statusCode: number,
     data?: {
       Errors?: OktopostApiErrors;
+      Codes?: OktopostApiCodes;
     },
     retryAfterHeader?: string | null,
     bodyText?: string,
   ): OktopostRateLimitError;
 }
-interface OktopostRateLimitErrorOptions {
+interface OktopostRateLimitErrorOptions extends OktopostApiErrorOptions {
   statusCode?: number;
   limit?: OktopostRateLimitKind;
   retryAfter?: number;
-  errors?: OktopostApiErrors;
 }
 type OktopostRateLimitKind = 'plan' | 'burst';
 interface OktopostRequestInfo {
@@ -1359,13 +1381,7 @@ interface OktopostRequestInfo {
   body?: string;
 }
 export declare class OktopostResponseBodyError extends OktopostError {
-  constructor(
-    message: string,
-    statusCode: number,
-    options?: {
-      cause?: unknown;
-    },
-  );
+  constructor(message: string, statusCode: number, options?: OktopostErrorOptions);
 }
 interface OktopostResponseInfo {
   status: number;
@@ -1374,13 +1390,7 @@ interface OktopostResponseInfo {
   durationMs: number;
 }
 export declare class OktopostTimeoutError extends OktopostError {
-  constructor(
-    message?: string,
-    statusCode?: number,
-    options?: {
-      cause?: unknown;
-    },
-  );
+  constructor(message?: string, statusCode?: number, options?: OktopostErrorOptions);
 }
 interface PaginatedApiResponse<T> extends BaseApiResponse {
   Items: T[];
@@ -2211,8 +2221,11 @@ export type {
   MessageMedia,
   Network,
   NotificationSettings,
+  OktopostApiCodes,
+  OktopostApiErrorOptions,
   OktopostApiErrors,
   OktopostConfig,
+  OktopostErrorOptions,
   OktopostHook,
   OktopostRateLimitErrorOptions,
   OktopostRateLimitKind,

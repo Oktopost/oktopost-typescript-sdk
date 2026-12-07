@@ -12,8 +12,12 @@ export interface FakeApi {
   requests: RecordedRequest[];
 }
 
+/**
+ * A client whose `fetch` records each request and answers with the next reply: a `Response` as
+ * is, an `Error` thrown as `fetch` would throw it, any other object as a JSON 200.
+ */
 export function createFakeApi(
-  replies: Array<Response | object>,
+  replies: Array<Response | Error | object>,
   config: Partial<OktopostConfig> = {},
 ): FakeApi {
   const requests: RecordedRequest[] = [];
@@ -32,6 +36,9 @@ export function createFakeApi(
     const reply = pending.shift();
     if (reply === undefined) {
       throw new Error(`No reply left for ${method} ${url}`);
+    }
+    if (reply instanceof Error) {
+      throw reply;
     }
     return reply instanceof Response ? reply : Response.json(reply);
   };

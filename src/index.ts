@@ -14,9 +14,14 @@ export {
   OktopostTimeoutError,
   OktopostResponseBodyError,
   OktopostHookError,
+  OktopostConnectionError,
+  OktopostConfigError,
 } from './http/errors.js';
 export type {
   OktopostApiErrors,
+  OktopostApiCodes,
+  OktopostErrorOptions,
+  OktopostApiErrorOptions,
   OktopostHook,
   OktopostRateLimitKind,
   OktopostRateLimitErrorOptions,

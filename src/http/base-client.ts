@@ -1,18 +1,16 @@
 import { createAuthHeader } from './auth.js';
 import { RateLimiter } from './rate-limiter.js';
-import { retryWithBackoff } from './retry.js';
+import { MAX_TIMER_DELAY_MS, retryWithBackoff } from './retry.js';
 import {
   OktopostError,
-  OktopostApiError,
-  OktopostAuthError,
-  OktopostRateLimitError,
   OktopostTimeoutError,
-  OktopostNotFoundError,
-  OktopostPermissionError,
   OktopostResponseBodyError,
   OktopostHookError,
+  OktopostConnectionError,
+  OktopostConfigError,
   BODY_EXCERPT_LENGTH,
-  type OktopostApiErrors,
+  errorFromResponse,
+  systemErrorCode,
 } from './errors.js';
 import { rememberOrigin } from './unwrap.js';
 import { SDK_VERSION } from '../version.js';
@@ -25,11 +23,15 @@ export interface HttpClientConfig {
   timeout: number;
   maxRetries: number;
   maxRateLimitWaitMs?: number;
+  retryWritesOnServerError?: boolean;
   /** The implementation must honor the supplied AbortSignal through the response body read. */
   fetch?: typeof globalThis.fetch;
   onRequest?: (info: OktopostRequestInfo) => void;
   onResponse?: (info: OktopostResponseInfo) => void;
 }
+
+const REQUEST_ID_HEADER = 'x-trace-id';
+const STATUSES_WITH_OWN_ERROR = new Set([401, 403, 404, 429]);
 
 /** An HTTP method the Oktopost API accepts. */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -48,6 +50,7 @@ export class BaseHttpClient {
   private readonly fetchFn: typeof globalThis.fetch;
 
   constructor(config: HttpClientConfig) {
+    checkConfig(config);
     this.config = config;
     this.authHeader = createAuthHeader(config.accountId, config.apiKey);
     this.rateLimiter = new RateLimiter();
@@ -150,7 +153,7 @@ export class BaseHttpClient {
             if (controller.signal.aborted) {
               throw this.timeoutError(method, path, undefined, error);
             }
-            throw error;
+            throw connectionError(method, path, error);
           }
 
           return await this.handleResponse<T>(
@@ -166,8 +169,9 @@ export class BaseHttpClient {
       },
       {
         maxRetries: this.config.maxRetries,
-        maxRateLimitWaitMs: this.config.maxRateLimitWaitMs,
+        maxRateLimitWaitMs: this.config.maxRateLimitWaitMs ?? undefined,
         idempotent: method === 'GET',
+        retryWritesOnServerError: this.config.retryWritesOnServerError ?? undefined,
       },
     );
   }
@@ -179,56 +183,45 @@ export class BaseHttpClient {
     durationMs: number,
     signal: AbortSignal,
   ): Promise<T> {
-    if (response.status === 401) {
-      await discardBody(response);
-      throw new OktopostAuthError();
-    }
-
-    if (response.status === 403) {
-      await discardBody(response);
-      throw new OktopostPermissionError();
-    }
-
-    if (response.status === 404) {
-      await discardBody(response);
-      throw new OktopostNotFoundError();
-    }
+    const { status } = response;
+    const requestId = readRequestId(response);
+    const hasOwnError = STATUSES_WITH_OWN_ERROR.has(status);
 
     let text: string;
     try {
       text = await response.text();
     } catch (error) {
-      if (response.status !== 429) {
+      if (!hasOwnError) {
         throw signal.aborted
-          ? this.timeoutError(method, path, response.status, error)
+          ? this.timeoutError(method, path, status, error, requestId)
           : new OktopostResponseBodyError(
-              `Failed to read the response body of ${method} ${path} (status ${response.status})`,
-              response.status,
-              { cause: error },
+              `Failed to read the response body of ${method} ${path} (status ${status})`,
+              status,
+              { cause: error, requestId },
             );
       }
       text = '';
     }
 
-    const data = parseJson(text) as
-      | (T & { Result?: boolean; Errors?: OktopostApiErrors })
-      | undefined;
+    const data = parseJson(text) as (T & { Result?: boolean }) | undefined;
 
-    if (response.status === 429) {
-      throw OktopostRateLimitError.fromResponse(
-        response.status,
-        data,
-        response.headers.get('retry-after'),
+    if (hasOwnError) {
+      throw errorFromResponse({
+        statusCode: status,
+        body: data,
         text,
-      );
+        retryAfter: status === 429 ? response.headers.get('retry-after') : undefined,
+        requestId,
+      });
     }
 
     if (data === undefined) {
       const excerpt = text.trim().slice(0, BODY_EXCERPT_LENGTH);
       throw new OktopostError(
-        `Failed to parse JSON response from ${method} ${path} (status ${response.status})` +
+        `Failed to parse JSON response from ${method} ${path} (status ${status})` +
           (excerpt === '' ? '' : `: ${excerpt}`),
-        response.status,
+        status,
+        { requestId },
       );
     }
 
@@ -237,16 +230,16 @@ export class BaseHttpClient {
       let info: OktopostResponseInfo;
       try {
         info = {
-          status: response.status,
+          status,
           headers: Object.fromEntries(response.headers.entries()),
           body: data,
           durationMs,
         };
       } catch (error) {
         throw new OktopostError(
-          `Failed to read the response headers of ${method} ${path} (status ${response.status})`,
-          response.status,
-          { cause: error },
+          `Failed to read the response headers of ${method} ${path} (status ${status})`,
+          status,
+          { cause: error, requestId },
         );
       }
       try {
@@ -254,26 +247,18 @@ export class BaseHttpClient {
       } catch (error) {
         throw new OktopostHookError(
           'onResponse',
-          `The onResponse hook failed for ${method} ${path} (status ${response.status})`,
-          response.status,
-          { cause: error },
+          `The onResponse hook failed for ${method} ${path} (status ${status})`,
+          status,
+          { cause: error, requestId },
         );
       }
     }
 
-    if (data.Result === false) {
-      throw OktopostApiError.fromResponse(response.status, data);
+    if (data.Result === false || !response.ok) {
+      throw errorFromResponse({ statusCode: status, body: data, requestId });
     }
 
-    if (!response.ok) {
-      throw new OktopostApiError(
-        `Request failed with status ${response.status}`,
-        response.status,
-        data.Errors,
-      );
-    }
-
-    rememberOrigin(data, method, path, response.status);
+    rememberOrigin(data, method, path, status, requestId);
     return data;
   }
 
@@ -282,11 +267,12 @@ export class BaseHttpClient {
     path: string,
     statusCode: number | undefined,
     cause: unknown,
+    requestId?: string,
   ): OktopostTimeoutError {
     return new OktopostTimeoutError(
       `Request to ${method} ${path} timed out after ${this.config.timeout}ms`,
       statusCode,
-      { cause },
+      { cause, requestId },
     );
   }
 
@@ -335,20 +321,95 @@ export class BaseHttpClient {
   }
 }
 
-function parseJson(text: string): { Errors?: OktopostApiErrors } | undefined {
+function parseJson(text: string): object | undefined {
   try {
     const parsed: unknown = JSON.parse(text);
-    return typeof parsed === 'object' && parsed !== null
-      ? (parsed as { Errors?: OktopostApiErrors })
-      : undefined;
+    return typeof parsed === 'object' && parsed !== null ? parsed : undefined;
   } catch {
     return undefined;
   }
 }
 
-// undici holds the connection until an unread body is consumed or garbage-collected.
-async function discardBody(response: Response): Promise<void> {
-  await Promise.resolve()
-    .then(() => response.body?.cancel?.())
-    .catch(() => undefined);
+function readRequestId(response: Response): string | undefined {
+  try {
+    return response.headers.get(REQUEST_ID_HEADER) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function connectionError(method: string, path: string, cause: unknown): OktopostConnectionError {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  const code = systemErrorCode(cause);
+  return new OktopostConnectionError(
+    `Request to ${method} ${path} got no response: ${reason}${code === undefined ? '' : ` (${code})`}`,
+    { cause },
+  );
+}
+
+function checkConfig(config: HttpClientConfig): void {
+  const { timeout, maxRetries, maxRateLimitWaitMs } = config;
+  checkBaseUrl(config.baseUrl);
+  checkOption(
+    'timeout',
+    timeout,
+    Number.isFinite(timeout) && timeout >= 1 && timeout <= MAX_TIMER_DELAY_MS,
+    `a number of milliseconds from 1 to ${MAX_TIMER_DELAY_MS}`,
+  );
+  checkOption(
+    'maxRetries',
+    maxRetries,
+    Number.isSafeInteger(maxRetries) && maxRetries >= 0,
+    'a whole number, 0 or more',
+  );
+  if (maxRateLimitWaitMs != null) {
+    checkOption(
+      'maxRateLimitWaitMs',
+      maxRateLimitWaitMs,
+      typeof maxRateLimitWaitMs === 'number' && maxRateLimitWaitMs >= 0,
+      'a number of milliseconds, 0 or more (0 turns waiting off)',
+    );
+  }
+  checkType('retryWritesOnServerError', config.retryWritesOnServerError, 'boolean');
+  checkType('fetch', config.fetch, 'function');
+  checkType('onRequest', config.onRequest, 'function');
+  checkType('onResponse', config.onResponse, 'function');
+}
+
+function checkBaseUrl(baseUrl: unknown): void {
+  const url = typeof baseUrl === 'string' && URL.canParse(baseUrl) ? new URL(baseUrl) : undefined;
+  const usable =
+    url !== undefined &&
+    (url.protocol === 'https:' || url.protocol === 'http:') &&
+    url.username === '' &&
+    url.password === '' &&
+    !/[?#]/.test(baseUrl as string);
+  if (!usable) {
+    throw new OktopostConfigError(
+      'baseUrl must be an absolute http or https URL without credentials, query or fragment',
+    );
+  }
+}
+
+function checkOption(option: string, value: unknown, valid: boolean, expected: string): void {
+  if (!valid) {
+    throw new OktopostConfigError(`${option} must be ${expected}, got ${describeValue(value)}`);
+  }
+}
+
+function checkType(option: string, value: unknown, type: 'boolean' | 'function'): void {
+  checkOption(option, value, value == null || typeof value === type, `a ${type}`);
+}
+
+/** The value of a rejected option, for its error message. */
+export function describeValue(value: unknown): string {
+  if (typeof value === 'string') {
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Array.isArray(value) ? 'an array' : 'an object';
+  }
+  return typeof value === 'function' || typeof value === 'symbol'
+    ? `a ${typeof value}`
+    : String(value);
 }

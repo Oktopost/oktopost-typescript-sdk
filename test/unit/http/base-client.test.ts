@@ -12,6 +12,7 @@ import {
   OktopostApiError,
   OktopostResponseBodyError,
   OktopostHookError,
+  OktopostConnectionError,
 } from '../../../src/http/errors.js';
 
 function createClient(overrides: Partial<Parameters<typeof createClientFull>[0]> = {}) {
@@ -45,16 +46,6 @@ function mockFetch(status: number, body: unknown, headers: Record<string, string
 
 function response(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers });
-}
-
-function responseWithTrackedBody(status: number) {
-  const state = { cancelled: false };
-  const body = new ReadableStream({
-    cancel() {
-      state.cancelled = true;
-    },
-  });
-  return { state, response: new Response(body, { status }) };
 }
 
 describe('BaseHttpClient', () => {
@@ -235,15 +226,26 @@ describe('BaseHttpClient', () => {
     [401, OktopostAuthError],
     [403, OktopostPermissionError],
     [404, OktopostNotFoundError],
-  ])('maps %i to its error and cancels the unread body', async (status, ErrorClass) => {
-    const { state, response: res } = responseWithTrackedBody(status);
-    const client = createClient({ fetch: vi.fn().mockResolvedValue(res) });
+  ])(
+    'maps a %i whose body stalls to its error once the timeout ends the read',
+    async (status, ErrorClass) => {
+      const fetch = vi.fn<typeof globalThis.fetch>(async (_input, init) => {
+        const signal = init?.signal;
+        const body = new ReadableStream({
+          start(controller) {
+            signal?.addEventListener('abort', () => controller.error(signal.reason));
+          },
+        });
+        return new Response(body, { status });
+      });
+      const client = createClient({ fetch, timeout: 50, maxRetries: 1 });
 
-    await expect(client.get('/campaign/999')).rejects.toThrow(ErrorClass);
-    expect(state.cancelled).toBe(true);
-  });
+      await expect(client.get('/campaign/999')).rejects.toThrow(ErrorClass);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    },
+  );
 
-  it('maps a 401 whose body has no cancel(), as with node-fetch 2', async () => {
+  it('maps a 401 whose body cannot be read to its error', async () => {
     const res = { status: 401, ok: false, headers: new Headers(), body: {} } as unknown as Response;
     const fetch = vi.fn().mockResolvedValue(res);
     const client = createClient({ fetch, maxRetries: 1 });
@@ -728,19 +730,16 @@ describe('BaseHttpClient', () => {
     }
   });
 
-  it('re-throws non-AbortError exceptions from fetch', async () => {
-    const fetch = vi.fn().mockRejectedValue(new TypeError('network error'));
-    const client = createClient({ fetch });
+  it.each([
+    ['an error', new TypeError('network error')],
+    ['a DOMException that is not AbortError', new DOMException('some error', 'NotAllowedError')],
+  ])('wraps %s thrown by fetch in OktopostConnectionError', async (_case, thrown) => {
+    const client = createClient({ fetch: vi.fn().mockRejectedValue(thrown) });
 
-    await expect(client.get('/test')).rejects.toThrow(TypeError);
-  });
+    const error = await client.get('/test').catch((e: unknown) => e);
 
-  it('re-throws DOMException that is not AbortError', async () => {
-    const domError = new DOMException('some error', 'NotAllowedError');
-    const fetch = vi.fn().mockRejectedValue(domError);
-    const client = createClient({ fetch });
-
-    await expect(client.get('/test')).rejects.toThrow(DOMException);
+    expect(error).toBeInstanceOf(OktopostConnectionError);
+    expect(error).toMatchObject({ cause: thrown, statusCode: undefined, code: undefined });
   });
 
   describe('a body that stalls after the headers', () => {
