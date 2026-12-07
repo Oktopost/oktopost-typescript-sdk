@@ -3,7 +3,7 @@ export type { OktopostConfig } from './client.js';
 export { collectAll } from './pagination/paginator.js';
 export { BaseResource } from './resources/base-resource.js';
 export { BaseHttpClient } from './http/base-client.js';
-export type { HttpClientConfig } from './http/base-client.js';
+export type { HttpClientConfig, HttpMethod, RequestOptions } from './http/base-client.js';
 export {
   OktopostError,
   OktopostApiError,

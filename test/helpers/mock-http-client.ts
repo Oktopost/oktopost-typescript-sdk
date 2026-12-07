@@ -7,5 +7,6 @@ export function createMockHttpClient(): BaseHttpClient {
     post: vi.fn(),
     put: vi.fn(),
     delete: vi.fn(),
+    request: vi.fn(),
   } as unknown as BaseHttpClient;
 }

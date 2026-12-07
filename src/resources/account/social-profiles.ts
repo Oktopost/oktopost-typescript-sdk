@@ -24,7 +24,7 @@ export class SocialProfilesResource extends BaseResource {
   }
 
   async update(id: string, params: UpdateSocialProfileParams): Promise<SocialProfile> {
-    const response = await this.httpClient.put<SingleApiResponse<'Credential', SocialProfile>>(
+    const response = await this.httpClient.post<SingleApiResponse<'Credential', SocialProfile>>(
       `/credential/${id}`,
       params,
     );

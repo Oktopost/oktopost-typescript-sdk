@@ -11,7 +11,7 @@ export class WorkflowItemNotesResource extends BaseResource {
   }
 
   async create(itemId: string, note: string): Promise<BaseApiResponse> {
-    const query = new URLSearchParams({ id: itemId, note }).toString();
-    return this.httpClient.put<BaseApiResponse>(`/workflow-item-note?${query}`);
+    const path = `/workflow-item-note/${encodeURIComponent(itemId)}`;
+    return this.httpClient.post<BaseApiResponse>(path, { note });
   }
 }

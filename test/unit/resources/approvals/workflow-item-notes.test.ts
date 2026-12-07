@@ -15,14 +15,14 @@ describe('WorkflowItemNotesResource', () => {
     expect(result).toEqual(mockResponse);
   });
 
-  it('create calls PUT /workflow-item-note with query params', async () => {
+  it('create calls POST /workflow-item-note/{id} with the note', async () => {
     const http = createMockHttpClient();
     const notes = new WorkflowItemNotesResource(http);
-    (http.put as any).mockResolvedValue({ Result: true });
+    (http.post as any).mockResolvedValue({ Result: true });
 
     const result = await notes.create('wi1', 'My note');
 
-    expect(http.put).toHaveBeenCalledWith('/workflow-item-note?id=wi1&note=My+note');
+    expect(http.post).toHaveBeenCalledWith('/workflow-item-note/wi1', { note: 'My note' });
     expect(result.Result).toBe(true);
   });
 });

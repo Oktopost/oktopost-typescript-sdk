@@ -20,7 +20,6 @@ export class LeadActivitiesResource extends BaseResource {
   }
 
   async delete(id: string, leadId: string): Promise<BaseApiResponse> {
-    const query = new URLSearchParams({ leadId }).toString();
-    return this.httpClient.delete<BaseApiResponse>(`/lead-activity/${id}?${query}`);
+    return this.httpClient.delete<BaseApiResponse>(`/lead-activity/${id}`, { leadId });
   }
 }

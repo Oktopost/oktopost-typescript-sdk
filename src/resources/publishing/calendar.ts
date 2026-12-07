@@ -48,9 +48,14 @@ export class CalendarCustomEventsResource extends BaseResource {
       campaignIds === undefined
         ? rest
         : { ...rest, campaignIds: campaignIds.length ? campaignIds : '' };
-    const response = await this.httpClient.put<
-      SingleApiResponse<'Item', CustomCalendarEvent>
-    >('/calendar/custom-events', payload);
+    // This endpoint picks its action from the HTTP method, so an update must be a PUT. Its
+    // controller parses the raw body (mergeRawBodyParams), and a description of up to 3000
+    // characters is too long for a URL.
+    const response = await this.httpClient.request<SingleApiResponse<'Item', CustomCalendarEvent>>(
+      'PUT',
+      '/calendar/custom-events',
+      { body: payload },
+    );
     return response.Item;
   }
 

@@ -40,15 +40,15 @@ describe('SocialProfilesResource', () => {
     expect(result).toEqual(mockResponse);
   });
 
-  it('update calls PUT /credential/{id}', async () => {
+  it('update calls POST /credential/{id}', async () => {
     const http = createMockHttpClient();
     const profiles = new SocialProfilesResource(http);
     const mockProfile = { Id: 'cred1', DisplayName: 'Updated' };
-    (http.put as any).mockResolvedValue({ Result: true, Credential: mockProfile });
+    (http.post as any).mockResolvedValue({ Result: true, Credential: mockProfile });
 
     const result = await profiles.update('cred1', { displayName: 'Updated' });
 
-    expect(http.put).toHaveBeenCalledWith('/credential/cred1', { displayName: 'Updated' });
+    expect(http.post).toHaveBeenCalledWith('/credential/cred1', { displayName: 'Updated' });
     expect(result).toEqual(mockProfile);
   });
 

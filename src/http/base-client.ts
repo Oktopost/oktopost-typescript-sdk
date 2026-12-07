@@ -30,6 +30,16 @@ export interface HttpClientConfig {
   onResponse?: (info: OktopostResponseInfo) => void;
 }
 
+/** An HTTP method the Oktopost API accepts. */
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+export interface RequestOptions {
+  /** Parameters encoded into the URL's query string. */
+  query?: object;
+  /** Parameters sent form-encoded (`application/x-www-form-urlencoded`). Not allowed with GET. */
+  body?: object;
+}
+
 export class BaseHttpClient {
   private readonly config: HttpClientConfig;
   private readonly authHeader: string;
@@ -43,29 +53,47 @@ export class BaseHttpClient {
     this.fetchFn = config.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
-  async get<T>(path: string, params?: object): Promise<T> {
-    return this.request<T>('GET', path, undefined, params as Record<string, unknown>);
+  async get<T>(path: string, query?: object): Promise<T> {
+    return this.request<T>('GET', path, { query });
   }
 
   async post<T>(path: string, body?: object): Promise<T> {
-    return this.request<T>('POST', path, body as Record<string, unknown>);
+    return this.request<T>('POST', path, { body });
   }
 
-  async put<T>(path: string, body?: object): Promise<T> {
-    return this.request<T>('PUT', path, body as Record<string, unknown>);
+  /**
+   * Sends a PUT with `query` on the URL and no body. The API reads parameters only from the query
+   * string and a POST form body (PHP fills `$_POST` for a POST only), so it never sees a PUT body.
+   * Most updates are a POST to `/resource/:id`, which the API routes to the same update action.
+   * `/calendar/custom-events` is the one endpoint that parses a PUT body: use
+   * `request('PUT', path, { body })` for it.
+   */
+  async put<T>(path: string, query?: object): Promise<T> {
+    return this.request<T>('PUT', path, { query });
   }
 
-  async delete<T>(path: string, body?: object): Promise<T> {
-    return this.request<T>('DELETE', path, body as Record<string, unknown>);
+  /**
+   * Sends a DELETE with `query` on the URL and no body. The API reads parameters only from the
+   * query string and a POST form body, so it never sees a DELETE body.
+   */
+  async delete<T>(path: string, query?: object): Promise<T> {
+    return this.request<T>('DELETE', path, { query });
   }
 
-  private async request<T>(
-    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
-    path: string,
-    body?: Record<string, unknown>,
-    queryParams?: Record<string, unknown>,
-  ): Promise<T> {
-    const url = this.buildUrl(path, queryParams);
+  /**
+   * Sends `options.query` on the URL and `options.body` form-encoded. The API reads parameters
+   * only from the query string and a POST form body; `/calendar/custom-events` is the one
+   * endpoint that also parses a PUT body, which is what `request('PUT', path, { body })` is for.
+   * A GET with a body is rejected with an `OktopostError` before anything is sent.
+   */
+  async request<T>(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<T> {
+    const { query, body } = options;
+    if (body && method === 'GET') {
+      throw new OktopostError(
+        `A GET cannot carry a body: send the parameters of GET ${path} as query`,
+      );
+    }
+    const url = this.buildUrl(path, query);
 
     return retryWithBackoff(
       async () => {
@@ -86,7 +114,7 @@ export class BaseHttpClient {
 
         let encodedBody: string | undefined;
 
-        if (body && ['POST', 'PUT', 'DELETE'].includes(method)) {
+        if (body) {
           headers['Content-Type'] = 'application/x-www-form-urlencoded';
           encodedBody = this.encodeFormBody(body);
           fetchOptions.body = encodedBody;
@@ -260,17 +288,17 @@ export class BaseHttpClient {
     );
   }
 
-  private buildUrl(path: string, params?: Record<string, unknown>): string {
+  private buildUrl(path: string, query?: object): string {
     const url = new URL(`${this.config.baseUrl}${path}`);
-    if (params) {
-      for (const [key, value] of Object.entries(params)) {
+    if (query) {
+      for (const [key, value] of Object.entries(query)) {
         this.appendEncoded(url.searchParams, key, value);
       }
     }
     return url.toString();
   }
 
-  private encodeFormBody(data: Record<string, unknown>): string {
+  private encodeFormBody(data: object): string {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(data)) {
       this.appendEncoded(params, key, value);

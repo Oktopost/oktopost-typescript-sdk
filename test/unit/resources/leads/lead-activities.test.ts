@@ -58,7 +58,7 @@ describe('LeadActivitiesResource', () => {
 
     const result = await activities.delete('la1', 'l1');
 
-    expect(http.delete).toHaveBeenCalledWith('/lead-activity/la1?leadId=l1');
+    expect(http.delete).toHaveBeenCalledWith('/lead-activity/la1', { leadId: 'l1' });
     expect(result.Result).toBe(true);
   });
 });

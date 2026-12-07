@@ -102,40 +102,39 @@ describe('CalendarCustomEventsResource', () => {
     const http = createMockHttpClient();
     const events = new CalendarCustomEventsResource(http);
     const mockEvent = { ID: '0CE1', Title: 'Updated' };
-    (http.put as any).mockResolvedValue({ Result: true, Item: mockEvent });
+    (http.request as any).mockResolvedValue({ Result: true, Item: mockEvent });
 
     const params = { id: '0CE1', title: 'Updated' };
     const result = await events.update(params);
 
-    expect(http.put).toHaveBeenCalledWith('/calendar/custom-events', params);
+    expect(http.request).toHaveBeenCalledWith('PUT', '/calendar/custom-events', { body: params });
     expect(result).toEqual(mockEvent);
   });
 
   it('update forwards an empty string for campaignIds: [] to clear campaigns', async () => {
     const http = createMockHttpClient();
     const events = new CalendarCustomEventsResource(http);
-    (http.put as any).mockResolvedValue({ Result: true, Item: { ID: '0CE1' } });
+    (http.request as any).mockResolvedValue({ Result: true, Item: { ID: '0CE1' } });
 
     await events.update({ id: '0CE1', campaignIds: [] });
 
-    expect(http.put).toHaveBeenCalledWith('/calendar/custom-events', {
-      id: '0CE1',
-      campaignIds: '',
+    expect(http.request).toHaveBeenCalledWith('PUT', '/calendar/custom-events', {
+      body: { id: '0CE1', campaignIds: '' },
     });
   });
 
   it('update omits campaignIds entirely when undefined', async () => {
     const http = createMockHttpClient();
     const events = new CalendarCustomEventsResource(http);
-    (http.put as any).mockResolvedValue({ Result: true, Item: { ID: '0CE1' } });
+    (http.request as any).mockResolvedValue({ Result: true, Item: { ID: '0CE1' } });
 
     await events.update({ id: '0CE1', title: 'Updated' });
 
-    const callArg = (http.put as any).mock.calls[0][1];
-    expect('campaignIds' in callArg).toBe(false);
+    const { body } = (http.request as any).mock.calls[0][2];
+    expect('campaignIds' in body).toBe(false);
   });
 
-  it('delete calls DELETE /calendar/custom-events with id in body', async () => {
+  it('delete calls DELETE /calendar/custom-events with id', async () => {
     const http = createMockHttpClient();
     const events = new CalendarCustomEventsResource(http);
     (http.delete as any).mockResolvedValue({ Result: true });

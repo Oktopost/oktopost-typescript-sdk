@@ -119,14 +119,18 @@ describe('BaseHttpClient', () => {
     const fetch = mockFetch(200, { Result: true });
     const client = createClient({ fetch });
 
-    await client.put('/calendar/custom-events', { id: '0CE1', campaignIds: '' });
+    await client.request('PUT', '/calendar/custom-events', {
+      body: { id: '0CE1', campaignIds: '' },
+    });
 
     const [, withEmpty] = fetch.mock.calls[0];
     const decodedEmpty = new URLSearchParams(withEmpty.body as string);
     expect(decodedEmpty.has('campaignIds')).toBe(true);
     expect(decodedEmpty.get('campaignIds')).toBe('');
 
-    await client.put('/calendar/custom-events', { id: '0CE1', campaignIds: undefined });
+    await client.request('PUT', '/calendar/custom-events', {
+      body: { id: '0CE1', campaignIds: undefined },
+    });
 
     const [, withUndefined] = fetch.mock.calls[1];
     const decodedUndefined = new URLSearchParams(withUndefined.body as string);
@@ -137,7 +141,7 @@ describe('BaseHttpClient', () => {
     const fetch = mockFetch(200, { Result: true });
     const client = createClient({ fetch });
 
-    await client.put('/example', { campaignIds: [] });
+    await client.post('/example', { campaignIds: [] });
 
     const [, options] = fetch.mock.calls[0];
     const decoded = new URLSearchParams(options.body as string);
@@ -156,15 +160,17 @@ describe('BaseHttpClient', () => {
     expect(decoded.getAll('filters[campaigns][]')).toEqual(['001', '002']);
   });
 
-  it('handles PUT requests', async () => {
+  it('sends PUT params on the query string, with no body', async () => {
     const fetch = mockFetch(200, { Result: true });
     const client = createClient({ fetch });
 
-    await client.put('/credential/123', { displayName: 'New Name' });
+    await client.put('/stream/00F000000000001', { position: 2 });
 
-    const [, options] = fetch.mock.calls[0];
+    const [url, options] = fetch.mock.calls[0];
     expect(options.method).toBe('PUT');
-    expect(options.body).toContain('displayName=New+Name');
+    expect(url).toBe('https://api.oktopost.com/v2/stream/00F000000000001?position=2');
+    expect(options.body).toBeUndefined();
+    expect(options.headers['Content-Type']).toBeUndefined();
   });
 
   it('handles DELETE requests', async () => {
@@ -173,19 +179,56 @@ describe('BaseHttpClient', () => {
 
     await client.delete('/campaign/123');
 
-    const [, options] = fetch.mock.calls[0];
+    const [url, options] = fetch.mock.calls[0];
     expect(options.method).toBe('DELETE');
+    expect(url).toBe('https://api.oktopost.com/v2/campaign/123');
+    expect(options.body).toBeUndefined();
   });
 
-  it('handles DELETE with body', async () => {
+  it('sends DELETE params on the query string, with no body', async () => {
     const fetch = mockFetch(200, { Result: true });
     const client = createClient({ fetch });
 
-    await client.delete('/resource/123', { reason: 'cleanup' });
+    await client.delete('/advocate/00A000000000001', { boardId: 'BRD000000000001' });
 
-    const [, options] = fetch.mock.calls[0];
+    const [url, options] = fetch.mock.calls[0];
     expect(options.method).toBe('DELETE');
-    expect(options.body).toContain('reason=cleanup');
+    expect(url).toBe(
+      'https://api.oktopost.com/v2/advocate/00A000000000001?boardId=BRD000000000001',
+    );
+    expect(options.body).toBeUndefined();
+    expect(options.headers['Content-Type']).toBeUndefined();
+  });
+
+  it('request sends its query on the URL and its body as a form, independently', async () => {
+    const fetch = mockFetch(200, { Result: true });
+    const client = createClient({ fetch });
+
+    await client.request('PUT', '/calendar/custom-events', {
+      query: { id: '0ce000000000001' },
+      body: { title: 'Launch week' },
+    });
+
+    const [url, options] = fetch.mock.calls[0];
+    expect(options.method).toBe('PUT');
+    expect(url).toBe('https://api.oktopost.com/v2/calendar/custom-events?id=0ce000000000001');
+    expect(options.body).toBe('title=Launch+week');
+    expect(options.headers['Content-Type']).toBe('application/x-www-form-urlencoded');
+  });
+
+  it('rejects a GET with a body without calling onRequest or fetch, and does not retry', async () => {
+    const fetch = mockFetch(200, { Result: true });
+    const onRequest = vi.fn();
+    const client = createClient({ fetch, onRequest, maxRetries: 3 });
+
+    const sent = client.request('GET', '/campaign', { body: { status: 'active' } });
+
+    await expect(sent).rejects.toThrow(OktopostError);
+    await expect(sent).rejects.toThrow(
+      'A GET cannot carry a body: send the parameters of GET /campaign as query',
+    );
+    expect(onRequest).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it.each([
