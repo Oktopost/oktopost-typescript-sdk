@@ -1,19 +1,16 @@
 import { BaseResource } from '../base-resource.js';
+import { path } from '../../http/path.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type { AddBoardMessageParams, RemoveBoardMessageParams } from '../../types/advocacy.js';
 
 export class BoardMessagesResource extends BaseResource {
   async add(params: AddBoardMessageParams): Promise<BaseApiResponse> {
-    return this.httpClient.post<BaseApiResponse>(
-      '/board-message',
-      params,
-    );
+    return this.body<BaseApiResponse>('POST', path`/board-message`, { body: params });
   }
 
   async remove(params: RemoveBoardMessageParams): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>('/board-message', {
-      boardId: params.boardId,
-      messageId: params.messageId,
+    return this.body<BaseApiResponse>('DELETE', path`/board-message`, {
+      query: { boardId: params.boardId, messageId: params.messageId },
     });
   }
 }

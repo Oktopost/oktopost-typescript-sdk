@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
+import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   MediaItem,
   MediaListItem,
@@ -10,37 +10,24 @@ import type {
 
 export class MediaResource extends BaseResource {
   async get(id: string): Promise<MediaItem> {
-    const response = await this.httpClient.get<SingleApiResponse<'Media', MediaItem>>(
-      `/media/${id}`,
-    );
-    return unwrap(response, 'Media');
+    return this.field<{ Media: MediaItem }>('GET', path`/media/${id}`, 'Media');
   }
 
   async list(params?: MediaListParams): Promise<PaginatedApiResponse<MediaListItem>> {
-    return this.httpClient.get<PaginatedApiResponse<MediaListItem>>(
-      '/media',
-      params,
-    );
+    return this.body<PaginatedApiResponse<MediaListItem>>('GET', path`/media`, { query: params });
   }
 
   async *listAll(
     params?: Omit<MediaListParams, '_page' | '_count'>,
   ): AsyncGenerator<MediaListItem, void, undefined> {
-    yield* this.autoPaginate<MediaListItem>(
-      '/media',
-      params,
-    );
+    yield* this.autoPaginate<MediaListItem>(path`/media`, params);
   }
 
   async create(params: CreateMediaParams): Promise<MediaItem> {
-    const response = await this.httpClient.post<SingleApiResponse<'Media', MediaItem>>(
-      '/media',
-      params,
-    );
-    return unwrap(response, 'Media');
+    return this.field<{ Media: MediaItem }>('POST', path`/media`, 'Media', { body: params });
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/media/${id}`);
+    return this.body<BaseApiResponse>('DELETE', path`/media/${id}`);
   }
 }

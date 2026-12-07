@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
+import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   BoardTopic,
   Topic,
@@ -11,19 +11,13 @@ import type {
 
 export class TopicsResource extends BaseResource {
   async list(params?: TopicListParams): Promise<PaginatedApiResponse<Topic>> {
-    return this.httpClient.get<PaginatedApiResponse<Topic>>(
-      '/board-topic',
-      params,
-    );
+    return this.body<PaginatedApiResponse<Topic>>('GET', path`/board-topic`, { query: params });
   }
 
   async *listAll(
     params?: Omit<TopicListParams, '_page' | '_count'>,
   ): AsyncGenerator<Topic, void, undefined> {
-    yield* this.autoPaginate<Topic>(
-      '/board-topic',
-      params,
-    );
+    yield* this.autoPaginate<Topic>(path`/board-topic`, params);
   }
 
   /**
@@ -32,11 +26,9 @@ export class TopicsResource extends BaseResource {
    * API then answers success without adding one.
    */
   async create(params: CreateTopicParams): Promise<BoardTopic | null> {
-    const response = await this.httpClient.post<SingleApiResponse<'BoardTopic', BoardTopic | null>>(
-      '/board-topic',
-      params,
-    );
-    return unwrap(response, 'BoardTopic');
+    return this.field<{ BoardTopic: BoardTopic | null }>('POST', path`/board-topic`, 'BoardTopic', {
+      body: params,
+    });
   }
 
   /**
@@ -45,14 +37,18 @@ export class TopicsResource extends BaseResource {
    * change.
    */
   async update(id: string, params: UpdateTopicParams): Promise<BoardTopic> {
-    const response = await this.httpClient.post<SingleApiResponse<'BoardTopic', BoardTopic>>(
-      `/board-topic/${id}`,
-      params,
+    const topic = await this.field<{ BoardTopic: BoardTopic }>(
+      'POST',
+      path`/board-topic/${id}`,
+      'BoardTopic',
+      {
+        body: params,
+      },
     );
-    return { ...unwrap(response, 'BoardTopic'), Name: params.name };
+    return { ...topic, Name: params.name };
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/board-topic/${id}`);
+    return this.body<BaseApiResponse>('DELETE', path`/board-topic/${id}`);
   }
 }

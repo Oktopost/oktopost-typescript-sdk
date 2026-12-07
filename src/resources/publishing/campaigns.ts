@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
+import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   Campaign,
   CampaignListItem,
@@ -12,46 +12,36 @@ import type {
 
 export class CampaignsResource extends BaseResource {
   async get(id: string, params?: CampaignGetParams): Promise<Campaign> {
-    const response = await this.httpClient.get<SingleApiResponse<'Campaign', Campaign>>(
-      `/campaign/${id}`,
-      params,
-    );
-    return unwrap(response, 'Campaign');
+    return this.field<{ Campaign: Campaign }>('GET', path`/campaign/${id}`, 'Campaign', {
+      query: params,
+    });
   }
 
   async list(params?: CampaignListParams): Promise<PaginatedApiResponse<CampaignListItem>> {
-    return this.httpClient.get<PaginatedApiResponse<CampaignListItem>>(
-      '/campaign',
-      params,
-    );
+    return this.body<PaginatedApiResponse<CampaignListItem>>('GET', path`/campaign`, {
+      query: params,
+    });
   }
 
   async *listAll(
     params?: Omit<CampaignListParams, '_page' | '_count'>,
   ): AsyncGenerator<CampaignListItem, void, undefined> {
-    yield* this.autoPaginate<CampaignListItem>(
-      '/campaign',
-      params,
-    );
+    yield* this.autoPaginate<CampaignListItem>(path`/campaign`, params);
   }
 
   async create(params: CreateCampaignParams): Promise<Campaign> {
-    const response = await this.httpClient.post<SingleApiResponse<'Campaign', Campaign>>(
-      '/campaign',
-      params,
-    );
-    return unwrap(response, 'Campaign');
+    return this.field<{ Campaign: Campaign }>('POST', path`/campaign`, 'Campaign', {
+      body: params,
+    });
   }
 
   async update(id: string, params: UpdateCampaignParams): Promise<Campaign> {
-    const response = await this.httpClient.post<SingleApiResponse<'Campaign', Campaign>>(
-      `/campaign/${id}`,
-      params,
-    );
-    return unwrap(response, 'Campaign');
+    return this.field<{ Campaign: Campaign }>('POST', path`/campaign/${id}`, 'Campaign', {
+      body: params,
+    });
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/campaign/${id}`);
+    return this.body<BaseApiResponse>('DELETE', path`/campaign/${id}`);
   }
 }

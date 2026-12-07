@@ -10,7 +10,7 @@
 - `publishing.links.update()` resolves to `LinkRecord` instead of `LinkListItem`. It used to throw `Error: Link update for '…' returned no items` on every call.
 - `inbox.conversations.getTimeline()` resolves to `ConversationTimeline` (`{ Content, AuditTrail }`) instead of `ConversationTimelineEntry[]`; the API always sent the object.
 - `publishing.calendar.customEvents.list()` returns `Items` as an array, in the API's order. At runtime it used to be an object keyed by event ID, despite the array type.
-- When a successful response lacks the key a method reads, the method throws an `OktopostError` that names the request and the key, instead of resolving `undefined`. The same applies to `publishing.postLog.listByPost()` and `uploads.validateVideo()`, which used to resolve `[]` and `{}`.
+- When a successful response lacks the key a method reads, the method throws an `OktopostError` that names the request and the key, instead of resolving `undefined`. The same applies to `publishing.postLog.listByPost()` and `uploads.validateVideo()`, which used to resolve `[]` and `{}`, and to every `listAll()`, which ended the list or skipped the page when a page had no `Items` or `Items` that is not a list.
 - `streams.streams.create()` sends the profile as `credential`; `credentialId` and `network` are removed (the API takes the network from the profile). `type` is a `StreamType`, `keyword` is required for `keyword` streams, and `user` (an X handle) is required for `feed` streams and not accepted for other types. `CreateStreamParams` is a type alias, so it can no longer be extended with `interface … extends`. The old parameters failed on every call with "Missing value for parameter credential".
 - `inbox.conversationTags.list()` takes `_count` typed `ConversationTagPageSize` (1 to 20, default 20) instead of `25 | 50 | 100`, and `_order` typed `ConversationTagOrder`; `ConversationTagListParams` no longer extends `PaginationParams`.
 - `inbox.comments.list()` no longer accepts `postlogId` (the API ignored it and returned the whole account's comments); use `inbox.comments.listByPostlog()`. `CommentListParams` is a type alias.
@@ -55,6 +55,8 @@
 - A 401, 403 or 404 no longer loses what the API said: a license refusal (code 30004) can be told from a missing permission, and a missing entity from an unknown route.
 - An upload the API refused with a 400 whose body is `{ Result: true, Error }` throws with that `Error` as its message instead of "Request failed with status 400".
 - `maxRateLimitWaitMs: null` waits up to the 60 s default; 2.0.0 treated it as 0 and threw at once for any `Retry-After` above 0.
+- A client built without the `fetch` option calls `globalThis.fetch` as it is at the time of each request. 2.0.0 kept the one in place when the client was built, so a fetch mock installed later (`vi.stubGlobal`, `jest.spyOn(globalThis, 'fetch')`, MSW) was bypassed and the request went to the network. With neither the option nor a global `fetch`, a request throws `OktopostConfigError` before anything is sent; 2.0.0 threw a `TypeError` when the client was built.
+- `listAll()` stops at the first empty page even when `Total` says there are more, instead of requesting empty pages until the count is reached.
 
 ## 2.0.0
 

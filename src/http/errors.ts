@@ -27,7 +27,6 @@ export class OktopostError extends Error {
     this.name = 'OktopostError';
     this.statusCode = statusCode;
     this.requestId = options?.requestId;
-    Object.setPrototypeOf(this, new.target.prototype);
   }
 }
 
@@ -92,8 +91,17 @@ export interface ResponseErrorInit {
 }
 
 /**
+ * Whether the status alone picks the error's class (401, 403, 404, 429), so the error needs neither
+ * a readable nor a JSON body.
+ */
+export function hasOwnErrorClass(statusCode: number): boolean {
+  return statusCode === 401 || statusCode === 403 || statusCode === 404 || statusCode === 429;
+}
+
+/**
  * Builds the error for a response the API answered with an error status or `Result: false`: the
- * class follows the status, and the message, `errors` and `codes` come from the body.
+ * class follows the status (`hasOwnErrorClass`), and the message, `errors` and `codes` come from the
+ * body.
  */
 export function errorFromResponse(init: ResponseErrorInit): OktopostApiError {
   const { statusCode, body, requestId } = init;

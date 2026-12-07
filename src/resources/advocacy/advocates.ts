@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
+import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   Advocate,
   AdvocateListItem,
@@ -14,44 +14,32 @@ import type {
 
 export class AdvocatesResource extends BaseResource {
   async get(id: string, params?: AdvocateGetParams): Promise<Advocate> {
-    const response = await this.httpClient.get<SingleApiResponse<'Advocate', Advocate>>(
-      `/advocate/${id}`,
-      params,
-    );
-    return unwrap(response, 'Advocate');
+    return this.field<{ Advocate: Advocate }>('GET', path`/advocate/${id}`, 'Advocate', {
+      query: params,
+    });
   }
 
   async list(params?: AdvocateListParams): Promise<PaginatedApiResponse<AdvocateListItem>> {
-    return this.httpClient.get<PaginatedApiResponse<AdvocateListItem>>(
-      '/advocate',
-      params,
-    );
+    return this.body<PaginatedApiResponse<AdvocateListItem>>('GET', path`/advocate`, {
+      query: params,
+    });
   }
 
   async *listAll(
     params?: Omit<AdvocateListParams, '_page' | '_count'>,
   ): AsyncGenerator<AdvocateListItem, void, undefined> {
-    yield* this.autoPaginate<AdvocateListItem>(
-      '/advocate',
-      params,
-    );
+    yield* this.autoPaginate<AdvocateListItem>(path`/advocate`, params);
   }
 
   async invite(params: InviteAdvocateParams): Promise<InviteAdvocatesResponse> {
-    return this.httpClient.post<InviteAdvocatesResponse>(
-      '/advocate',
-      params,
-    );
+    return this.body<InviteAdvocatesResponse>('POST', path`/advocate`, { body: params });
   }
 
   async bulkInvite(params: BulkInviteAdvocatesParams): Promise<BulkInviteAdvocatesResponse> {
-    return this.httpClient.post<BulkInviteAdvocatesResponse>(
-      '/advocate/bulk',
-      params,
-    );
+    return this.body<BulkInviteAdvocatesResponse>('POST', path`/advocate/bulk`, { body: params });
   }
 
   async delete(id: string, boardId: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/advocate/${id}`, { boardId });
+    return this.body<BaseApiResponse>('DELETE', path`/advocate/${id}`, { query: { boardId } });
   }
 }

@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, SingleApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
+import type { BaseApiResponse } from '../../types/common.js';
 import type {
   AssignConversationParams,
   Conversation,
@@ -18,10 +18,9 @@ import type {
 
 export class ConversationsResource extends BaseResource {
   async list(params?: ConversationListParams): Promise<ConversationListResponse> {
-    const response = await this.httpClient.get<
-      BaseApiResponse & { Conversations: { Total: number; Items: Conversation[] } }
-    >('/conversation', params);
-    const conversations = unwrap(response, 'Conversations');
+    const conversations = await this.field<{
+      Conversations: { Total: number; Items: Conversation[] };
+    }>('GET', path`/conversation`, 'Conversations', { query: params });
     return {
       Items: conversations.Items,
       Total: conversations.Total,
@@ -29,57 +28,72 @@ export class ConversationsResource extends BaseResource {
   }
 
   async get(id: string): Promise<Conversation> {
-    const response = await this.httpClient.get<SingleApiResponse<'Conversation', Conversation>>(
-      `/conversation/${id}`,
+    return this.field<{ Conversation: Conversation }>(
+      'GET',
+      path`/conversation/${id}`,
+      'Conversation',
     );
-    return unwrap(response, 'Conversation');
   }
 
   async updateStatus(id: string, status: ConversationStatus): Promise<BaseApiResponse> {
-    return this.httpClient.post<BaseApiResponse>(`/conversation/${id}`, { status });
+    return this.body<BaseApiResponse>('POST', path`/conversation/${id}`, { body: { status } });
   }
 
   async getTimeline(
     id: string,
     params?: ConversationTimelineParams,
   ): Promise<ConversationTimeline> {
-    const response = await this.httpClient.get<SingleApiResponse<'Timeline', ConversationTimeline>>(
-      `/conversation/${id}/timeline`,
-      params,
+    return this.field<{ Timeline: ConversationTimeline }>(
+      'GET',
+      path`/conversation/${id}/timeline`,
+      'Timeline',
+      {
+        query: params,
+      },
     );
-    return unwrap(response, 'Timeline');
   }
 
   async assign(id: string, params: AssignConversationParams): Promise<ConversationAssignment> {
-    const response = await this.httpClient.post<
-      SingleApiResponse<'Assignment', ConversationAssignment>
-    >(`/conversation/${id}/assign`, params);
-    return unwrap(response, 'Assignment');
+    return this.field<{ Assignment: ConversationAssignment }>(
+      'POST',
+      path`/conversation/${id}/assign`,
+      'Assignment',
+      { body: params },
+    );
   }
 
   async addNote(id: string, note: string): Promise<ConversationTimelineEntry> {
-    const response = await this.httpClient.post<
-      SingleApiResponse<'Note', ConversationTimelineEntry>
-    >(`/conversation/${id}/note`, { note });
-    return unwrap(response, 'Note');
+    return this.field<{ Note: ConversationTimelineEntry }>(
+      'POST',
+      path`/conversation/${id}/note`,
+      'Note',
+      {
+        body: { note },
+      },
+    );
   }
 
   async updateTags(id: string, tags: string[]): Promise<ConversationTagRef[]> {
-    const response = await this.httpClient.post<SingleApiResponse<'Tags', ConversationTagRef[]>>(
-      `/conversation/${id}/tag`,
-      { tags },
+    return this.field<{ Tags: ConversationTagRef[] }>(
+      'POST',
+      path`/conversation/${id}/tag`,
+      'Tags',
+      {
+        body: { tags },
+      },
     );
-    return unwrap(response, 'Tags');
   }
 
   async reply(id: string, params: ReplyConversationParams): Promise<BaseApiResponse> {
-    return this.httpClient.post<BaseApiResponse>(`/conversation/${id}/reply`, params);
+    return this.body<BaseApiResponse>('POST', path`/conversation/${id}/reply`, { body: params });
   }
 
   async createSalesforceCase(
     id: string,
     params: CreateSalesforceCaseParams,
   ): Promise<BaseApiResponse> {
-    return this.httpClient.post<BaseApiResponse>(`/conversation/${id}/create-case`, params);
+    return this.body<BaseApiResponse>('POST', path`/conversation/${id}/create-case`, {
+      body: params,
+    });
   }
 }

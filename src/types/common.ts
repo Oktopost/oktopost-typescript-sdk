@@ -74,17 +74,3 @@ export type MediaType = 'Image' | 'Video' | 'ImageUrl' | 'PDF';
 export type UploadStatus = 'pending' | 'failed' | 'complete';
 
 export type IntegrationType = 'cd' | 'ga' | 'pardot' | 'netresults' | 'mautic' | 'facebook';
-
-export interface OktopostRequestInfo {
-  method: string;
-  url: string;
-  headers: Record<string, string>;
-  body?: string;
-}
-
-export interface OktopostResponseInfo {
-  status: number;
-  headers: Record<string, string>;
-  body: unknown;
-  durationMs: number;
-}

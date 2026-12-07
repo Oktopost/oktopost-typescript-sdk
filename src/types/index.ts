@@ -12,9 +12,8 @@ export type {
   MediaType,
   UploadStatus,
   IntegrationType,
-  OktopostRequestInfo,
-  OktopostResponseInfo,
 } from './common.js';
+export type { OktopostRequestInfo, OktopostResponseInfo } from '../http/config.js';
 
 export type {
   User,

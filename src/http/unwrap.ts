@@ -1,22 +1,5 @@
 import { OktopostError } from './errors.js';
-
-interface ResponseOrigin {
-  request: string;
-  statusCode: number;
-  requestId?: string;
-}
-
-const originOf = new WeakMap<object, ResponseOrigin>();
-
-export function rememberOrigin(
-  body: object,
-  method: string,
-  path: string,
-  statusCode: number,
-  requestId?: string,
-): void {
-  originOf.set(body, { request: `${method} ${path}`, statusCode, requestId });
-}
+import type { ApiResponse } from './base-client.js';
 
 /**
  * Returns `body[key]`, and throws an `OktopostError` naming the request and the key when the
@@ -24,13 +7,32 @@ export function rememberOrigin(
  * the API leaves some keys out on success (for example `Data` after the last approval of a
  * workflow item), and those must be read directly.
  */
-export function unwrap<B extends object, K extends keyof B & string>(body: B, key: K): B[K] {
-  if (!Object.hasOwn(body, key)) {
-    const origin = originOf.get(body);
-    const from = origin ? ` from ${origin.request} (status ${origin.statusCode})` : '';
-    throw new OktopostError(`The response${from} has no '${key}'`, origin?.statusCode, {
-      requestId: origin?.requestId,
-    });
+export function unwrap<B extends object, K extends keyof B & string>(
+  response: ApiResponse<B>,
+  key: K,
+): B[K] {
+  if (!Object.hasOwn(response.body, key)) {
+    throw responseError(response, `has no '${key}'`);
   }
-  return body[key];
+  return response.body[key];
+}
+
+export function unwrapList<B extends object, K extends keyof B & string>(
+  response: ApiResponse<B>,
+  key: K,
+): B[K] {
+  const value = unwrap(response, key);
+  if (!Array.isArray(value)) {
+    throw responseError(response, `has no list in '${key}'`);
+  }
+  return value;
+}
+
+function responseError(response: ApiResponse<unknown>, problem: string): OktopostError {
+  const { request, statusCode, requestId } = response;
+  return new OktopostError(
+    `The response from ${request} (status ${statusCode}) ${problem}`,
+    statusCode,
+    { requestId },
+  );
 }

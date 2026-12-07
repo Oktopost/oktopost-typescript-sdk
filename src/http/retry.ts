@@ -1,9 +1,7 @@
+import { MAX_TIMER_DELAY_MS } from './config.js';
 import {
   OktopostError,
   OktopostRateLimitError,
-  OktopostAuthError,
-  OktopostPermissionError,
-  OktopostNotFoundError,
   OktopostTimeoutError,
   OktopostResponseBodyError,
   OktopostHookError,
@@ -12,18 +10,15 @@ import {
 
 export interface RetryConfig {
   maxRetries: number;
-  baseDelayMs?: number;
-  maxRateLimitWaitMs?: number;
+  baseDelayMs: number;
+  maxRateLimitWaitMs: number;
   /** The request is safe to send again whatever happened to it: a GET. */
-  idempotent?: boolean;
+  idempotent: boolean;
   /** Send the request again after a 5xx answer even when it is not idempotent. */
-  retryWritesOnServerError?: boolean;
+  retryWritesOnServerError: boolean;
 }
 
-const DEFAULT_MAX_RATE_LIMIT_WAIT_MS = 60_000;
 const MAX_BACKOFF_MS = 60_000;
-// Node.js treats a setTimeout delay above this limit as 1 ms.
-export const MAX_TIMER_DELAY_MS = 2_147_483_647;
 const FIRST_CLIENT_ERROR_STATUS = 400;
 const FIRST_SERVER_ERROR_STATUS = 500;
 // Node.js and undici codes for a connection that was never opened, so the request was not sent.
@@ -35,25 +30,15 @@ const CONNECTION_NOT_OPENED_CODES = new Set([
 ]);
 
 export async function retryWithBackoff<T>(fn: () => Promise<T>, config: RetryConfig): Promise<T> {
-  const {
-    maxRetries,
-    baseDelayMs = 1_000,
-    maxRateLimitWaitMs = DEFAULT_MAX_RATE_LIMIT_WAIT_MS,
-    idempotent = false,
-    retryWritesOnServerError = false,
-  } = config;
+  const { maxRetries, baseDelayMs, maxRateLimitWaitMs, idempotent, retryWritesOnServerError } =
+    config;
   let attempt = 0;
 
   while (true) {
     try {
       return await fn();
     } catch (error) {
-      if (
-        error instanceof OktopostAuthError ||
-        error instanceof OktopostPermissionError ||
-        error instanceof OktopostNotFoundError ||
-        error instanceof OktopostHookError
-      ) {
+      if (error instanceof OktopostHookError) {
         throw error;
       }
 

@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, SingleApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
+import type { BaseApiResponse } from '../../types/common.js';
 import type {
   Stream,
   StreamListParams,
@@ -10,30 +10,18 @@ import type {
 
 export class StreamsResource extends BaseResource {
   async list(params?: StreamListParams): Promise<Stream[]> {
-    const response = await this.httpClient.get<BaseApiResponse & { Items: Stream[] }>(
-      '/stream',
-      params,
-    );
-    return unwrap(response, 'Items');
+    return this.field<{ Items: Stream[] }>('GET', path`/stream`, 'Items', { query: params });
   }
 
   async create(params: CreateStreamParams): Promise<Stream> {
-    const response = await this.httpClient.post<SingleApiResponse<'Stream', Stream>>(
-      '/stream',
-      params,
-    );
-    return unwrap(response, 'Stream');
+    return this.field<{ Stream: Stream }>('POST', path`/stream`, 'Stream', { body: params });
   }
 
   async updatePosition(id: string, params: UpdateStreamPositionParams): Promise<Stream> {
-    const response = await this.httpClient.post<SingleApiResponse<'Stream', Stream>>(
-      `/stream/${id}`,
-      params,
-    );
-    return unwrap(response, 'Stream');
+    return this.field<{ Stream: Stream }>('POST', path`/stream/${id}`, 'Stream', { body: params });
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/stream/${id}`);
+    return this.body<BaseApiResponse>('DELETE', path`/stream/${id}`);
   }
 }

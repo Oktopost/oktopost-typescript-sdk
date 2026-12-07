@@ -1,11 +1,8 @@
 import { BaseResource } from '../base-resource.js';
+import { path } from '../../http/path.js';
 import { unwrap } from '../../http/unwrap.js';
 import type { BaseHttpClient } from '../../http/base-client.js';
-import type {
-  BaseApiResponse,
-  PaginatedApiResponse,
-  SingleApiResponse,
-} from '../../types/common.js';
+import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   CalendarParams,
   CalendarResponse,
@@ -21,31 +18,30 @@ export class CalendarCustomEventsResource extends BaseResource {
     params?: CustomCalendarEventListParams,
   ): Promise<PaginatedApiResponse<CustomCalendarEvent>> {
     // The API keys Items by event ID, in the query's order, and sends [] when no event matches.
-    const response = await this.httpClient.get<
+    const response = await this.send<
       BaseApiResponse & { Items: Record<string, CustomCalendarEvent> | []; Total: number }
-    >('/calendar/custom-events', params);
-    return { ...response, Items: Object.values(unwrap(response, 'Items')) };
+    >('GET', path`/calendar/custom-events`, { query: params });
+    return { ...response.body, Items: Object.values(unwrap(response, 'Items')) };
   }
 
   async get(id: string): Promise<CustomCalendarEvent> {
-    const response = await this.httpClient.get<
-      SingleApiResponse<'Item', CustomCalendarEvent>
-    >('/calendar/custom-events', { id });
-    return unwrap(response, 'Item');
+    return this.field<{ Item: CustomCalendarEvent }>('GET', path`/calendar/custom-events`, 'Item', {
+      query: { id },
+    });
   }
 
-  async create(
-    params: CreateCustomCalendarEventParams,
-  ): Promise<CustomCalendarEvent> {
-    const response = await this.httpClient.post<
-      SingleApiResponse<'Item', CustomCalendarEvent>
-    >('/calendar/custom-events', params);
-    return unwrap(response, 'Item');
+  async create(params: CreateCustomCalendarEventParams): Promise<CustomCalendarEvent> {
+    return this.field<{ Item: CustomCalendarEvent }>(
+      'POST',
+      path`/calendar/custom-events`,
+      'Item',
+      {
+        body: params,
+      },
+    );
   }
 
-  async update(
-    params: UpdateCustomCalendarEventParams,
-  ): Promise<CustomCalendarEvent> {
+  async update(params: UpdateCustomCalendarEventParams): Promise<CustomCalendarEvent> {
     const { campaignIds, ...rest } = params;
     const payload =
       campaignIds === undefined
@@ -54,17 +50,14 @@ export class CalendarCustomEventsResource extends BaseResource {
     // This endpoint picks its action from the HTTP method, so an update must be a PUT. Its
     // controller parses the raw body (mergeRawBodyParams), and a description of up to 3000
     // characters is too long for a URL.
-    const response = await this.httpClient.request<SingleApiResponse<'Item', CustomCalendarEvent>>(
-      'PUT',
-      '/calendar/custom-events',
-      { body: payload },
-    );
-    return unwrap(response, 'Item');
+    return this.field<{ Item: CustomCalendarEvent }>('PUT', path`/calendar/custom-events`, 'Item', {
+      body: payload,
+    });
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>('/calendar/custom-events', {
-      id,
+    return this.body<BaseApiResponse>('DELETE', path`/calendar/custom-events`, {
+      query: { id },
     });
   }
 }
@@ -79,9 +72,8 @@ export class CalendarResource extends BaseResource {
 
   async get(params: CalendarParams): Promise<CalendarResponse> {
     const { filters, ...rest } = params;
-    return this.httpClient.post<CalendarResponse>('/calendar', {
-      ...rest,
-      ...(filters ? { filters: JSON.stringify(filters) } : {}),
+    return this.body<CalendarResponse>('POST', path`/calendar`, {
+      body: { ...rest, ...(filters ? { filters: JSON.stringify(filters) } : {}) },
     });
   }
 }

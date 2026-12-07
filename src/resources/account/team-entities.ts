@@ -1,27 +1,20 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
+import { path } from '../../http/path.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type { Team, AddTeamEntitiesParams, RemoveTeamEntitiesParams } from '../../types/account.js';
 
 export class TeamEntitiesResource extends BaseResource {
   async list(entityId: string): Promise<Team[]> {
-    const response = await this.httpClient.get<BaseApiResponse & { Items: Team[] }>(
-      `/team-entity/${entityId}`,
-    );
-    return unwrap(response, 'Items');
+    return this.field<{ Items: Team[] }>('GET', path`/team-entity/${entityId}`, 'Items');
   }
 
   async add(entityId: string, params: AddTeamEntitiesParams): Promise<BaseApiResponse> {
-    return this.httpClient.post<BaseApiResponse>(
-      `/team-entity/${entityId}`,
-      params,
-    );
+    return this.body<BaseApiResponse>('POST', path`/team-entity/${entityId}`, { body: params });
   }
 
   async remove(entityId: string, params: RemoveTeamEntitiesParams): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(
-      `/team-entity/${entityId}`,
-      params,
-    );
+    return this.body<BaseApiResponse>('DELETE', path`/team-entity/${entityId}`, {
+      query: params,
+    });
   }
 }

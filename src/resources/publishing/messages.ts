@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
+import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   Message,
   MessageListParams,
@@ -10,43 +10,32 @@ import type {
 
 export class MessagesResource extends BaseResource {
   async get(id: string, params?: { withTags?: 0 | 1 }): Promise<Message> {
-    const response = await this.httpClient.get<SingleApiResponse<'Message', Message>>(
-      `/message/${id}`,
-      params,
-    );
-    return unwrap(response, 'Message');
+    return this.field<{ Message: Message }>('GET', path`/message/${id}`, 'Message', {
+      query: params,
+    });
   }
 
   async list(params?: MessageListParams): Promise<PaginatedApiResponse<Message>> {
-    return this.httpClient.get<PaginatedApiResponse<Message>>(
-      '/message',
-      params,
-    );
+    return this.body<PaginatedApiResponse<Message>>('GET', path`/message`, { query: params });
   }
 
   async *listAll(
     params?: Omit<MessageListParams, '_page' | '_count'>,
   ): AsyncGenerator<Message, void, undefined> {
-    yield* this.autoPaginate<Message>('/message', params);
+    yield* this.autoPaginate<Message>(path`/message`, params);
   }
 
   async create(params: CreateMessageParams): Promise<Message> {
-    const response = await this.httpClient.post<SingleApiResponse<'Message', Message>>(
-      '/message',
-      params,
-    );
-    return unwrap(response, 'Message');
+    return this.field<{ Message: Message }>('POST', path`/message`, 'Message', { body: params });
   }
 
   async update(id: string, params: UpdateMessageParams): Promise<Message> {
-    const response = await this.httpClient.post<SingleApiResponse<'Message', Message>>(
-      `/message/${id}`,
-      params,
-    );
-    return unwrap(response, 'Message');
+    return this.field<{ Message: Message }>('POST', path`/message/${id}`, 'Message', {
+      body: params,
+    });
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/message/${id}`);
+    return this.body<BaseApiResponse>('DELETE', path`/message/${id}`);
   }
 }

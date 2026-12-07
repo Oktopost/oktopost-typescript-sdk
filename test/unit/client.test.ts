@@ -1,5 +1,10 @@
 import { Oktopost, type OktopostConfig } from '../../src/client.js';
-import { OktopostConfigError } from '../../src/http/errors.js';
+import {
+  OktopostApiError,
+  OktopostConfigError,
+  OktopostRateLimitError,
+  OktopostTimeoutError,
+} from '../../src/http/errors.js';
 import { AccountNamespace } from '../../src/resources/account/index.js';
 import { PublishingNamespace } from '../../src/resources/publishing/index.js';
 import { AnalyticsNamespace } from '../../src/resources/analytics/index.js';
@@ -138,6 +143,45 @@ describe('Oktopost', () => {
     });
   });
 
+  it('sends through the globalThis.fetch in place at the time of the request', async () => {
+    const atConstruction = vi
+      .fn<typeof globalThis.fetch>()
+      .mockRejectedValue(new Error('the fetch replaced after the client was built'));
+    const atRequest = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
+    vi.stubGlobal('fetch', atConstruction);
+    try {
+      const client = new Oktopost({ accountId: 'id', apiKey: 'key', maxRetries: 0 });
+      vi.stubGlobal('fetch', atRequest);
+      await client.me();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(atConstruction).not.toHaveBeenCalled();
+    expect(atRequest).toHaveBeenCalledTimes(1);
+    expect(String(atRequest.mock.calls[0][0])).toBe('https://api.oktopost.com/v2/me');
+  });
+
+  it('throws OktopostConfigError, before any attempt, when there is no fetch to send with', async () => {
+    const onRequest = vi.fn();
+    vi.stubGlobal('fetch', undefined);
+    let error: unknown;
+    try {
+      const client = new Oktopost({ accountId: 'id', apiKey: 'key', onRequest });
+      error = await client.me().catch((e: unknown) => e);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(error).toBeInstanceOf(OktopostConfigError);
+    expect(error).toMatchObject({
+      message: 'This runtime has no global fetch: pass the fetch option',
+    });
+    expect(onRequest).not.toHaveBeenCalled();
+  });
+
   it('uses US base URL by default', async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
 
@@ -243,13 +287,113 @@ describe('Oktopost', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it('uses default timeout and maxRetries', () => {
-    const client = new Oktopost({
-      accountId: 'id',
-      apiKey: 'key',
-      fetch: vi.fn(),
+  describe('defaults', () => {
+    const me = () => Response.json({ Result: true, User: {}, Account: {} });
+    // ErrorController (api/modules/default/controllers/ErrorController.php:24-25,40-43) answers an
+    // exception in an action with a 500 and the errors added so far.
+    const serverError = () => Response.json({ Result: false, Errors: [] }, { status: 500 });
+    // The account block of OktoRestController::init (OktoRestController.php:410-419) answers plain
+    // text. origin/master sends no Retry-After yet; the header here is the one the client waits on.
+    const accountBlocked = (retryAfter: string) =>
+      new Response('Too Many Requests', { status: 429, headers: { 'Retry-After': retryAfter } });
+
+    const clientWith = (fetch: typeof globalThis.fetch, options: Partial<OktopostConfig> = {}) =>
+      new Oktopost({ accountId: 'id', apiKey: 'key', fetch, ...options });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
     });
-    expect(client).toBeDefined();
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('gives an attempt 30000 ms before it times out', async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>(
+        (_input, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+          }),
+      );
+      let settled = false;
+      const outcome = clientWith(fetch, { maxRetries: 0 })
+        .me()
+        .catch((e: unknown) => e)
+        .finally(() => {
+          settled = true;
+        });
+
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toBe(true);
+
+      const error = await outcome;
+      expect(error).toBeInstanceOf(OktopostTimeoutError);
+      expect(error).toMatchObject({ message: 'Request to GET /me timed out after 30000ms' });
+    });
+
+    it('sends a GET answered with a 5xx 4 times: once, then 3 resends', async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>(async () => serverError());
+
+      const outcome = clientWith(fetch)
+        .me()
+        .catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(await outcome).toBeInstanceOf(OktopostApiError);
+      expect(fetch).toHaveBeenCalledTimes(4);
+    });
+
+    it('resends a failed GET after 1 s, 2 s and 4 s, each plus up to 1 s of jitter', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const start = Date.now();
+      const sentAt: number[] = [];
+      const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+        sentAt.push(Date.now() - start);
+        return serverError();
+      });
+
+      const outcome = clientWith(fetch)
+        .me()
+        .catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await outcome;
+
+      expect(sentAt).toEqual([0, 1_500, 4_000, 8_500]);
+    });
+
+    it('waits a Retry-After of 60 s, then resends', async () => {
+      const fetch = vi
+        .fn<typeof globalThis.fetch>()
+        .mockResolvedValueOnce(accountBlocked('60'))
+        .mockResolvedValueOnce(me());
+
+      const outcome = clientWith(fetch).me();
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+
+      await expect(outcome).resolves.toEqual({ Result: true, User: {}, Account: {} });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('throws a Retry-After of 61 s without waiting', async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(accountBlocked('61'));
+
+      let error: unknown;
+      clientWith(fetch)
+        .me()
+        .catch((e: unknown) => {
+          error = e;
+        });
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(error).toBeInstanceOf(OktopostRateLimitError);
+      expect(error).toMatchObject({ retryAfter: 61 });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('exposes account namespace', () => {

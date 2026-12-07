@@ -1,6 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import { OktopostError } from '../../http/errors.js';
-import { unwrap } from '../../http/unwrap.js';
+import { path } from '../../http/path.js';
+import { unwrapList } from '../../http/unwrap.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type {
   LeadActivity,
@@ -12,7 +13,7 @@ const MAX_PAGE_SIZE = 100;
 
 export class LeadActivitiesResource extends BaseResource {
   async list(params?: LeadActivityListParams): Promise<LeadActivityListResponse> {
-    return this.httpClient.get<LeadActivityListResponse>('/lead-activity', params);
+    return this.body<LeadActivityListResponse>('GET', path`/lead-activity`, { query: params });
   }
 
   async *listAll(
@@ -21,8 +22,10 @@ export class LeadActivitiesResource extends BaseResource {
     let next: string | undefined;
     let oldestDate: string | undefined;
     do {
-      const page = await this.list({ ...params, _count: MAX_PAGE_SIZE, next });
-      const items = unwrap(page, 'Items');
+      const page = await this.send<LeadActivityListResponse>('GET', path`/lead-activity`, {
+        query: { ...params, _count: MAX_PAGE_SIZE, next },
+      });
+      const items = unwrapList(page, 'Items');
       if (items.length === 0) return;
       // The API sends ActivityDate as YYYY-MM-DD HH:MM:SS, newest first, so string order is date order.
       if (oldestDate !== undefined && items[0].ActivityDate > oldestDate) {
@@ -32,11 +35,13 @@ export class LeadActivitiesResource extends BaseResource {
       }
       yield* items;
       oldestDate = items[items.length - 1].ActivityDate;
-      next = page.Next;
+      next = page.body.Next;
     } while (next);
   }
 
   async delete(id: string, leadId: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/lead-activity/${id}`, { leadId });
+    return this.body<BaseApiResponse>('DELETE', path`/lead-activity/${id}`, {
+      query: { leadId },
+    });
   }
 }

@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
+import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   StreamTab,
   CreateStreamTabParams,
@@ -9,33 +9,26 @@ import type {
 
 export class StreamTabsResource extends BaseResource {
   async get(id: string): Promise<StreamTab> {
-    const response = await this.httpClient.get<SingleApiResponse<'StreamTab', StreamTab>>(
-      `/stream-tab/${id}`,
-    );
-    return unwrap(response, 'StreamTab');
+    return this.field<{ StreamTab: StreamTab }>('GET', path`/stream-tab/${id}`, 'StreamTab');
   }
 
   async list(): Promise<PaginatedApiResponse<StreamTab>> {
-    return this.httpClient.get<PaginatedApiResponse<StreamTab>>('/stream-tab');
+    return this.body<PaginatedApiResponse<StreamTab>>('GET', path`/stream-tab`);
   }
 
   async create(params: CreateStreamTabParams): Promise<StreamTab> {
-    const response = await this.httpClient.post<SingleApiResponse<'StreamTab', StreamTab>>(
-      '/stream-tab',
-      params,
-    );
-    return unwrap(response, 'StreamTab');
+    return this.field<{ StreamTab: StreamTab }>('POST', path`/stream-tab`, 'StreamTab', {
+      body: params,
+    });
   }
 
   async update(id: string, params: UpdateStreamTabParams): Promise<StreamTab> {
-    const response = await this.httpClient.post<SingleApiResponse<'StreamTab', StreamTab>>(
-      `/stream-tab/${id}`,
-      params,
-    );
-    return unwrap(response, 'StreamTab');
+    return this.field<{ StreamTab: StreamTab }>('POST', path`/stream-tab/${id}`, 'StreamTab', {
+      body: params,
+    });
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/stream-tab/${id}`);
+    return this.body<BaseApiResponse>('DELETE', path`/stream-tab/${id}`);
   }
 }

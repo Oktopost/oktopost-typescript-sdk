@@ -1,6 +1,7 @@
 import { BaseResource } from '../base-resource.js';
+import { path } from '../../http/path.js';
 import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   Post,
   PostStats,
@@ -13,58 +14,40 @@ import type {
 
 export class PostsResource extends BaseResource {
   async get(id: string, params?: PostGetParams): Promise<Post> {
-    const response = await this.httpClient.get<
-      SingleApiResponse<'Post', Post> & { Stats?: PostStats }
-    >(`/post/${id}`, params);
+    const response = await this.send<{ Post: Post; Stats?: PostStats }>('GET', path`/post/${id}`, {
+      query: params,
+    });
     const post = unwrap(response, 'Post');
-    return response.Stats ? { ...post, Stats: response.Stats } : post;
+    const { Stats } = response.body;
+    return Stats ? { ...post, Stats } : post;
   }
 
   async list(params?: PostListParams): Promise<PaginatedApiResponse<Post>> {
-    return this.httpClient.get<PaginatedApiResponse<Post>>(
-      '/post',
-      params,
-    );
+    return this.body<PaginatedApiResponse<Post>>('GET', path`/post`, { query: params });
   }
 
   async *listAll(
     params?: Omit<PostListParams, '_page' | '_count'>,
   ): AsyncGenerator<Post, void, undefined> {
-    yield* this.autoPaginate<Post>('/post', params);
+    yield* this.autoPaginate<Post>(path`/post`, params);
   }
 
   async create(params: CreatePostParams): Promise<Post> {
-    const response = await this.httpClient.post<SingleApiResponse<'Post', Post>>(
-      '/post',
-      params,
-    );
-    return unwrap(response, 'Post');
+    return this.field<{ Post: Post }>('POST', path`/post`, 'Post', { body: params });
   }
 
   async update(id: string, params: UpdatePostParams): Promise<Post> {
-    const body =
-      params.firstComment === null
-        ? { ...params, firstComment: 'null' }
-        : { ...params };
-    const response = await this.httpClient.post<SingleApiResponse<'Post', Post>>(
-      `/post/${id}`,
-      body,
-    );
-    return unwrap(response, 'Post');
+    const body = params.firstComment === null ? { ...params, firstComment: 'null' } : { ...params };
+    return this.field<{ Post: Post }>('POST', path`/post/${id}`, 'Post', { body });
   }
 
-  async changeCampaign(
-    id: string,
-    params: ChangePostCampaignParams,
-  ): Promise<Post> {
-    const response = await this.httpClient.post<SingleApiResponse<'Post', Post>>(
-      `/post/${id}/change-campaign`,
-      params,
-    );
-    return unwrap(response, 'Post');
+  async changeCampaign(id: string, params: ChangePostCampaignParams): Promise<Post> {
+    return this.field<{ Post: Post }>('POST', path`/post/${id}/change-campaign`, 'Post', {
+      body: params,
+    });
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/post/${id}`);
+    return this.body<BaseApiResponse>('DELETE', path`/post/${id}`);
   }
 }

@@ -1,6 +1,5 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
 import type { Comment, CommentListParams, CommentsByPostlogParams } from '../../types/inbox.js';
 
 export class CommentsResource extends BaseResource {
@@ -9,11 +8,7 @@ export class CommentsResource extends BaseResource {
    * @deprecated The API docs mark `/v2/comments` deprecated; use `conversations.getTimeline`.
    */
   async list(params?: CommentListParams): Promise<Comment[]> {
-    const response = await this.httpClient.get<BaseApiResponse & { Data: Comment[] }>(
-      '/comments',
-      params,
-    );
-    return unwrap(response, 'Data');
+    return this.field<{ Data: Comment[] }>('GET', path`/comments`, 'Data', { query: params });
   }
 
   /**
@@ -22,10 +17,13 @@ export class CommentsResource extends BaseResource {
    * @deprecated The API docs mark `/v2/comments` deprecated; use `conversations.getTimeline`.
    */
   async listByPostlog(postlogId: string, params?: CommentsByPostlogParams): Promise<Comment[]> {
-    const response = await this.httpClient.get<BaseApiResponse & { Data: Comment[] }>(
-      `/comments/${encodeURIComponent(postlogId)}`,
-      params,
+    return this.field<{ Data: Comment[] }>(
+      'GET',
+      path`/comments/${encodeURIComponent(postlogId)}`,
+      'Data',
+      {
+        query: params,
+      },
     );
-    return unwrap(response, 'Data');
   }
 }

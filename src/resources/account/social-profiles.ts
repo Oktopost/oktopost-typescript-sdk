@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
+import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   SocialProfile,
   SocialProfileListParams,
@@ -11,38 +11,38 @@ import type {
 
 export class SocialProfilesResource extends BaseResource {
   async get(id: string): Promise<SocialProfile> {
-    const response = await this.httpClient.get<SingleApiResponse<'Credential', SocialProfile>>(
-      `/credential/${id}`,
-    );
-    return unwrap(response, 'Credential');
+    return this.field<{ Credential: SocialProfile }>('GET', path`/credential/${id}`, 'Credential');
   }
 
   async list(params?: SocialProfileListParams): Promise<PaginatedApiResponse<SocialProfile>> {
-    return this.httpClient.get<PaginatedApiResponse<SocialProfile>>(
-      '/credential',
-      params,
-    );
+    return this.body<PaginatedApiResponse<SocialProfile>>('GET', path`/credential`, {
+      query: params,
+    });
   }
 
   async update(id: string, params: UpdateSocialProfileParams): Promise<SocialProfile> {
-    const response = await this.httpClient.post<SingleApiResponse<'Credential', SocialProfile>>(
-      `/credential/${id}`,
-      params,
+    return this.field<{ Credential: SocialProfile }>(
+      'POST',
+      path`/credential/${id}`,
+      'Credential',
+      {
+        body: params,
+      },
     );
-    return unwrap(response, 'Credential');
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/credential/${id}`);
+    return this.body<BaseApiResponse>('DELETE', path`/credential/${id}`);
   }
 
   async listTargetingPresets(
     id: string,
     params?: TargetingPresetListParams,
   ): Promise<PaginatedApiResponse<TargetingPreset>> {
-    return this.httpClient.get<PaginatedApiResponse<TargetingPreset>>(
-      `/credential/${id}/targeting-presets`,
-      params,
+    return this.body<PaginatedApiResponse<TargetingPreset>>(
+      'GET',
+      path`/credential/${id}/targeting-presets`,
+      { query: params },
     );
   }
 }

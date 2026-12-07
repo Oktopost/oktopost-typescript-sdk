@@ -1,30 +1,22 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import { path } from '../../http/path.js';
+import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type { Cname, CreateCnameParams, UpdateCnameParams } from '../../types/account.js';
 
 export class CnamesResource extends BaseResource {
   async list(): Promise<PaginatedApiResponse<Cname>> {
-    return this.httpClient.get<PaginatedApiResponse<Cname>>('/cname');
+    return this.body<PaginatedApiResponse<Cname>>('GET', path`/cname`);
   }
 
   async create(params: CreateCnameParams): Promise<Cname> {
-    const response = await this.httpClient.post<SingleApiResponse<'Cname', Cname>>(
-      '/cname',
-      params,
-    );
-    return unwrap(response, 'Cname');
+    return this.field<{ Cname: Cname }>('POST', path`/cname`, 'Cname', { body: params });
   }
 
   async update(id: string, params: UpdateCnameParams): Promise<Cname> {
-    const response = await this.httpClient.post<SingleApiResponse<'Cname', Cname>>(
-      `/cname/${id}`,
-      params,
-    );
-    return unwrap(response, 'Cname');
+    return this.field<{ Cname: Cname }>('POST', path`/cname/${id}`, 'Cname', { body: params });
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/cname/${id}`);
+    return this.body<BaseApiResponse>('DELETE', path`/cname/${id}`);
   }
 }

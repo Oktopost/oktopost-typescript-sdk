@@ -1,22 +1,23 @@
 import { BaseResource } from '../base-resource.js';
+import { path } from '../../http/path.js';
 import { unwrap } from '../../http/unwrap.js';
-import type { BaseApiResponse } from '../../types/common.js';
 import type { Postlog, PostlogStats, PostlogGetParams } from '../../types/publishing.js';
 
 export class PostLogResource extends BaseResource {
   async listByPost(postId: string): Promise<Postlog[]> {
-    const response = await this.httpClient.get<BaseApiResponse & { Postlogs: Postlog[] }>(
-      '/postlog',
-      { postId },
-    );
-    return unwrap(response, 'Postlogs');
+    return this.field<{ Postlogs: Postlog[] }>('GET', path`/postlog`, 'Postlogs', {
+      query: { postId },
+    });
   }
 
   async get(id: string, params?: PostlogGetParams): Promise<Postlog> {
-    const response = await this.httpClient.get<
-      BaseApiResponse & { Postlog: Postlog; Stats?: PostlogStats }
-    >(`/postlog/${id}`, params);
+    const response = await this.send<{ Postlog: Postlog; Stats?: PostlogStats }>(
+      'GET',
+      path`/postlog/${id}`,
+      { query: params },
+    );
     const postlog = unwrap(response, 'Postlog');
-    return response.Stats ? { ...postlog, Stats: response.Stats } : postlog;
+    const { Stats } = response.body;
+    return Stats ? { ...postlog, Stats } : postlog;
   }
 }

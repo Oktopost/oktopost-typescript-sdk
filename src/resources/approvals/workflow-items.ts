@@ -1,5 +1,5 @@
 import { BaseResource } from '../base-resource.js';
-import { unwrap } from '../../http/unwrap.js';
+import { path } from '../../http/path.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type {
   WorkflowItem,
@@ -11,37 +11,30 @@ import type {
 
 export class WorkflowItemsResource extends BaseResource {
   async list(params?: WorkflowItemListParams): Promise<WorkflowItemListResponse> {
-    return this.httpClient.get<WorkflowItemListResponse>(
-      '/workflow-item',
-      params,
-    );
+    return this.body<WorkflowItemListResponse>('GET', path`/workflow-item`, { query: params });
   }
 
   async create(params: CreateWorkflowItemParams): Promise<WorkflowItem> {
-    const response = await this.httpClient.post<BaseApiResponse & { Data: WorkflowItem }>(
-      '/workflow-item',
-      params,
-    );
-    return unwrap(response, 'Data');
+    return this.field<{ Data: WorkflowItem }>('POST', path`/workflow-item`, 'Data', {
+      body: params,
+    });
   }
 
   async approve(id: string, params?: ApproveRejectParams): Promise<WorkflowItem> {
-    const response = await this.httpClient.post<BaseApiResponse & { Data: WorkflowItem }>(
-      `/workflow-item/${id}`,
-      { ...params, isApprove: 1 },
-    );
+    const response = await this.body<{ Data: WorkflowItem }>('POST', path`/workflow-item/${id}`, {
+      body: { ...params, isApprove: 1 },
+    });
     return response.Data;
   }
 
   async reject(id: string, params?: ApproveRejectParams): Promise<WorkflowItem> {
-    const response = await this.httpClient.post<BaseApiResponse & { Data: WorkflowItem }>(
-      `/workflow-item/${id}`,
-      { ...params, isApprove: 0 },
-    );
+    const response = await this.body<{ Data: WorkflowItem }>('POST', path`/workflow-item/${id}`, {
+      body: { ...params, isApprove: 0 },
+    });
     return response.Data;
   }
 
   async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/workflow-item/${id}`);
+    return this.body<BaseApiResponse>('DELETE', path`/workflow-item/${id}`);
   }
 }
