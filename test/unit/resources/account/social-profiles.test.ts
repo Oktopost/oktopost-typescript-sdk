@@ -26,7 +26,7 @@ describe('SocialProfilesResource', () => {
     const result = await profiles.list(params);
 
     expect(http.get).toHaveBeenCalledWith('/credential', params);
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'cred1' }], Total: 1 });
   });
 
   it('list calls GET /credential without params', async () => {
@@ -38,7 +38,7 @@ describe('SocialProfilesResource', () => {
     const result = await profiles.list();
 
     expect(http.get).toHaveBeenCalledWith('/credential', undefined);
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [], Total: 0 });
   });
 
   it('update calls POST /credential/{id}', async () => {
@@ -53,15 +53,16 @@ describe('SocialProfilesResource', () => {
     expect(result).toEqual(mockProfile);
   });
 
-  it('delete calls DELETE /credential/{id}', async () => {
+  it('delete calls DELETE /credential/{id} and returns the Credential', async () => {
     const http = createMockHttpClient();
     const profiles = new SocialProfilesResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
+    const deleted = { Id: 'cred1', Status: 'deleted' };
+    (http.delete as any).mockResolvedValue({ Result: true, Credential: deleted });
 
     const result = await profiles.delete('cred1');
 
     expect(http.delete).toHaveBeenCalledWith('/credential/cred1');
-    expect(result.Result).toBe(true);
+    expect(result).toEqual(deleted);
   });
 
   it('listTargetingPresets calls GET /credential/{id}/targeting-presets without params', async () => {
@@ -73,7 +74,7 @@ describe('SocialProfilesResource', () => {
     const result = await profiles.listTargetingPresets('cred1');
 
     expect(http.get).toHaveBeenCalledWith('/credential/cred1/targeting-presets', undefined);
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: '0tp000000000001' }], Total: 1 });
   });
 
   it('listTargetingPresets calls GET /credential/{id}/targeting-presets with params', async () => {
@@ -86,7 +87,7 @@ describe('SocialProfilesResource', () => {
     const result = await profiles.listTargetingPresets('cred1', params);
 
     expect(http.get).toHaveBeenCalledWith('/credential/cred1/targeting-presets', params);
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [], Total: 0 });
   });
 
   it('listTargetingPresets accepts an arbitrary _count in the 1-100 range', async () => {
@@ -131,6 +132,6 @@ describe('account.socialProfiles at the fetch boundary', () => {
       { method: 'GET', url: `${API}/credential?includeIsAdvocateAttached=1` },
     ]);
     expect(page.Items.map((profile) => profile.IsAdvocateAttached)).toEqual([true, false]);
-    expect(page).toEqual({ Result: true, Items: items, Total: 2 });
+    expect(page).toEqual({ Items: items, Total: 2 });
   });
 });

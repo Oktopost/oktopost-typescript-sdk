@@ -52,7 +52,7 @@ describe('account.integrations at the fetch boundary', () => {
     const page = await api.client.account.integrations.list({ type: 'cd' });
 
     expect(api.requests).toMatchObject([{ method: 'GET', url: `${API}/integration?type=cd` }]);
-    expect(page).toEqual({ Result: true, Items: [row], Total: 1 });
+    expect(page).toEqual({ Items: [row], Total: 1 });
   });
 
   it('get asks for the assets and returns the integration', async () => {
@@ -153,7 +153,7 @@ describe('account.integrations at the fetch boundary', () => {
     const result = await api.client.account.integrations.delete(ID);
 
     expect(api.requests).toMatchObject([{ method: 'DELETE', url: `${API}/integration/${ID}` }]);
-    expect(result).toEqual({ Result: true });
+    expect(result).toBeUndefined();
   });
 });
 

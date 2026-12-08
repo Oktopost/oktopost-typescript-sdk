@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   CannedResponse,
   CannedResponseListParams,
@@ -12,8 +12,8 @@ export class CannedResponsesResource extends BaseResource {
   async list(
     params?: CannedResponseListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<CannedResponse>> {
-    return this.body<PaginatedApiResponse<CannedResponse>>(
+  ): Promise<Page<CannedResponse>> {
+    return this.page<Page<CannedResponse>>(
       'GET',
       path`/canned-response`,
       { query: params },

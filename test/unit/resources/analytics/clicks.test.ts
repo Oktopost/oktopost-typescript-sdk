@@ -12,7 +12,7 @@ describe('ClicksResource', () => {
     const result = await clicks.list({ campaignId: '002abc', _count: 200 });
 
     expect(http.get).toHaveBeenCalledWith('/click', { campaignId: '002abc', _count: 200 });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'click1' }], Total: 1 });
   });
 
   it('listAll yields all items with pageSize 200', async () => {

@@ -39,7 +39,7 @@ describe('PostsResource', () => {
     const result = await posts.list({ campaignId: '002abc', status: 'pending' });
 
     expect(http.get).toHaveBeenCalledWith('/post', { campaignId: '002abc', status: 'pending' });
-    expect(result).toEqual({ ...mockResponse, Items: [{ Id: '004001', Credentials: ['cred1'] }] });
+    expect(result).toEqual({ Items: [{ Id: '004001', Credentials: ['cred1'] }], Total: 1 });
   });
 
   it('listAll yields all items', async () => {
@@ -125,7 +125,7 @@ describe('PostsResource', () => {
     const result = await posts.delete('004001');
 
     expect(http.delete).toHaveBeenCalledWith('/post/004001');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 
@@ -175,7 +175,7 @@ describe('publishing.posts at the fetch boundary', () => {
     const page = await api.client.publishing.posts.list({ campaignId: columns.CampaignId });
 
     expect(api.requests[0].url).toBe(`${API}/post?campaignId=002000000000001`);
-    expect(page).toEqual({ Result: true, Items: [{ ...columns, Credentials: profiles }], Total: 1 });
+    expect(page).toEqual({ Items: [{ ...columns, Credentials: profiles }], Total: 1 });
   });
 
   it('listAll splits them too', async () => {

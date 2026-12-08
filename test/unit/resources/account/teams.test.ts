@@ -25,7 +25,7 @@ describe('TeamsResource', () => {
     const result = await teams.list();
 
     expect(http.get).toHaveBeenCalledWith('/team');
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'team1' }], Total: 1 });
   });
 
   it('listAll yields every team of the one response, past 100, each once', async () => {
@@ -79,6 +79,6 @@ describe('TeamsResource', () => {
     const result = await teams.delete('team1');
 
     expect(http.delete).toHaveBeenCalledWith('/team/team1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });

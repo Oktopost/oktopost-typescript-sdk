@@ -14,7 +14,7 @@ describe('LeadActivitiesResource', () => {
     const result = await activities.delete('la1', 'l1');
 
     expect(http.delete).toHaveBeenCalledWith('/lead-activity/la1', { leadId: 'l1' });
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 
@@ -66,7 +66,7 @@ describe('leads.activities at the fetch boundary', () => {
       method: 'GET',
       url: `${API}?leadId=0ld000000000001&_count=2&next=kXQh9%2BVb2%2F0sTnEw4m1aYQ%3D%3D`,
     });
-    expect(result).toEqual(body);
+    expect(result).toEqual({ Items: activities(1, 2), Next: NEXT_2 });
     expectTypeOf(result).toEqualTypeOf<LeadActivityListResponse>();
   });
 

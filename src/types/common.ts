@@ -11,16 +11,11 @@ export type OktopostApiErrors = Record<string, string | string[] | Record<string
  */
 export type OktopostApiCodes = Record<string, Record<string, number>>;
 
-export interface BaseApiResponse {
-  Result: boolean;
-  Errors?: OktopostApiErrors;
-}
-
-export type SingleApiResponse<K extends string, T> = BaseApiResponse & {
-  [P in K]: T;
-};
-
-export interface PaginatedApiResponse<T> extends BaseApiResponse {
+/**
+ * One page of a list, as the API sends it: `Items`, the page's items, and `Total`, how many the
+ * whole list holds. Some lists add their own fields, such as `TotalUnfiltered` on dashboards.
+ */
+export interface Page<T> {
   Items: T[];
   Total: number;
 }
@@ -42,7 +37,7 @@ export type SortOrder<Key extends string> =
   | `${Key}${'' | ',0' | ',1'}|${Key}${'' | ',0' | ',1'}`
   | `${Key}${'' | ',0' | ',1'}|${Key}${'' | ',0' | ',1'}|${Key}${'' | ',0' | ',1'}`;
 
-export interface MeResponse extends BaseApiResponse {
+export interface MeResponse {
   User: {
     Id: string;
     Name: string;

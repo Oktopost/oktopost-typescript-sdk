@@ -1,4 +1,4 @@
-import type { BaseApiResponse } from './common.js';
+import type { Page } from './common.js';
 
 export interface WorkflowApprover {
   Id: string;
@@ -82,9 +82,7 @@ export interface WorkflowItemListParams {
   withSteps?: 0 | 1;
 }
 
-export interface WorkflowItemListResponse {
-  Items: WorkflowItem[];
-  Total: number;
+export interface WorkflowItemListResponse extends Page<WorkflowItem> {
   Authors?: Record<string, WorkflowItemAuthor>;
   Steps?: Record<string, WorkflowStep>;
 }
@@ -118,7 +116,7 @@ export interface WorkflowItemNote {
   AdditionalData: unknown | null;
 }
 
-export interface WorkflowItemNoteListResponse extends BaseApiResponse {
+export interface WorkflowItemNoteListResponse {
   /** The notes' authors by user id; `{}` when there are no notes. */
   Authors: Record<string, WorkflowNoteAuthor>;
   Notes: WorkflowItemNote[];

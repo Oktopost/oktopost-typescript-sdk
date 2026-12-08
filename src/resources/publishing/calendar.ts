@@ -1,8 +1,8 @@
 import { BaseResource } from '../base-resource.js';
 import { path, requireId } from '../../http/path.js';
-import { unwrap } from '../../http/unwrap.js';
+import { unwrap, withoutResult } from '../../http/unwrap.js';
 import { encodeJson, type BaseHttpClient, type CallOptions } from '../../http/base-client.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   CalendarParams,
   CalendarResponse,
@@ -43,14 +43,16 @@ export class CalendarCustomEventsResource extends BaseResource {
   async list(
     params?: CustomCalendarEventListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<CustomCalendarEvent>> {
+  ): Promise<Page<CustomCalendarEvent>> {
     // The API keys Items by event ID, in the query's order, and sends [] when no event matches.
-    const response = await this.send<
-      BaseApiResponse & { Items: Record<string, SentCustomEvent> | []; Total: number }
-    >('GET', path`/calendar/custom-events`, { query: params }, options);
+    const response = await this.send<{
+      Items: Record<string, SentCustomEvent> | [];
+      Total: number;
+    }>('GET', path`/calendar/custom-events`, { query: params }, options);
     return {
-      ...response.body,
+      ...withoutResult(response.body),
       Items: Object.values(unwrap(response, 'Items')).map(withEmptyFields),
+      Total: unwrap(response, 'Total'),
     };
   }
 
@@ -113,8 +115,8 @@ export class CalendarCustomEventsResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>(
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send(
       'DELETE',
       path`/calendar/custom-events`,
       { query: { id: requireId(id, 'send id of DELETE /calendar/custom-events') } },
@@ -136,6 +138,6 @@ export class CalendarResource extends BaseResource {
     const body = filters
       ? { ...rest, filters: encodeJson(filters, 'params.filters', 'POST /calendar') }
       : rest;
-    return this.body<CalendarResponse>('POST', path`/calendar`, { body }, options);
+    return this.fields<CalendarResponse>('POST', path`/calendar`, { body }, options);
   }
 }

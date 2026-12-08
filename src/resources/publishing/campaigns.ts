@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   Campaign,
   CampaignListItem,
@@ -23,16 +23,8 @@ export class CampaignsResource extends BaseResource {
     );
   }
 
-  async list(
-    params?: CampaignListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<CampaignListItem>> {
-    return this.body<PaginatedApiResponse<CampaignListItem>>(
-      'GET',
-      path`/campaign`,
-      { query: params },
-      options,
-    );
+  async list(params?: CampaignListParams, options?: CallOptions): Promise<Page<CampaignListItem>> {
+    return this.page<Page<CampaignListItem>>('GET', path`/campaign`, { query: params }, options);
   }
 
   async *listAll(
@@ -62,7 +54,7 @@ export class CampaignsResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/campaign/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/campaign/${id}`, undefined, options);
   }
 }

@@ -25,7 +25,7 @@ describe('StreamsResource', () => {
     const result = await streams.delete('s1');
 
     expect(http.delete).toHaveBeenCalledWith('/stream/s1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 

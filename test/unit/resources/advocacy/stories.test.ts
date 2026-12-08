@@ -25,7 +25,7 @@ describe('StoriesResource', () => {
     const result = await stories.list({ boardId: 'b1' });
 
     expect(http.get).toHaveBeenCalledWith('/story', { boardId: 'b1' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ ID: 's1' }], Total: 1 });
   });
 
   it('listAll yields all items', async () => {
@@ -91,7 +91,7 @@ describe('StoriesResource', () => {
     const result = await stories.delete('s1');
 
     expect(http.delete).toHaveBeenCalledWith('/story/s1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 
@@ -155,7 +155,7 @@ describe('advocacy.stories at the fetch boundary', () => {
       ['_count', '20'],
       ['_order', 'publishDate,0'],
     ]);
-    expect(page).toEqual({ Result: true, Items: [story], Total: 1 });
+    expect(page).toEqual({ Items: [story], Total: 1 });
   });
 
   it('list sends the approval, author, topic, tag, featured and repost filters', async () => {

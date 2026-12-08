@@ -24,7 +24,7 @@ describe('BoardsResource', () => {
     const result = await boards.list();
 
     expect(http.get).toHaveBeenCalledWith('/board');
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'b1' }], Total: 1 });
   });
 
   it('listAll yields all items', async () => {

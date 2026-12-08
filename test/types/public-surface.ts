@@ -10,8 +10,9 @@ import {
   type BaseHttpClient,
   type CampaignOrder,
   type CampaignsResource,
-  type ExportListResponse,
+  type ExportItem,
   type MessageGetParams,
+  type Page,
   type PublishingNamespace,
   type SortOrder,
 } from '../../src/index.js';
@@ -23,7 +24,7 @@ import {
   const campaigns: CampaignsResource = client.publishing.campaigns;
   const order: CampaignOrder & SortOrder<'created' | 'name'> = 'created,0|name,1';
   const withTags: MessageGetParams = { withTags: 1 };
-  expectTypeOf(client.analytics.exports.list).returns.resolves.toEqualTypeOf<ExportListResponse>();
+  expectTypeOf(client.analytics.exports.list).returns.resolves.toEqualTypeOf<Page<ExportItem>>();
 
   void [http, publishing, campaigns, order, withTags];
 }

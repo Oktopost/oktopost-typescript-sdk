@@ -22,6 +22,9 @@ const credential = {
   NativePostsEnabled: true,
 };
 
+// Credential::setDeleteFlags (Credential.php:144-176) turns native posts off and marks the profile deleted.
+const deletedCredential = { ...credential, Status: 'deleted', NativePostsEnabled: false };
+
 // CustomCalendarEventsController::putAction answers ['Item' => Narrow::toArray(CustomEventData)].
 const customEvent = {
   ID: '0ce000000000001',
@@ -81,12 +84,13 @@ const cases: Case[] = [
     call: (c) => c.account.socialProfiles.delete('003000000000001'),
     method: 'DELETE',
     url: `${API}/credential/003000000000001`,
-    reply: { Result: true, Credential: credential },
+    reply: { Result: true, Credential: deletedCredential },
+    returns: deletedCredential,
   },
   {
-    name: 'account.teamEntities.remove',
+    name: 'account.teamEntities.delete',
     call: (c) =>
-      c.account.teamEntities.remove('002000000000001', {
+      c.account.teamEntities.delete('002000000000001', {
         teamIds: '025000000000001,025000000000002',
       }),
     method: 'DELETE',
@@ -111,9 +115,9 @@ const cases: Case[] = [
     url: `${API}/advocate/00A000000000002?boardId=BRD000000000001`,
   },
   {
-    name: 'advocacy.boardMessages.remove',
+    name: 'advocacy.boardMessages.delete',
     call: (c) =>
-      c.advocacy.boardMessages.remove({ boardId: 'BRD000000000001', messageId: '005000000000001' }),
+      c.advocacy.boardMessages.delete({ boardId: 'BRD000000000001', messageId: '005000000000001' }),
     method: 'DELETE',
     url: `${API}/board-message?boardId=BRD000000000001&messageId=005000000000001`,
   },
@@ -249,6 +253,6 @@ describe('updates and deletes send their parameters where the API reads them', (
     expect(requests[0].headers['content-type']).toBe(
       body === undefined ? undefined : 'application/x-www-form-urlencoded',
     );
-    expect(result).toEqual(returns ?? reply);
+    expect(result).toEqual(returns);
   });
 });

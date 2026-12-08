@@ -162,11 +162,6 @@ export interface ConversationListParams {
   _count?: number;
 }
 
-export interface ConversationListResponse {
-  Items: Conversation[];
-  Total: number;
-}
-
 export interface ConversationTimelineParams {
   last_loaded_id?: string;
 }

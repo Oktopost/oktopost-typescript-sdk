@@ -1,15 +1,12 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type { Click, ClickListParams } from '../../types/analytics.js';
 
 export class ClicksResource extends BaseResource {
-  async list(
-    params?: ClickListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<Click>> {
-    return this.body<PaginatedApiResponse<Click>>('GET', path`/click`, { query: params }, options);
+  async list(params?: ClickListParams, options?: CallOptions): Promise<Page<Click>> {
+    return this.page<Page<Click>>('GET', path`/click`, { query: params }, options);
   }
 
   async *listAll(

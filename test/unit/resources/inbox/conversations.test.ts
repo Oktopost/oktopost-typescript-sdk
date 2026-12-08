@@ -70,7 +70,7 @@ describe('ConversationsResource', () => {
     const result = await conversations.updateStatus('eit1', 'closed');
 
     expect(http.post).toHaveBeenCalledWith('/conversation/eit1', { status: 'closed' });
-    expect(result).toEqual({ Result: true });
+    expect(result).toBeUndefined();
   });
 
   it('assign calls POST /conversation/:id/assign and returns Assignment', async () => {
@@ -157,7 +157,7 @@ describe('ConversationsResource', () => {
       message: 'Thanks!',
       parent_comment_id: 'eit3',
     });
-    expect(result).toEqual({ Result: true });
+    expect(result).toBeUndefined();
   });
 
   it('createSalesforceCase calls POST /conversation/:id/create-case', async () => {
@@ -174,7 +174,7 @@ describe('ConversationsResource', () => {
       integration_id: 'sfint1',
       case_owner: '005',
     });
-    expect(result).toEqual({ Result: true });
+    expect(result).toBeUndefined();
   });
 });
 

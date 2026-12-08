@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   MediaItem,
   MediaListItem,
@@ -15,16 +15,8 @@ export class MediaResource extends BaseResource {
     return this.field<{ Media: MediaItem }>('GET', path`/media/${id}`, 'Media', undefined, options);
   }
 
-  async list(
-    params?: MediaListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<MediaListItem>> {
-    return this.body<PaginatedApiResponse<MediaListItem>>(
-      'GET',
-      path`/media`,
-      { query: params },
-      options,
-    );
+  async list(params?: MediaListParams, options?: CallOptions): Promise<Page<MediaListItem>> {
+    return this.page<Page<MediaListItem>>('GET', path`/media`, { query: params }, options);
   }
 
   async *listAll(
@@ -55,7 +47,7 @@ export class MediaResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/media/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/media/${id}`, undefined, options);
   }
 }

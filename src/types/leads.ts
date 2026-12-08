@@ -1,5 +1,3 @@
-import type { BaseApiResponse } from './common.js';
-
 export interface LeadProfile {
   Network: string;
   Url: string | null;
@@ -69,7 +67,7 @@ export interface LeadActivityListParams {
 }
 
 /** The API pages lead activities by the `Next` cursor and sends no `Total`. */
-export interface LeadActivityListResponse extends BaseApiResponse {
+export interface LeadActivityListResponse {
   Items: LeadActivity[];
   /** Sent with every page that has items, the last one included: the list ends at an empty page. */
   Next?: string;

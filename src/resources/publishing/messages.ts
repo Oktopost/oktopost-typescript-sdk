@@ -1,8 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import { unwrapList } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   Message,
   MessageListItem,
@@ -44,17 +43,14 @@ export class MessagesResource extends BaseResource {
     );
   }
 
-  async list(
-    params: MessageListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<MessageListItem>> {
-    const response = await this.send<PaginatedApiResponse<SentMessageListItem>>(
+  async list(params: MessageListParams, options?: CallOptions): Promise<Page<MessageListItem>> {
+    const page = await this.page<Page<SentMessageListItem>>(
       'GET',
       path`/message`,
       { query: params },
       options,
     );
-    return { ...response.body, Items: unwrapList(response, 'Items').map(toMessageListItem) };
+    return { ...page, Items: page.Items.map(toMessageListItem) };
   }
 
   async *listAll(
@@ -90,7 +86,7 @@ export class MessagesResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/message/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/message/${id}`, undefined, options);
   }
 }

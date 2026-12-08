@@ -11,6 +11,7 @@ import { StreamsNamespace } from './resources/streams/index.js';
 import { LeadsNamespace } from './resources/leads/index.js';
 import { EventsNamespace } from './resources/events/index.js';
 import { path } from './http/path.js';
+import { withoutResult } from './http/unwrap.js';
 import type { MeResponse } from './types/common.js';
 
 export type { OktopostConfig };
@@ -45,7 +46,7 @@ export class Oktopost {
   }
 
   async me(options?: CallOptions): Promise<MeResponse> {
-    return this.#httpClient.get<MeResponse>(path`/me`, undefined, options);
+    return withoutResult(await this.#httpClient.get<MeResponse>(path`/me`, undefined, options));
   }
 
   /**

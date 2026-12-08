@@ -25,7 +25,7 @@ describe('LinksResource', () => {
     const result = await links.list({ credentialIds: 'cred1' });
 
     expect(http.get).toHaveBeenCalledWith('/link', { credentialIds: 'cred1' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'link1', Hash: 'abc123' }], Total: 1 });
   });
 
   it('listAll yields all items', async () => {

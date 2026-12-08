@@ -13,7 +13,7 @@ describe('TopicsResource', () => {
     const result = await topics.list({ boardId: 'b1' });
 
     expect(http.get).toHaveBeenCalledWith('/board-topic', { boardId: 'b1' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 't1' }], Total: 1 });
   });
 
   it('listAll yields all items', async () => {
@@ -41,7 +41,7 @@ describe('TopicsResource', () => {
     const result = await topics.delete('t1');
 
     expect(http.delete).toHaveBeenCalledWith('/board-topic/t1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 

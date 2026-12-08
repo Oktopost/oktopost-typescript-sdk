@@ -47,6 +47,6 @@ describe('StreamTabsResource', () => {
     const result = await tabs.delete('st1');
 
     expect(http.delete).toHaveBeenCalledWith('/stream-tab/st1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });

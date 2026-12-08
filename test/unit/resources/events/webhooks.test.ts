@@ -25,7 +25,7 @@ describe('WebhookConfigsResource', () => {
     const result = await webhooks.list({ event: 'postCreated' });
 
     expect(http.get).toHaveBeenCalledWith('/webhook', { event: 'postCreated' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'wh1' }], Total: 1 });
   });
 
   it('listAll yields all items', async () => {
@@ -91,7 +91,7 @@ describe('WebhookConfigsResource', () => {
     const result = await webhooks.delete('wh1');
 
     expect(http.delete).toHaveBeenCalledWith('/webhook/wh1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 

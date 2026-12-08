@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   Story,
   StoryListParams,
@@ -14,11 +14,20 @@ export class StoriesResource extends BaseResource {
     return this.field<{ Item: Story }>('GET', path`/story/${id}`, 'Item', undefined, options);
   }
 
+  /**
+   * `Count` is the number of stories on the page. `Offset` is `0`: the API sends a position only
+   * when it pages by sequence, which these params do not offer.
+   */
   async list(
     params?: StoryListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<Story>> {
-    return this.body<PaginatedApiResponse<Story>>('GET', path`/story`, { query: params }, options);
+  ): Promise<Page<Story> & { Count: number; Offset: number }> {
+    return this.page<Page<Story> & { Count: number; Offset: number }>(
+      'GET',
+      path`/story`,
+      { query: params },
+      options,
+    );
   }
 
   async *listAll(
@@ -42,7 +51,7 @@ export class StoriesResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/story/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/story/${id}`, undefined, options);
   }
 }

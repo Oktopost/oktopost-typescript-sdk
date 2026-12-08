@@ -25,7 +25,7 @@ describe('UsersResource', () => {
     const result = await users.list();
 
     expect(http.get).toHaveBeenCalledWith('/user', undefined);
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: '00A001' }], Total: 1 });
   });
 
   it('list calls GET /user with params', async () => {
@@ -38,7 +38,7 @@ describe('UsersResource', () => {
     const result = await users.list(params);
 
     expect(http.get).toHaveBeenCalledWith('/user', params);
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: '00A001' }], Total: 1 });
   });
 
   it('listAll yields all items across pages', async () => {
@@ -119,7 +119,7 @@ describe('UsersResource', () => {
     const result = await users.delete('00A001');
 
     expect(http.delete).toHaveBeenCalledWith('/user/00A001');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 

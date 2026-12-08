@@ -1,7 +1,6 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse } from '../../types/common.js';
 import type {
   WorkflowItem,
   WorkflowItemListParams,
@@ -20,7 +19,7 @@ export class WorkflowItemsResource extends BaseResource {
     params?: WorkflowItemListParams,
     options?: CallOptions,
   ): Promise<WorkflowItemListResponse> {
-    return this.body<WorkflowItemListResponse>(
+    return this.page<WorkflowItemListResponse>(
       'GET',
       path`/workflow-item`,
       { query: params },
@@ -50,13 +49,13 @@ export class WorkflowItemsResource extends BaseResource {
     params?: ApproveRejectParams,
     options?: CallOptions,
   ): Promise<WorkflowItem | undefined> {
-    const response = await this.body<{ Data?: WorkflowItem }>(
+    const response = await this.send<{ Data?: WorkflowItem }>(
       'POST',
       path`/workflow-item/${id}`,
       { body: { ...params, isApprove: 1 } },
       options,
     );
-    return response.Data;
+    return response.body.Data;
   }
 
   /**
@@ -72,16 +71,16 @@ export class WorkflowItemsResource extends BaseResource {
     params?: ApproveRejectParams,
     options?: CallOptions,
   ): Promise<WorkflowItem | undefined> {
-    const response = await this.body<{ Data?: WorkflowItem }>(
+    const response = await this.send<{ Data?: WorkflowItem }>(
       'POST',
       path`/workflow-item/${id}`,
       { body: { ...params, isApprove: 0 } },
       options,
     );
-    return response.Data;
+    return response.body.Data;
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/workflow-item/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/workflow-item/${id}`, undefined, options);
   }
 }

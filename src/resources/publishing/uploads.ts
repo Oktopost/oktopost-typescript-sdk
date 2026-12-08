@@ -2,7 +2,7 @@ import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { OktopostApiError } from '../../http/errors.js';
 import { path } from '../../http/path.js';
-import type { PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   Upload,
   UploadListParams,
@@ -38,16 +38,8 @@ export class UploadsResource extends BaseResource {
     return this.field<{ Upload: Upload }>('GET', path`/upload/${id}`, 'Upload', undefined, options);
   }
 
-  async list(
-    params?: UploadListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<Upload>> {
-    return this.body<PaginatedApiResponse<Upload>>(
-      'GET',
-      path`/upload`,
-      { query: toUploadQuery(params) },
-      options,
-    );
+  async list(params?: UploadListParams, options?: CallOptions): Promise<Page<Upload>> {
+    return this.page<Page<Upload>>('GET', path`/upload`, { query: toUploadQuery(params) }, options);
   }
 
   async *listAll(

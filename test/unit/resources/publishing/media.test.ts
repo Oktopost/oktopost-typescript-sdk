@@ -25,7 +25,7 @@ describe('MediaResource', () => {
     const result = await media.list({ type: 'Image' });
 
     expect(http.get).toHaveBeenCalledWith('/media', { type: 'Image' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'med1' }], Total: 1 });
   });
 
   it('list forwards folderId to filter by folder', async () => {
@@ -85,7 +85,7 @@ describe('MediaResource', () => {
     const result = await media.delete('med1');
 
     expect(http.delete).toHaveBeenCalledWith('/media/med1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 

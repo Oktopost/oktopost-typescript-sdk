@@ -1,5 +1,6 @@
 import { OktopostError } from './errors.js';
 import type { ApiResponse } from './base-client.js';
+import type { Page } from '../types/common.js';
 
 /**
  * Returns `body[key]`, and throws an `OktopostError` naming the request and the key when the
@@ -26,6 +27,24 @@ export function unwrapList<B extends object, K extends keyof B & string>(
     throw responseError(response, `has no list in '${key}'`);
   }
   return value;
+}
+
+/**
+ * The body of a successful response without its `Result`, which is `true` there: the transport
+ * throws for `Result: false`. The API's success answers carry no `Errors` or `Codes` of the
+ * envelope (`JsonResponse::response`, `query`); an `Errors` in one is the method's own data, such
+ * as the entries a bulk invite refused, and stays.
+ */
+export function withoutResult<B extends object>(body: B): Omit<B, 'Result'> {
+  const rest: { Result?: unknown } = { ...body };
+  delete rest.Result;
+  return rest as Omit<B, 'Result'>;
+}
+
+export function toPage<B extends Page<unknown>>(response: ApiResponse<B>): Omit<B, 'Result'> {
+  unwrapList(response, 'Items');
+  unwrap(response, 'Total');
+  return withoutResult(response.body);
 }
 
 function responseError(response: ApiResponse<unknown>, problem: string): OktopostError {

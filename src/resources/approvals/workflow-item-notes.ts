@@ -9,7 +9,7 @@ type SentNoteList = Omit<WorkflowItemNoteListResponse, 'Authors'> & {
 
 export class WorkflowItemNotesResource extends BaseResource {
   async list(itemId: string, options?: CallOptions): Promise<WorkflowItemNoteListResponse> {
-    const { Authors, ...notes } = await this.body<SentNoteList>(
+    const { Authors, ...notes } = await this.fields<SentNoteList>(
       'GET',
       path`/workflow-item-note`,
       { query: { id: requireId(itemId, 'send itemId of GET /workflow-item-note') } },

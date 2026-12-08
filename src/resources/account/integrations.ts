@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import { encodeJson, type CallOptions } from '../../http/base-client.js';
 import { path, requireId } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   CreateIntegrationParams,
   Integration,
@@ -17,8 +17,8 @@ export class IntegrationsResource extends BaseResource {
   async list(
     params?: IntegrationListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<IntegrationListItem>> {
-    return this.body<PaginatedApiResponse<IntegrationListItem>>(
+  ): Promise<Page<IntegrationListItem>> {
+    return this.page<Page<IntegrationListItem>>(
       'GET',
       path`/integration`,
       { query: params },
@@ -74,8 +74,8 @@ export class IntegrationsResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/integration/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/integration/${id}`, undefined, options);
   }
 
   /**

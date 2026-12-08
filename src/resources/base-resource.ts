@@ -5,8 +5,8 @@ import type {
   HttpMethod,
   RequestContent,
 } from '../http/base-client.js';
-import { unwrap, unwrapList } from '../http/unwrap.js';
-import type { PaginatedApiResponse } from '../types/common.js';
+import { toPage, unwrap, unwrapList, withoutResult } from '../http/unwrap.js';
+import type { Page } from '../types/common.js';
 
 export abstract class BaseResource {
   readonly #httpClient: BaseHttpClient;
@@ -30,13 +30,23 @@ export abstract class BaseResource {
   }
 
   /** @internal */
-  protected async body<T>(
+  protected async fields<B extends object>(
     method: HttpMethod,
     path: string,
     content?: RequestContent,
     options?: CallOptions,
-  ): Promise<T> {
-    return (await this.send<T & object>(method, path, content, options)).body;
+  ): Promise<B> {
+    return withoutResult((await this.send<B>(method, path, content, options)).body) as B;
+  }
+
+  /** @internal */
+  protected async page<P extends Page<unknown>>(
+    method: HttpMethod,
+    path: string,
+    content?: RequestContent,
+    options?: CallOptions,
+  ): Promise<P> {
+    return toPage(await this.send<P>(method, path, content, options)) as P;
   }
 
   /**
@@ -67,7 +77,7 @@ export abstract class BaseResource {
     pageSize: number = 100,
   ): AsyncGenerator<T, void, undefined> {
     yield* this.offsetPages(async (page) => {
-      const response = await this.send<PaginatedApiResponse<T>>(
+      const response = await this.send<Page<T>>(
         'GET',
         path,
         { query: { ...params, _page: page, _count: pageSize } },

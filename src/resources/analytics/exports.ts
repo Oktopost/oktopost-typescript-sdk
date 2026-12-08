@@ -1,8 +1,9 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import { unwrap } from '../../http/unwrap.js';
-import type { ExportDetail, ExportListParams, ExportListResponse } from '../../types/analytics.js';
+import { unwrap, unwrapList } from '../../http/unwrap.js';
+import type { Page } from '../../types/common.js';
+import type { ExportDetail, ExportItem, ExportListParams } from '../../types/analytics.js';
 
 export class ExportsResource extends BaseResource {
   async get(id: string, options?: CallOptions): Promise<ExportDetail> {
@@ -15,13 +16,14 @@ export class ExportsResource extends BaseResource {
     );
   }
 
-  async list(params?: ExportListParams, options?: CallOptions): Promise<ExportListResponse> {
-    const response = await this.send<ExportListResponse>(
+  /** `Items` holds the exports the API sends as `Exports`. */
+  async list(params?: ExportListParams, options?: CallOptions): Promise<Page<ExportItem>> {
+    const response = await this.send<{ Exports: ExportItem[]; Total: number }>(
       'GET',
       path`/bi-export`,
       { query: params },
       options,
     );
-    return { Exports: unwrap(response, 'Exports'), Total: unwrap(response, 'Total') };
+    return { Items: unwrapList(response, 'Exports'), Total: unwrap(response, 'Total') };
   }
 }

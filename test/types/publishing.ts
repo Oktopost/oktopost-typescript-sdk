@@ -6,13 +6,7 @@
 // fails the typecheck.
 import { expectTypeOf } from 'vitest';
 import type { Oktopost } from '../../src/client.js';
-import type {
-  MediaType,
-  Network,
-  PaginatedApiResponse,
-  PostSource,
-  PostStatus,
-} from '../../src/types/common.js';
+import type { MediaType, Network, Page, PostSource, PostStatus } from '../../src/types/common.js';
 import type {
   CalendarFilters,
   CalendarResponse,
@@ -236,7 +230,7 @@ const messageMedia: MessageMedia = {
 {
   expectTypeOf<MessageListItem>().not.toHaveProperty('Media');
   expectTypeOf<Oktopost['publishing']['messages']['list']>().returns.resolves.toEqualTypeOf<
-    PaginatedApiResponse<MessageListItem>
+    Page<MessageListItem>
   >();
   void messageRow;
 }
@@ -571,7 +565,6 @@ const postByIds: Post = {
 // each map is keyed by id.
 {
   const calendar: CalendarResponse = {
-    Result: true,
     Campaigns: {
       '002000000000001': { Id: '002000000000001', Name: 'Launch', Color: '#3492bf', Status: 'active' },
     },

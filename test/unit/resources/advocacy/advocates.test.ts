@@ -6,8 +6,10 @@ import type {
   NewInviteAdvocateParams,
   ReInviteAdvocateParams,
   InviteAdvocatesResponse,
+  InvitedAdvocateUser,
+  BulkInviteAdvocatesResponse,
+  BulkInviteAdvocateError,
 } from '../../../../src/types/advocacy.js';
-import type { OktopostApiErrors } from '../../../../src/types/common.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('AdvocatesResource', () => {
@@ -42,7 +44,7 @@ describe('AdvocatesResource', () => {
     const result = await advocates.list({ email: 'test@example.com' });
 
     expect(http.get).toHaveBeenCalledWith('/advocate', { email: 'test@example.com' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'a1' }], Total: 1 });
   });
 
   it('listAll yields all items', async () => {
@@ -75,8 +77,7 @@ describe('AdvocatesResource', () => {
     const result = await advocates.invite(params);
 
     expect(http.post).toHaveBeenCalledWith('/advocate', params);
-    expect(result).toEqual(mockResponse);
-    expect(result.Users[0].Email).toBe('john@example.com');
+    expect(result).toEqual({ Users: mockResponse.Users });
   });
 
   it('invite supports re-invite by userId', async () => {
@@ -119,8 +120,7 @@ describe('AdvocatesResource', () => {
     const result = await advocates.bulkInvite(params);
 
     expect(http.post).toHaveBeenCalledWith('/advocate/bulk', params);
-    expect(result).toEqual(mockResponse);
-    expect(result.Errors?.[0].Id).toBe(3);
+    expect(result).toEqual({ Users: mockResponse.Users, Errors: mockResponse.Errors });
   });
 
   it('delete calls DELETE /advocate/{id} with boardId query', async () => {
@@ -131,7 +131,7 @@ describe('AdvocatesResource', () => {
     const result = await advocates.delete('a1', 'b1');
 
     expect(http.delete).toHaveBeenCalledWith('/advocate/a1', { boardId: 'b1' });
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 
@@ -170,9 +170,11 @@ describe('InviteAdvocateParams (type-level)', () => {
     void invalidPartial;
   });
 
-  it('exposes Errors on the invite response', () => {
-    expectTypeOf<InviteAdvocatesResponse>().toExtend<{
-      Errors?: OktopostApiErrors;
+  it('types the invite results without the envelope', () => {
+    expectTypeOf<InviteAdvocatesResponse>().toEqualTypeOf<{ Users: InvitedAdvocateUser[] }>();
+    expectTypeOf<BulkInviteAdvocatesResponse>().toEqualTypeOf<{
+      Users: InvitedAdvocateUser[];
+      Errors: BulkInviteAdvocateError[];
     }>();
   });
 });
@@ -510,7 +512,7 @@ describe('advocacy.advocates at the fetch boundary', () => {
       lastSeen: '30',
       _order: 'shares,0',
     });
-    expect(page).toEqual({ Result: true, Items: [row], Total: 1 });
+    expect(page).toEqual({ Items: [row], Total: 1 });
   });
 
   it('list sends the role, custom field, leaderboard and share filters in the forms the parser reads', async () => {

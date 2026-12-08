@@ -26,7 +26,7 @@ describe('UploadsResource', () => {
     const result = await uploads.list({ status: 'complete' });
 
     expect(http.get).toHaveBeenCalledWith('/upload', { status: 'complete' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'up1' }], Total: 1 });
   });
 
   it('listAll yields all items', async () => {
@@ -163,7 +163,7 @@ describe('media.uploads.list at the fetch boundary', () => {
       `${API}/upload?source=https%3A%2F%2Fcdn.example.com%2Fvideos%2Flaunch%252520day%252Bfinal.mp4&status=complete`,
     );
     expect(urldecode(sentSource(api.requests[0].url))).toBe(source);
-    expect(page).toEqual({ Result: true, Items: [upload], Total: 1 });
+    expect(page).toEqual({ Items: [upload], Total: 1 });
   });
 
   it.each([

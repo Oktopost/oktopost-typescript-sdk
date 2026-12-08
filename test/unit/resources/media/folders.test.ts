@@ -17,7 +17,7 @@ describe('FoldersResource', () => {
     const result = await folders.list(params);
 
     expect(http.get).toHaveBeenCalledWith('/media-folder', params);
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: mockResponse.Items, Total: 1 });
   });
 
   it('get calls GET /media-folder/{id} and returns Folder', async () => {
@@ -65,6 +65,6 @@ describe('FoldersResource', () => {
     const result = await folders.delete('035003');
 
     expect(http.delete).toHaveBeenCalledWith('/media-folder/035003');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });

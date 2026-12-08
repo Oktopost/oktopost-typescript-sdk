@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   SocialProfile,
   SocialProfileListParams,
@@ -24,13 +24,8 @@ export class SocialProfilesResource extends BaseResource {
   async list(
     params?: SocialProfileListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<SocialProfile>> {
-    return this.body<PaginatedApiResponse<SocialProfile>>(
-      'GET',
-      path`/credential`,
-      { query: params },
-      options,
-    );
+  ): Promise<Page<SocialProfile>> {
+    return this.page<Page<SocialProfile>>('GET', path`/credential`, { query: params }, options);
   }
 
   async *listAll(
@@ -54,8 +49,19 @@ export class SocialProfilesResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/credential/${id}`, undefined, options);
+  /**
+   * Removes the profile from the account and resolves to it as the API left it: `Status` is
+   * `deleted`, unless the API kept the profile, hidden, for the ad accounts or advocates connected to
+   * it (`Credential::setDeleteFlags`).
+   */
+  async delete(id: string, options?: CallOptions): Promise<SocialProfile> {
+    return this.field<{ Credential: SocialProfile }>(
+      'DELETE',
+      path`/credential/${id}`,
+      'Credential',
+      undefined,
+      options,
+    );
   }
 
   /** Only a LinkedIn company page has targeting presets: for any other profile the API answers 400. */
@@ -63,8 +69,8 @@ export class SocialProfilesResource extends BaseResource {
     id: string,
     params?: TargetingPresetListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<TargetingPreset>> {
-    return this.body<PaginatedApiResponse<TargetingPreset>>(
+  ): Promise<Page<TargetingPreset>> {
+    return this.page<Page<TargetingPreset>>(
       'GET',
       path`/credential/${id}/targeting-presets`,
       { query: params },

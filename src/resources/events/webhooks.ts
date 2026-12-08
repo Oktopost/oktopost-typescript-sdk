@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   WebhookConfig,
   WebhookConfigListItem,
@@ -24,8 +24,8 @@ export class WebhookConfigsResource extends BaseResource {
   async list(
     params?: WebhookConfigListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<WebhookConfigListItem>> {
-    return this.body<PaginatedApiResponse<WebhookConfigListItem>>(
+  ): Promise<Page<WebhookConfigListItem>> {
+    return this.page<Page<WebhookConfigListItem>>(
       'GET',
       path`/webhook`,
       { query: params },
@@ -64,7 +64,7 @@ export class WebhookConfigsResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/webhook/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/webhook/${id}`, undefined, options);
   }
 }

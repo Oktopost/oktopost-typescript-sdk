@@ -24,7 +24,7 @@ describe('TagsResource', () => {
     const result = await tags.list({ _order: 'tag' });
 
     expect(http.get).toHaveBeenCalledWith('/tag', { _order: 'tag' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'tag1' }], Total: 1 });
   });
 
   it('listAll yields all items', async () => {
@@ -76,6 +76,6 @@ describe('TagsResource', () => {
     const result = await tags.delete('tag1');
 
     expect(http.delete).toHaveBeenCalledWith('/tag/tag1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });

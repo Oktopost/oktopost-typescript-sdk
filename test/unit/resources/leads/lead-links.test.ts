@@ -12,6 +12,6 @@ describe('LeadLinksResource', () => {
     const result = await links.replace(params);
 
     expect(http.post).toHaveBeenCalledWith('/lead-link-replace', params);
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });

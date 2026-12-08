@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   Link,
   LinkListItem,
@@ -15,16 +15,8 @@ export class LinksResource extends BaseResource {
     return this.field<{ Link: Link }>('GET', path`/link/${hash}`, 'Link', undefined, options);
   }
 
-  async list(
-    params?: LinkListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<LinkListItem>> {
-    return this.body<PaginatedApiResponse<LinkListItem>>(
-      'GET',
-      path`/link`,
-      { query: params },
-      options,
-    );
+  async list(params?: LinkListParams, options?: CallOptions): Promise<Page<LinkListItem>> {
+    return this.page<Page<LinkListItem>>('GET', path`/link`, { query: params }, options);
   }
 
   async *listAll(

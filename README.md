@@ -104,6 +104,23 @@ await http.request('PUT', '/calendar/custom-events', {
 
 A path starts with `/` and is appended to `baseUrl`. `BaseHttpClient` is a type export: a client builds the one it uses.
 
+## Results
+
+A method resolves to what the call is about, without the API's `Result` flag: when the call fails, it throws (see Error Handling).
+
+- `get()`, `create()` and `update()` resolve to the item, unless the API answers with success alone: `account.teamEntities.create()`, `advocacy.boardMessages.create()` and `inbox.conversationTags.update()` resolve to `undefined` (see below). `advocacy.topics.create()` resolves to `BoardTopic | null`: `null` when the API user's role may not create topics.
+- `list()` resolves to a `Page<T>`: the page's `Items` and the `Total` of the whole list, with the fields some lists add, such as `TotalUnfiltered` on `analytics.dashboards.list()`. A list the API sends whole, without a total, such as `approvals.workflows.list()`, resolves to an array; `leads.activities.list()` pages by `Next` instead of a total.
+- A delete or an action that the API answers with nothing but success, such as `publishing.campaigns.delete()`, resolves to `undefined`. An action that answers with data resolves to that data: `advocacy.advocates.invite()` to the invited `Users`, and `account.socialProfiles.delete()` to the profile as the API left it.
+
+```typescript
+import type { CampaignListItem, Page } from 'oktopost';
+
+const page: Page<CampaignListItem> = await client.publishing.campaigns.list({ _count: 25 });
+console.log(`${page.Items.length} of ${page.Total} campaigns`);
+
+await client.publishing.tags.delete('00E000000000001');
+```
+
 ## Pagination
 
 Three ways to handle paginated endpoints:

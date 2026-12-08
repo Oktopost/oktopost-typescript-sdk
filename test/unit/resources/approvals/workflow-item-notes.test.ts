@@ -60,7 +60,7 @@ describe('approvals.workflowItemNotes.list at the fetch boundary', () => {
     expect(api.requests[0].url).toBe(
       'https://api.oktopost.com/v2/workflow-item-note?id=004000000000001',
     );
-    expect(result).toEqual({ Result: true, Authors: {}, Notes: [] });
+    expect(result).toEqual({ Authors: {}, Notes: [] });
   });
 
   it('keeps the authors of an item with notes, keyed by user id', async () => {
@@ -87,6 +87,6 @@ describe('approvals.workflowItemNotes.list at the fetch boundary', () => {
 
     const result = await api.client.approvals.workflowItemNotes.list('004000000000001');
 
-    expect(result).toEqual(sent);
+    expect(result).toEqual({ Authors: { [author.Id]: author }, Notes: [note] });
   });
 });

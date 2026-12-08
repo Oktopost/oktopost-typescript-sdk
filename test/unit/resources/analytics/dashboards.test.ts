@@ -22,8 +22,7 @@ describe('DashboardsResource', () => {
       visibility: 'shared',
       _count: 50,
     });
-    expect(result).toEqual(mockResponse);
-    expect(result.TotalUnfiltered).toBe(24);
+    expect(result).toEqual({ Items: mockResponse.Items, Total: 12, TotalUnfiltered: 24 });
   });
 
   it('listAll yields all items across pages', async () => {
@@ -83,7 +82,7 @@ describe('DashboardsResource', () => {
     const result = await dashboards.getReportData('a1b2c3d4e5', { id: 'w1x2y3z4' });
 
     expect(http.get).toHaveBeenCalledWith('/dashboard/a1b2c3d4e5/report', { id: 'w1x2y3z4' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Data: mockResponse.Data, Entities: {} });
   });
 
   it('getReportData passes optional filter param', async () => {
@@ -157,13 +156,12 @@ describe('analytics.dashboards at the fetch boundary', () => {
     const kpi = await dashboards.getReportData(dashboard.Id, { id: '0WG000000000003' });
 
     expect(api.requests[0].url).toBe(`${API}/dashboard/0DB000000000001/report?id=0WG000000000001`);
-    expect(byNetwork).toEqual({ Result: true, Data: [{ Network: 'LinkedIn', Clicks: 12 }], Entities: {} });
+    expect(byNetwork).toEqual({ Data: [{ Network: 'LinkedIn', Clicks: 12 }], Entities: {} });
     expect(byCampaign).toEqual({
-      Result: true,
       Data: [{ CampaignID: '002000000000001', Clicks: 12 }],
       Entities: entities,
       Extended: { Data: [{ Date: '2026-11-01', Clicks: 3 }], Entities: {} },
     });
-    expect(kpi).toStrictEqual({ Result: true, Data: { Clicks: 12 } });
+    expect(kpi).toStrictEqual({ Data: { Clicks: 12 } });
   });
 });

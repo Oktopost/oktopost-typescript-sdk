@@ -15,25 +15,25 @@ describe('TeamEntitiesResource', () => {
     expect(result).toEqual(mockTeams);
   });
 
-  it('add calls POST /team-entity/{entityId}', async () => {
+  it('create calls POST /team-entity/{entityId}', async () => {
     const http = createMockHttpClient();
     const teamEntities = new TeamEntitiesResource(http);
     (http.post as any).mockResolvedValue({ Result: true });
 
-    const result = await teamEntities.add('00A001', { teamIds: 'team1,team2' });
+    const result = await teamEntities.create('00A001', { teamIds: 'team1,team2' });
 
     expect(http.post).toHaveBeenCalledWith('/team-entity/00A001', { teamIds: 'team1,team2' });
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 
-  it('remove calls DELETE /team-entity/{entityId}', async () => {
+  it('delete calls DELETE /team-entity/{entityId}', async () => {
     const http = createMockHttpClient();
     const teamEntities = new TeamEntitiesResource(http);
     (http.delete as any).mockResolvedValue({ Result: true });
 
-    const result = await teamEntities.remove('00A001', { teamIds: 'team1' });
+    const result = await teamEntities.delete('00A001', { teamIds: 'team1' });
 
     expect(http.delete).toHaveBeenCalledWith('/team-entity/00A001', { teamIds: 'team1' });
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });

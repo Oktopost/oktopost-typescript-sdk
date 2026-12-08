@@ -24,7 +24,7 @@ describe('LeadsResource', () => {
     const result = await leads.list({ search: 'john' });
 
     expect(http.get).toHaveBeenCalledWith('/lead', { search: 'john' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: 'l1' }], Total: 1 });
   });
 
   it('list forwards all_leads param', async () => {
@@ -62,6 +62,6 @@ describe('LeadsResource', () => {
     const result = await leads.delete('l1');
 
     expect(http.delete).toHaveBeenCalledWith('/lead/l1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });

@@ -99,18 +99,22 @@ describe('resending a request', () => {
       retryWritesOnServerError: true,
     });
 
-    await expect(settled(api.client.publishing.tags.delete('00T000000000001'))).resolves.toEqual({
-      Result: true,
-    });
+    await expect(
+      settled(api.client.publishing.tags.delete('00T000000000001')),
+    ).resolves.toBeUndefined();
     expect(api.requests.map((request) => request.method)).toEqual(['DELETE', 'DELETE']);
   });
 
   it('resends a GET after a 5xx', async () => {
     // JsonResponse::query (library/Oktopost/Web/JsonResponse.php:240-255).
-    const page = { Result: true, Items: [], Total: 0 };
-    const api = createFakeApi([serverError(), page], { maxRetries: 2 });
+    const api = createFakeApi([serverError(), { Result: true, Items: [], Total: 0 }], {
+      maxRetries: 2,
+    });
 
-    await expect(settled(api.client.publishing.tags.list())).resolves.toEqual(page);
+    await expect(settled(api.client.publishing.tags.list())).resolves.toEqual({
+      Items: [],
+      Total: 0,
+    });
     expect(api.requests).toHaveLength(2);
   });
 
@@ -126,7 +130,7 @@ describe('resending a request', () => {
       }),
     );
 
-    expect(result).toEqual({ Result: true });
+    expect(result).toBeUndefined();
     expect(api.requests.map((request) => request.method)).toEqual(['POST', 'POST']);
   });
 
@@ -148,7 +152,7 @@ describe('resending a request', () => {
     await vi.advanceTimersByTimeAsync(1_999);
     expect(api.requests).toHaveLength(1);
 
-    await expect(settled(call)).resolves.toEqual({ Result: true });
+    await expect(settled(call)).resolves.toBeUndefined();
     expect(api.requests).toHaveLength(2);
   });
 
@@ -159,7 +163,7 @@ describe('resending a request', () => {
     await vi.advanceTimersByTimeAsync(1_999);
     expect(api.requests).toHaveLength(1);
 
-    await expect(settled(call)).resolves.toEqual({ Result: true });
+    await expect(settled(call)).resolves.toBeUndefined();
     expect(api.requests.map((request) => request.method)).toEqual(['DELETE', 'DELETE']);
   });
 

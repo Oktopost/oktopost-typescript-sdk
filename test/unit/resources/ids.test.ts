@@ -65,13 +65,13 @@ const ID_IN_PATH: Array<[method: string, call: IdCall, request: string]> = [
     `GET /team-entity/${SEGMENT}`,
   ],
   [
-    'account.teamEntities.add',
-    (c, id) => c.account.teamEntities.add(id, { teamIds: '025000000000001' }),
+    'account.teamEntities.create',
+    (c, id) => c.account.teamEntities.create(id, { teamIds: '025000000000001' }),
     `POST /team-entity/${SEGMENT}`,
   ],
   [
-    'account.teamEntities.remove',
-    (c, id) => c.account.teamEntities.remove(id, { teamIds: '025000000000001' }),
+    'account.teamEntities.delete',
+    (c, id) => c.account.teamEntities.delete(id, { teamIds: '025000000000001' }),
     `DELETE /team-entity/${SEGMENT}?teamIds=025000000000001`,
   ],
   ['account.teams.get', (c, id) => c.account.teams.get(id), `GET /team/${SEGMENT}`],

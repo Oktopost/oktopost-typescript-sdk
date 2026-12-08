@@ -35,7 +35,7 @@ describe('CampaignsResource', () => {
     const result = await campaigns.list({ status: 'active', q: 'test' });
 
     expect(http.get).toHaveBeenCalledWith('/campaign', { status: 'active', q: 'test' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ Items: [{ Id: '002abc' }], Total: 1 });
   });
 
   it('listAll yields all items', async () => {
@@ -87,7 +87,7 @@ describe('CampaignsResource', () => {
     const result = await campaigns.delete('002abc');
 
     expect(http.delete).toHaveBeenCalledWith('/campaign/002abc');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 
@@ -121,6 +121,6 @@ describe('publishing.campaigns.list at the fetch boundary', () => {
 
     expect(api.requests[0].method).toBe('GET');
     expect(api.requests[0].url).toBe(`${API}/campaign?status=archived%2Cpaused`);
-    expect(page).toEqual({ Result: true, Items: [archived, paused], Total: 2 });
+    expect(page).toEqual({ Items: [archived, paused], Total: 2 });
   });
 });

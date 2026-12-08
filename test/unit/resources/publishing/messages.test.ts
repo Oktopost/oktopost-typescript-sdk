@@ -35,7 +35,7 @@ describe('MessagesResource', () => {
     const result = await messages.list({ campaignId: '002abc' });
 
     expect(http.get).toHaveBeenCalledWith('/message', { campaignId: '002abc' });
-    expect(result).toEqual({ ...mockResponse, Items: [{ Id: 'msg1', AltTexts: [] }] });
+    expect(result).toEqual({ Items: [{ Id: 'msg1', AltTexts: [] }], Total: 1 });
   });
 
   it('create calls POST /message', async () => {
@@ -71,7 +71,7 @@ describe('MessagesResource', () => {
     const result = await messages.delete('msg1');
 
     expect(http.delete).toHaveBeenCalledWith('/message/msg1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 

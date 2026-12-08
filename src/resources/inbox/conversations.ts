@@ -1,13 +1,13 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse } from '../../types/common.js';
+import { toPage, unwrap } from '../../http/unwrap.js';
+import type { Page } from '../../types/common.js';
 import type {
   AssignConversationParams,
   Conversation,
   ConversationAssignment,
   ConversationListParams,
-  ConversationListResponse,
   ConversationNote,
   ConversationStatus,
   ConversationTagRef,
@@ -18,17 +18,15 @@ import type {
 } from '../../types/inbox.js';
 
 export class ConversationsResource extends BaseResource {
-  async list(
-    params?: ConversationListParams,
-    options?: CallOptions,
-  ): Promise<ConversationListResponse> {
-    const conversations = await this.field<{
-      Conversations: { Total: number; Items: Conversation[] };
-    }>('GET', path`/conversation`, 'Conversations', { query: params }, options);
-    return {
-      Items: conversations.Items,
-      Total: conversations.Total,
-    };
+  async list(params?: ConversationListParams, options?: CallOptions): Promise<Page<Conversation>> {
+    const response = await this.send<{ Conversations: Page<Conversation> }>(
+      'GET',
+      path`/conversation`,
+      { query: params },
+      options,
+    );
+    const { Items, Total } = toPage({ ...response, body: unwrap(response, 'Conversations') });
+    return { Items, Total };
   }
 
   async get(id: string, options?: CallOptions): Promise<Conversation> {
@@ -41,17 +39,8 @@ export class ConversationsResource extends BaseResource {
     );
   }
 
-  async updateStatus(
-    id: string,
-    status: ConversationStatus,
-    options?: CallOptions,
-  ): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>(
-      'POST',
-      path`/conversation/${id}`,
-      { body: { status } },
-      options,
-    );
+  async updateStatus(id: string, status: ConversationStatus, options?: CallOptions): Promise<void> {
+    await this.send('POST', path`/conversation/${id}`, { body: { status } }, options);
   }
 
   async getTimeline(
@@ -106,29 +95,15 @@ export class ConversationsResource extends BaseResource {
     );
   }
 
-  async reply(
-    id: string,
-    params: ReplyConversationParams,
-    options?: CallOptions,
-  ): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>(
-      'POST',
-      path`/conversation/${id}/reply`,
-      { body: params },
-      options,
-    );
+  async reply(id: string, params: ReplyConversationParams, options?: CallOptions): Promise<void> {
+    await this.send('POST', path`/conversation/${id}/reply`, { body: params }, options);
   }
 
   async createSalesforceCase(
     id: string,
     params: CreateSalesforceCaseParams,
     options?: CallOptions,
-  ): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>(
-      'POST',
-      path`/conversation/${id}/create-case`,
-      { body: params },
-      options,
-    );
+  ): Promise<void> {
+    await this.send('POST', path`/conversation/${id}/create-case`, { body: params }, options);
   }
 }

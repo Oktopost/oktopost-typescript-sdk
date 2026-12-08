@@ -1,4 +1,4 @@
-import type { BaseApiResponse, PaginationParams } from './common.js';
+import type { PaginationParams } from './common.js';
 
 export interface AdvocateProfile {
   Id: string;
@@ -281,7 +281,7 @@ export interface InvitedAdvocateUser {
   Email: string;
 }
 
-export interface InviteAdvocatesResponse extends BaseApiResponse {
+export interface InviteAdvocatesResponse {
   Users: InvitedAdvocateUser[];
 }
 
@@ -328,10 +328,13 @@ export interface BulkInviteAdvocateError {
   ErrorMessage: string;
 }
 
+/**
+ * `Users` are the advocates the API invited or invited again, and `Errors` the entries it refused,
+ * by the 1-based index of the entry in `users` (`[]` when it refused none); the call still resolves.
+ */
 export interface BulkInviteAdvocatesResponse {
-  Result: boolean;
   Users: InvitedAdvocateUser[];
-  Errors?: BulkInviteAdvocateError[];
+  Errors: BulkInviteAdvocateError[];
 }
 
 /**
@@ -652,7 +655,7 @@ export interface UpdateStoryParams {
   workflowId?: string;
 }
 
-export interface AddBoardMessageParams {
+export interface CreateBoardMessageParams {
   boardId: string;
   messageId: string;
   /** `YYYY-MM-DD HH:MM:SS`; defaults to now. */
@@ -663,7 +666,7 @@ export interface AddBoardMessageParams {
   topicIds?: string;
 }
 
-export interface RemoveBoardMessageParams {
+export interface DeleteBoardMessageParams {
   boardId: string;
   messageId: string;
 }

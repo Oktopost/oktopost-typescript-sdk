@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   StreamTab,
   StreamTabListParams,
@@ -21,16 +21,8 @@ export class StreamTabsResource extends BaseResource {
   }
 
   /** The API lists the stream tabs of the API user only. */
-  async list(
-    params?: StreamTabListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<StreamTab>> {
-    return this.body<PaginatedApiResponse<StreamTab>>(
-      'GET',
-      path`/stream-tab`,
-      { query: params },
-      options,
-    );
+  async list(params?: StreamTabListParams, options?: CallOptions): Promise<Page<StreamTab>> {
+    return this.page<Page<StreamTab>>('GET', path`/stream-tab`, { query: params }, options);
   }
 
   async *listAll(
@@ -64,7 +56,7 @@ export class StreamTabsResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/stream-tab/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/stream-tab/${id}`, undefined, options);
   }
 }

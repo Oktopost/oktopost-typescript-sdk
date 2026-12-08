@@ -16,7 +16,7 @@ describe('CannedResponsesResource', () => {
     const result = await canned.list({ q: 'Welcome' });
 
     expect(http.get).toHaveBeenCalledWith('/canned-response', { q: 'Welcome' });
-    expect(result).toEqual(response);
+    expect(result).toEqual({ Items: response.Items, Total: 1 });
   });
 
   it('listAll paginates through /canned-response', async () => {

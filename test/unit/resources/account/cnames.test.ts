@@ -35,6 +35,6 @@ describe('CnamesResource', () => {
     const result = await cnames.delete('cn1');
 
     expect(http.delete).toHaveBeenCalledWith('/cname/cn1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });

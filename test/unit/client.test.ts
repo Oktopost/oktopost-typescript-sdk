@@ -446,7 +446,7 @@ describe('Oktopost', () => {
       expect(fetch).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(1);
 
-      await expect(outcome).resolves.toEqual({ Result: true, User: {}, Account: {} });
+      await expect(outcome).resolves.toEqual({ User: {}, Account: {} });
       expect(fetch).toHaveBeenCalledTimes(2);
     });
 

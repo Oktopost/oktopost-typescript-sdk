@@ -10,8 +10,7 @@ describe('CalendarResource', () => {
   it('get calls POST /calendar with params', async () => {
     const http = createMockHttpClient();
     const calendar = new CalendarResource(http);
-    const mockResponse = {
-      Result: true,
+    const calendarData = {
       Campaigns: { '002abc': { Color: '#ff0000', Id: '002abc', Name: 'Test', Status: 'active' } },
       Credentials: {},
       Media: [],
@@ -19,7 +18,7 @@ describe('CalendarResource', () => {
       Posts: {},
       CustomEvents: [],
     };
-    (http.post as any).mockResolvedValue(mockResponse);
+    (http.post as any).mockResolvedValue({ Result: true, ...calendarData });
 
     const params = { fromDate: '2024-01-01', toDate: '2024-01-31' };
     const result = await calendar.get(params);
@@ -30,7 +29,7 @@ describe('CalendarResource', () => {
     });
     const callArg = (http.post as any).mock.calls[0][1];
     expect('filters' in callArg).toBe(false);
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual(calendarData);
   });
 
   it('get passes filters', async () => {
@@ -130,7 +129,7 @@ describe('CalendarCustomEventsResource', () => {
     const result = await events.delete('0CE1');
 
     expect(http.delete).toHaveBeenCalledWith('/calendar/custom-events', { id: '0CE1' });
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 
@@ -191,7 +190,6 @@ describe('calendar.customEvents.list at the fetch boundary', () => {
       url: 'https://api.oktopost.com/v2/calendar/custom-events?campaignIds%5B%5D=002000000000001&_count=25',
     });
     expect(page).toEqual({
-      Result: true,
       Items: [{ ...retro, Description: '', Campaigns: [] }, launch, { ...review, Campaigns: [] }],
       Total: 3,
     });
@@ -203,7 +201,7 @@ describe('calendar.customEvents.list at the fetch boundary', () => {
 
     const page = await api.client.publishing.calendar.customEvents.list();
 
-    expect(page).toEqual({ Result: true, Items: [], Total: 0 });
+    expect(page).toEqual({ Items: [], Total: 0 });
   });
 });
 
@@ -274,7 +272,6 @@ describe('calendar.get at the fetch boundary', () => {
   // CalendarController.php:83-85 answers ObjectsCollection::toArray(): every collection, empty when
   // no post matches (ObjectsCollection.php:25-38).
   const nothing = {
-    Result: true,
     Posts: [],
     Messages: [],
     FirstComments: [],
@@ -287,7 +284,7 @@ describe('calendar.get at the fetch boundary', () => {
   };
 
   it('sends the filters as the JSON text the docs example posts', async () => {
-    const api = createFakeApi([nothing]);
+    const api = createFakeApi([{ Result: true, ...nothing }]);
 
     const result = await api.client.publishing.calendar.get({
       fromDate: '2018-02-01',
@@ -309,7 +306,7 @@ describe('calendar.get at the fetch boundary', () => {
     // CalendarController.php:18-39 reads campaignTags, messageTags and teams as id lists,
     // hasFirstComment as true/false/absent, promotion as a list and showArchived as a flag. Tags are
     // 0AF ids and teams 025 ids (ObjectIds.php:125,161).
-    const api = createFakeApi([nothing]);
+    const api = createFakeApi([{ Result: true, ...nothing }]);
 
     await api.client.publishing.calendar.get({
       fromDate: '2026-12-01',

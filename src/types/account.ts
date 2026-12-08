@@ -98,11 +98,11 @@ export interface UpdateTeamParams {
   name: string;
 }
 
-export interface AddTeamEntitiesParams {
+export interface CreateTeamEntitiesParams {
   teamIds: string;
 }
 
-export interface RemoveTeamEntitiesParams {
+export interface DeleteTeamEntitiesParams {
   teamIds: string;
 }
 
@@ -120,8 +120,8 @@ export interface SocialProfile {
   /** The profile's id on its network. Not on the items of `list()`. */
   NetworkAccountId?: string;
   /**
-   * Only from `get()` and `update()`, and only when the profile belongs to a team the API user can
-   * see.
+   * Only from `get()`, `update()` and `delete()`, and only when the profile belongs to a team the API
+   * user can see.
    */
   Teams?: Array<{ Id: string; Name: string }>;
   /**

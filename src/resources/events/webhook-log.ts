@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type { WebhookLogEntry, WebhookLogListParams, WebhookLogOrder } from '../../types/events.js';
 
 const TIE_BREAKERS = ['created,0', 'id,0'];
@@ -12,8 +12,8 @@ export class WebhookLogResource extends BaseResource {
     webhookId: string,
     params?: WebhookLogListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<WebhookLogEntry>> {
-    return this.body<PaginatedApiResponse<WebhookLogEntry>>(
+  ): Promise<Page<WebhookLogEntry>> {
+    return this.page<Page<WebhookLogEntry>>(
       'GET',
       path`/webhook-log/${webhookId}`,
       { query: params },

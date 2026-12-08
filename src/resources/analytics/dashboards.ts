@@ -31,7 +31,7 @@ function toReportData({ Entities, Extended, ...data }: SentReportData): Dashboar
 
 export class DashboardsResource extends BaseResource {
   async list(params?: DashboardListParams, options?: CallOptions): Promise<DashboardListResponse> {
-    return this.body<DashboardListResponse>('GET', path`/dashboard`, { query: params }, options);
+    return this.page<DashboardListResponse>('GET', path`/dashboard`, { query: params }, options);
   }
 
   async *listAll(
@@ -59,7 +59,7 @@ export class DashboardsResource extends BaseResource {
     options?: CallOptions,
   ): Promise<DashboardReportData> {
     return toReportData(
-      await this.body<SentReportData>(
+      await this.fields<SentReportData>(
         'GET',
         path`/dashboard/${dashboardId}/report`,
         { query: params },

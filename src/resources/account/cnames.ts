@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   Cname,
   CnameListParams,
@@ -11,11 +11,8 @@ import type {
 
 export class CnamesResource extends BaseResource {
   /** Pages hold 10 CNAMEs unless `_count` says otherwise. They come in no set order. */
-  async list(
-    params?: CnameListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<Cname>> {
-    return this.body<PaginatedApiResponse<Cname>>('GET', path`/cname`, { query: params }, options);
+  async list(params?: CnameListParams, options?: CallOptions): Promise<Page<Cname>> {
+    return this.page<Page<Cname>>('GET', path`/cname`, { query: params }, options);
   }
 
   async *listAll(options?: CallOptions): AsyncGenerator<Cname, void, undefined> {
@@ -36,7 +33,7 @@ export class CnamesResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/cname/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/cname/${id}`, undefined, options);
   }
 }

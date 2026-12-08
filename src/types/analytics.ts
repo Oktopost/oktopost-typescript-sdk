@@ -1,4 +1,4 @@
-import type { PaginatedApiResponse, PaginationParams, SortOrder } from './common.js';
+import type { Page, PaginationParams, SortOrder } from './common.js';
 
 export interface PostAnalyticsStats {
   LinkClicks: number;
@@ -120,15 +120,9 @@ export type ExportOrder = SortOrder<'type' | 'displayType' | 'status' | 'dest' |
 
 export interface ExportListParams {
   _page?: number;
-  /** Another key gets an empty list, not an error: the API answers `Exports: []`, `Total: -1`. */
+  /** Another key gets an empty list, not an error: `list()` resolves to `Items: []`, `Total: -1`. */
   _order?: ExportOrder;
   status?: 'active' | 'inactive';
-}
-
-export interface ExportListResponse {
-  Exports: ExportItem[];
-  /** -1 when `_order` has a key the list does not sort by. */
-  Total: number;
 }
 
 export type DashboardVisibility = 'shared' | 'private';
@@ -231,7 +225,7 @@ export interface DashboardListParams extends Omit<PaginationParams, '_count' | '
   visibility?: DashboardVisibility;
 }
 
-export interface DashboardListResponse extends PaginatedApiResponse<DashboardListItem> {
+export interface DashboardListResponse extends Page<DashboardListItem> {
   TotalUnfiltered: number;
 }
 

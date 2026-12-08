@@ -5,7 +5,7 @@ import type { Workflow, WorkflowListParams, WorkflowGetParams } from '../../type
 
 export class WorkflowsResource extends BaseResource {
   async get(id: string, params?: WorkflowGetParams, options?: CallOptions): Promise<Workflow> {
-    return this.body<Workflow>('GET', path`/workflow/${id}`, { query: params }, options);
+    return this.fields<Workflow>('GET', path`/workflow/${id}`, { query: params }, options);
   }
 
   async list(params?: WorkflowListParams, options?: CallOptions): Promise<Workflow[]> {

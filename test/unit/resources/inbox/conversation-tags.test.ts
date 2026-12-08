@@ -25,7 +25,7 @@ describe('ConversationTagsResource', () => {
     const result = await tags.update('etg1', { tag: 'Customer Support' });
 
     expect(http.post).toHaveBeenCalledWith('/conversation-tag/etg1', { tag: 'Customer Support' });
-    expect(result).toEqual({ Result: true });
+    expect(result).toBeUndefined();
   });
 
   it('delete calls DELETE /conversation-tag/:id', async () => {
@@ -36,7 +36,7 @@ describe('ConversationTagsResource', () => {
     const result = await tags.delete('etg1');
 
     expect(http.delete).toHaveBeenCalledWith('/conversation-tag/etg1');
-    expect(result).toEqual({ Result: true });
+    expect(result).toBeUndefined();
   });
 });
 
@@ -65,7 +65,7 @@ describe('conversationTags at the fetch boundary', () => {
     const result = await api.client.inbox.conversationTags.list();
 
     expect(api.requests[0]).toMatchObject({ method: 'GET', url: `${API}?_count=20` });
-    expect(result).toEqual(body);
+    expect(result).toEqual({ Items: tags(1, 2), Total: 2 });
   });
 
   it('list sends the search, page, page size and order it is given', async () => {
@@ -83,7 +83,7 @@ describe('conversationTags at the fetch boundary', () => {
       method: 'GET',
       url: `${API}?q=Sup&_page=1&_count=5&_order=created%2C0%7Ctag%2C1`,
     });
-    expect(result).toEqual(body);
+    expect(result).toEqual({ Items: tags(6, 5), Total: 12 });
   });
 
   it('listAll pages by 20 until it has every tag', async () => {

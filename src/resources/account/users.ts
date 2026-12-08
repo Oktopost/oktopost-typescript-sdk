@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   User,
   UserListItem,
@@ -15,16 +15,8 @@ export class UsersResource extends BaseResource {
     return this.field<{ User: User }>('GET', path`/user/${id}`, 'User', undefined, options);
   }
 
-  async list(
-    params?: UserListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<UserListItem>> {
-    return this.body<PaginatedApiResponse<UserListItem>>(
-      'GET',
-      path`/user`,
-      { query: params },
-      options,
-    );
+  async list(params?: UserListParams, options?: CallOptions): Promise<Page<UserListItem>> {
+    return this.page<Page<UserListItem>>('GET', path`/user`, { query: params }, options);
   }
 
   async *listAll(
@@ -42,7 +34,7 @@ export class UsersResource extends BaseResource {
     return this.field<{ User: User }>('POST', path`/user/${id}`, 'User', { body: params }, options);
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/user/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/user/${id}`, undefined, options);
   }
 }

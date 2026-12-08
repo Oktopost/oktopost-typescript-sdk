@@ -63,7 +63,7 @@ describe('WorkflowItemsResource', () => {
     const result = await items.delete('wi1');
 
     expect(http.delete).toHaveBeenCalledWith('/workflow-item/wi1');
-    expect(result.Result).toBe(true);
+    expect(result).toBeUndefined();
   });
 });
 
@@ -95,7 +95,7 @@ describe('workflowItems.list at the fetch boundary', () => {
       method: 'GET',
       url: 'https://api.oktopost.com/v2/workflow-item?workflowId=0wf000000000001&_page=1&_count=2',
     });
-    expect(result).toEqual(body);
+    expect(result).toEqual({ Total: 5, Items: [item(3), item(4)] });
   });
 
   it('rejects page and count, which the API never reads (WorkflowItemController.php:142-143)', () => {

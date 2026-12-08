@@ -1,16 +1,13 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type { Folder, FolderListParams, CreateFolderParams } from '../../types/media.js';
 
 export class FoldersResource extends BaseResource {
   /** Without `folderId`, the folders at the root of the media library. */
-  async list(
-    params?: FolderListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<Folder>> {
-    return this.body<PaginatedApiResponse<Folder>>(
+  async list(params?: FolderListParams, options?: CallOptions): Promise<Page<Folder>> {
+    return this.page<Page<Folder>>(
       'GET',
       path`/media-folder`,
       { query: folderQuery(params) },
@@ -55,8 +52,8 @@ export class FoldersResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/media-folder/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/media-folder/${id}`, undefined, options);
   }
 }
 

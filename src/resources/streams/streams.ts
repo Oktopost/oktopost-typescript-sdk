@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   Stream,
   StreamListParams,
@@ -10,16 +10,8 @@ import type {
 } from '../../types/streams.js';
 
 export class StreamsResource extends BaseResource {
-  async list(
-    params?: StreamListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<Stream>> {
-    return this.body<PaginatedApiResponse<Stream>>(
-      'GET',
-      path`/stream`,
-      { query: params },
-      options,
-    );
+  async list(params?: StreamListParams, options?: CallOptions): Promise<Page<Stream>> {
+    return this.page<Page<Stream>>('GET', path`/stream`, { query: params }, options);
   }
 
   async *listAll(
@@ -53,7 +45,7 @@ export class StreamsResource extends BaseResource {
     );
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/stream/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/stream/${id}`, undefined, options);
   }
 }

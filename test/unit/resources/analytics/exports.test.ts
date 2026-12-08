@@ -15,7 +15,7 @@ describe('ExportsResource', () => {
     expect(result).toEqual(mockExport);
   });
 
-  it('list calls GET /bi-export with params and returns Exports/Total', async () => {
+  it('list calls GET /bi-export with params and returns the Exports as Items', async () => {
     const http = createMockHttpClient();
     const exports = new ExportsResource(http);
     const mockExports = [{ Id: 'exp1', Type: 'Posts', Status: 'active' }];
@@ -24,8 +24,7 @@ describe('ExportsResource', () => {
     const result = await exports.list({ status: 'active' });
 
     expect(http.get).toHaveBeenCalledWith('/bi-export', { status: 'active' });
-    expect(result.Exports).toEqual(mockExports);
-    expect(result.Total).toBe(1);
+    expect(result).toEqual({ Items: mockExports, Total: 1 });
   });
 
   it('list calls without params', async () => {

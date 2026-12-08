@@ -459,7 +459,7 @@ describe('list sends the paging parameters its controller reads', () => {
 
     const page = await api.client.streams.streams.list();
 
-    expect(page).toEqual({ Result: true, Items: [stream], Total: 26 });
+    expect(page).toEqual({ Items: [stream], Total: 26 });
   });
 
   it('types reject the calls the API always refuses', () => {

@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   BoardTopic,
   Topic,
@@ -11,16 +11,8 @@ import type {
 } from '../../types/advocacy.js';
 
 export class TopicsResource extends BaseResource {
-  async list(
-    params?: TopicListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<Topic>> {
-    return this.body<PaginatedApiResponse<Topic>>(
-      'GET',
-      path`/board-topic`,
-      { query: params },
-      options,
-    );
+  async list(params?: TopicListParams, options?: CallOptions): Promise<Page<Topic>> {
+    return this.page<Page<Topic>>('GET', path`/board-topic`, { query: params }, options);
   }
 
   async *listAll(
@@ -61,7 +53,7 @@ export class TopicsResource extends BaseResource {
     return { ...topic, Name: params.name };
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/board-topic/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/board-topic/${id}`, undefined, options);
   }
 }

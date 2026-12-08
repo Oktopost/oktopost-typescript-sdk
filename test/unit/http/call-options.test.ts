@@ -11,8 +11,7 @@ const FIRST_BACKOFF_MS = 1_000;
 const THROTTLE_SPACING_MS = 20;
 
 // MeController::indexAction (api/modules/v2/controllers/MeController.php:7-18) through json().
-const ME = {
-  Result: true,
+const USER_AND_ACCOUNT = {
   User: {
     Id: '00A000000000001',
     Name: 'Ann Lee',
@@ -21,6 +20,7 @@ const ME = {
   },
   Account: { Id: '001000000000001', Name: 'Example Inc' },
 };
+const ME = { Result: true, ...USER_AND_ACCOUNT };
 
 // ErrorController (api/modules/default/controllers/ErrorController.php:24-25,40-43) answers an
 // uncaught exception with a 500 and the errors added so far.
@@ -139,7 +139,7 @@ describe('a call whose signal aborts', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(onRequest).toHaveBeenCalledTimes(2);
-    expect([first.outcome, next.outcome]).toEqual([ME, ME]);
+    expect([first.outcome, next.outcome]).toEqual([USER_AND_ACCOUNT, USER_AND_ACCOUNT]);
   });
 
   it('leaves no throttle timer behind once the last queued call aborts, and keeps the spacing', async () => {
@@ -153,7 +153,7 @@ describe('a call whose signal aborts', () => {
     controller.abort(reason);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(first.outcome).toEqual(ME);
+    expect(first.outcome).toEqual(USER_AND_ACCOUNT);
     expect(queued.outcome).toBeInstanceOf(OktopostAbortError);
     expect(vi.getTimerCount()).toBe(0);
 
@@ -162,7 +162,7 @@ describe('a call whose signal aborts', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(next.outcome).toEqual(ME);
+    expect(next.outcome).toEqual(USER_AND_ACCOUNT);
   });
 
   it.each([
@@ -463,7 +463,7 @@ it.each([
 it('takes null options as not set', async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json(ME));
 
-  await expect(clientWith(fetch).me(null as never)).resolves.toEqual(ME);
+  await expect(clientWith(fetch).me(null as never)).resolves.toEqual(USER_AND_ACCOUNT);
   await expect(
     clientWith(fetch)
       .getHttpClient()

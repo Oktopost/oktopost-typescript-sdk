@@ -774,7 +774,6 @@ export interface CalendarMedia {
  * `Array.isArray()` and `length`.
  */
 export interface CalendarResponse {
-  Result: boolean;
   Campaigns: Record<string, CalendarCampaign>;
   Credentials: Record<string, CalendarCredential>;
   Media: Record<string, CalendarMedia>;

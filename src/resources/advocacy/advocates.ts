@@ -1,8 +1,8 @@
 import { BaseResource } from '../base-resource.js';
-import type { CallOptions } from '../../http/base-client.js';
+import type { ApiResponse, CallOptions } from '../../http/base-client.js';
 import { path, requireId } from '../../http/path.js';
 import { unwrapList } from '../../http/unwrap.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   Advocate,
   AdvocateListItem,
@@ -19,6 +19,15 @@ import type {
   BoardCustomField,
 } from '../../types/advocacy.js';
 
+// The API sends Errors only when it refused an entry (AdvocateController::respondBulkResult).
+type SentBulkResult = Pick<BulkUpdateAdvocatesResponse, 'Users'> & {
+  Errors?: BulkUpdateAdvocatesResponse['Errors'];
+};
+
+function toBulkResult(response: ApiResponse<SentBulkResult>): BulkUpdateAdvocatesResponse {
+  return { Users: unwrapList(response, 'Users'), Errors: response.body.Errors ?? [] };
+}
+
 export class AdvocatesResource extends BaseResource {
   async get(id: string, params?: AdvocateGetParams, options?: CallOptions): Promise<Advocate> {
     return this.field<{ Advocate: Advocate }>(
@@ -30,16 +39,8 @@ export class AdvocatesResource extends BaseResource {
     );
   }
 
-  async list(
-    params?: AdvocateListParams,
-    options?: CallOptions,
-  ): Promise<PaginatedApiResponse<AdvocateListItem>> {
-    return this.body<PaginatedApiResponse<AdvocateListItem>>(
-      'GET',
-      path`/advocate`,
-      { query: params },
-      options,
-    );
+  async list(params?: AdvocateListParams, options?: CallOptions): Promise<Page<AdvocateListItem>> {
+    return this.page<Page<AdvocateListItem>>('GET', path`/advocate`, { query: params }, options);
   }
 
   async *listAll(
@@ -53,18 +54,21 @@ export class AdvocatesResource extends BaseResource {
     params: InviteAdvocateParams,
     options?: CallOptions,
   ): Promise<InviteAdvocatesResponse> {
-    return this.body<InviteAdvocatesResponse>('POST', path`/advocate`, { body: params }, options);
+    const response = await this.send<InviteAdvocatesResponse>(
+      'POST',
+      path`/advocate`,
+      { body: params },
+      options,
+    );
+    return { Users: unwrapList(response, 'Users') };
   }
 
   async bulkInvite(
     params: BulkInviteAdvocatesParams,
     options?: CallOptions,
   ): Promise<BulkInviteAdvocatesResponse> {
-    return this.body<BulkInviteAdvocatesResponse>(
-      'POST',
-      path`/advocate/bulk`,
-      { body: params },
-      options,
+    return toBulkResult(
+      await this.send<SentBulkResult>('POST', path`/advocate/bulk`, { body: params }, options),
     );
   }
 
@@ -92,13 +96,14 @@ export class AdvocatesResource extends BaseResource {
     params: BulkUpdateAdvocatesParams,
     options?: CallOptions,
   ): Promise<BulkUpdateAdvocatesResponse> {
-    // The API sends Errors only when it refused an entry (AdvocateController::respondBulkResult).
-    const response = await this.send<
-      Pick<BulkUpdateAdvocatesResponse, 'Users'> & {
-        Errors?: BulkUpdateAdvocatesResponse['Errors'];
-      }
-    >('POST', path`/advocate/bulk-update`, { body: params }, options);
-    return { Users: unwrapList(response, 'Users'), Errors: response.body.Errors ?? [] };
+    return toBulkResult(
+      await this.send<SentBulkResult>(
+        'POST',
+        path`/advocate/bulk-update`,
+        { body: params },
+        options,
+      ),
+    );
   }
 
   /** The custom fields of a board, with their options: the ids `customFields` takes. */
@@ -112,12 +117,7 @@ export class AdvocatesResource extends BaseResource {
     );
   }
 
-  async delete(id: string, boardId: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>(
-      'DELETE',
-      path`/advocate/${id}`,
-      { query: { boardId } },
-      options,
-    );
+  async delete(id: string, boardId: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/advocate/${id}`, { query: { boardId } }, options);
   }
 }

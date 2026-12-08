@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   Tag,
   TagListParams,
@@ -14,8 +14,8 @@ export class TagsResource extends BaseResource {
     return this.field<{ Tag: Tag }>('GET', path`/tag/${id}`, 'Tag', undefined, options);
   }
 
-  async list(params?: TagListParams, options?: CallOptions): Promise<PaginatedApiResponse<Tag>> {
-    return this.body<PaginatedApiResponse<Tag>>('GET', path`/tag`, { query: params }, options);
+  async list(params?: TagListParams, options?: CallOptions): Promise<Page<Tag>> {
+    return this.page<Page<Tag>>('GET', path`/tag`, { query: params }, options);
   }
 
   async *listAll(
@@ -33,7 +33,7 @@ export class TagsResource extends BaseResource {
     return this.field<{ Tag: Tag }>('POST', path`/tag/${id}`, 'Tag', { body: params }, options);
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/tag/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/tag/${id}`, undefined, options);
   }
 }

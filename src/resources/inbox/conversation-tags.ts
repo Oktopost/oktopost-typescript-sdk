@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import type { Page } from '../../types/common.js';
 import type {
   ConversationTag,
   ConversationTagListParams,
@@ -15,8 +15,8 @@ export class ConversationTagsResource extends BaseResource {
   async list(
     params?: ConversationTagListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<ConversationTag>> {
-    return this.body<PaginatedApiResponse<ConversationTag>>(
+  ): Promise<Page<ConversationTag>> {
+    return this.page<Page<ConversationTag>>(
       'GET',
       path`/conversation-tag`,
       { query: { ...params, _count: params?._count ?? MAX_PAGE_SIZE } },
@@ -50,16 +50,11 @@ export class ConversationTagsResource extends BaseResource {
     id: string,
     params: UpdateConversationTagParams,
     options?: CallOptions,
-  ): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>(
-      'POST',
-      path`/conversation-tag/${id}`,
-      { body: params },
-      options,
-    );
+  ): Promise<void> {
+    await this.send('POST', path`/conversation-tag/${id}`, { body: params }, options);
   }
 
-  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/conversation-tag/${id}`, undefined, options);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/conversation-tag/${id}`, undefined, options);
   }
 }

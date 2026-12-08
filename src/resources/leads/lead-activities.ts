@@ -2,8 +2,7 @@ import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { OktopostError } from '../../http/errors.js';
 import { path } from '../../http/path.js';
-import { unwrapList } from '../../http/unwrap.js';
-import type { BaseApiResponse } from '../../types/common.js';
+import { unwrapList, withoutResult } from '../../http/unwrap.js';
 import type {
   LeadActivity,
   LeadActivityListParams,
@@ -17,12 +16,13 @@ export class LeadActivitiesResource extends BaseResource {
     params?: LeadActivityListParams,
     options?: CallOptions,
   ): Promise<LeadActivityListResponse> {
-    return this.body<LeadActivityListResponse>(
+    const response = await this.send<LeadActivityListResponse>(
       'GET',
       path`/lead-activity`,
       { query: params },
       options,
     );
+    return { ...withoutResult(response.body), Items: unwrapList(response, 'Items') };
   }
 
   async *listAll(
@@ -52,12 +52,7 @@ export class LeadActivitiesResource extends BaseResource {
     } while (next);
   }
 
-  async delete(id: string, leadId: string, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>(
-      'DELETE',
-      path`/lead-activity/${id}`,
-      { query: { leadId } },
-      options,
-    );
+  async delete(id: string, leadId: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/lead-activity/${id}`, { query: { leadId } }, options);
   }
 }

@@ -1,8 +1,11 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse } from '../../types/common.js';
-import type { Team, AddTeamEntitiesParams, RemoveTeamEntitiesParams } from '../../types/account.js';
+import type {
+  Team,
+  CreateTeamEntitiesParams,
+  DeleteTeamEntitiesParams,
+} from '../../types/account.js';
 
 export class TeamEntitiesResource extends BaseResource {
   async list(entityId: string, options?: CallOptions): Promise<Team[]> {
@@ -15,29 +18,21 @@ export class TeamEntitiesResource extends BaseResource {
     );
   }
 
-  async add(
+  /** Adds the entity to the teams in `teamIds`. */
+  async create(
     entityId: string,
-    params: AddTeamEntitiesParams,
+    params: CreateTeamEntitiesParams,
     options?: CallOptions,
-  ): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>(
-      'POST',
-      path`/team-entity/${entityId}`,
-      { body: params },
-      options,
-    );
+  ): Promise<void> {
+    await this.send('POST', path`/team-entity/${entityId}`, { body: params }, options);
   }
 
-  async remove(
+  /** Removes the entity from the teams in `teamIds`. */
+  async delete(
     entityId: string,
-    params: RemoveTeamEntitiesParams,
+    params: DeleteTeamEntitiesParams,
     options?: CallOptions,
-  ): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>(
-      'DELETE',
-      path`/team-entity/${entityId}`,
-      { query: params },
-      options,
-    );
+  ): Promise<void> {
+    await this.send('DELETE', path`/team-entity/${entityId}`, { query: params }, options);
   }
 }

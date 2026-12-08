@@ -1,16 +1,17 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import type { BaseApiResponse } from '../../types/common.js';
-import type { AddBoardMessageParams, RemoveBoardMessageParams } from '../../types/advocacy.js';
+import type { CreateBoardMessageParams, DeleteBoardMessageParams } from '../../types/advocacy.js';
 
 export class BoardMessagesResource extends BaseResource {
-  async add(params: AddBoardMessageParams, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('POST', path`/board-message`, { body: params }, options);
+  /** Pins the message to the board. */
+  async create(params: CreateBoardMessageParams, options?: CallOptions): Promise<void> {
+    await this.send('POST', path`/board-message`, { body: params }, options);
   }
 
-  async remove(params: RemoveBoardMessageParams, options?: CallOptions): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>(
+  /** Unpins the message from the board. */
+  async delete(params: DeleteBoardMessageParams, options?: CallOptions): Promise<void> {
+    await this.send(
       'DELETE',
       path`/board-message`,
       { query: { boardId: params.boardId, messageId: params.messageId } },
