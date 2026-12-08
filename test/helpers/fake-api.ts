@@ -47,6 +47,7 @@ export function createFakeApi(
     accountId: '001000000000001',
     apiKey: 'test-api-key',
     maxRetries: 0,
+    shareThrottle: false,
     ...config,
     fetch,
   });
