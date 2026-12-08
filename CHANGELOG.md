@@ -2,6 +2,8 @@
 
 ## 3.0.0
 
+Covers the Oktopost REST API as documented up to version 2.23.1, with the CRM integrations and webhooks APIs. The README's API Coverage section lists what is not covered. The parity with API v2.18.0 that 1.1.0 claimed, and the full coverage of 1.0.0, did not hold: the entries below list the endpoints and parameters that were missing and the calls the API could not read.
+
 ### Breaking
 
 - `BaseHttpClient.put(path, params)` and `delete(path, params)` (reached through `client.getHttpClient()`) send `params` on the query string instead of a form body. The API never read a PUT or DELETE body (except on `/calendar/custom-events`), so calls that passed parameters this way now take effect. To send a form body with a PUT, call `request('PUT', path, { body })`. For PUT and DELETE, the `onRequest` hook now sees the parameters in `url`, and `body` is `undefined`.
@@ -66,6 +68,7 @@
   - `Conversation.ProfileName` is removed; `ConversationTagRef.Name` is `Value`; `ConversationAssignment.ItemId` is `Ids`, a `string[]`.
   - `Dashboard.Type` and `Teams` are removed, and `DashboardWidget.X`, `Y`, `Width` and `Height`.
   - `CustomCalendarEvent.Created`, `Modified` and `AccountID` are removed.
+  - `Advocate.BoardIds` is removed: the advocate's boards are in `Boards`, as `{ Id, Name }`.
   - `PostlogStats.Likes`, `Shares` and `Comments` are in `EngagementsCommon` as `LikesAdded`, `SharesAdded` and `CommentsAdded`; `MediaClicksAdded`, `DetailExpandsAdded` and `UserFollowsAdded` are removed.
   - `Postlog.Status` has no `failed`: a send that failed is `error`.
 - Fields that the API leaves out or sends as `null` are optional or nullable:
@@ -79,8 +82,12 @@
   - `FirstComment.Text` and `CampaignId`, and `LinkListItem.MessageId`, `PostlogId` and `CredentialId`, may be `null`.
   - `PostlogStats.LinkClicks` is optional.
 - Fields whose type was wrong have the type the API sends: `FirstComment.ScheduledAt` is a date string instead of a number; `Topic.Used` and `Subscribers` and `Story.PreviewFrame` are numbers instead of strings; `BoardConfig.NotificationsTimeUTC` is a number instead of a string and `SignUpDomains` a string instead of a boolean; `TargetingPreset.Geography` is a list of `{ value, name }` instead of `string[]`; `UserListItem.Role` is a `string` instead of `UserRole`; `DashboardReportData.Data` may be an object; `User.HasBrowserExtension` may be `''`; `AdvocateCustomField.Option` is `{ ID, Value }`, or `{}` when the advocate left the field blank, so check `Option.Value !== undefined` before reading it; `MediaItem.VideoId` is a number instead of a string; `DashboardListItem.LinkSharingVisibility` is `'none' | 'anyone' | 'anyone_with_password'` instead of `string`; and `VideoValidation.errors` is an object (see `validateVideo()` above).
+- `Advocate.Topics` is a list of `{ Id, Name }` instead of topic ids.
+- `CalendarResponse.Media` is a map of `CalendarMedia` keyed by media id instead of `unknown[]`; the API never sent a list.
+- `AdvocateListParams` needs `boardId` with `role`, `customFields`, `leaderboard`, `lastSeen`, `notSeen`, `neverSeen`, `sharesPeriod`, `shareAmountOperator` or `shareAmountValue`, and takes one of `lastSeen`, `notSeen` and `neverSeen: true`, not two: the API answers 400 otherwise. It is a type alias, so it can no longer be extended with `interface … extends`; `advocacy.advocates.listAll()` takes `AdvocateListAllParams`.
 - `_order` takes only the keys each list sorts by, with an optional direction, instead of any string. The lists the API sorts in a database query take keys joined by `|`, sorting by each in turn; the API takes any number, and the types take up to three, because four keys of the campaigns list would pass TypeScript's limit on the size of a union. These lists answer 400 for any other key, except the exports list, which answers an empty list: `UserListParams` (`UserOrder`), `CampaignListParams` (`CampaignOrder`), `MessageListParams` and `MessageListAllParams` (`MessageOrder`), `PostListParams` (`PostOrder`), `TagListParams` (`TagOrder`), `ClickListParams` (`ClickOrder`), `ExportListParams` (`ExportOrder`), `WebhookConfigListParams` (`WebhookOrder`) and `LinkListParams` (`created` only). `ConversionTagOrder`, `WebhookLogOrder` and `ConversationTagOrder` (see Added) follow the same rule. The lists that sort by one key take one: `AdvocateListParams`, `DashboardListParams` and `CannedResponseListParams`. `created,0` answers 400 on the users and messages lists.
 - `MediaListParams` and `UploadListParams` have no `_order`: the API ignores it and lists the newest first.
+- `media.uploads.list()` and `listAll()` escape `%` and `+` in `source` as `%25` and `%2B`, because the API runs `urldecode` on `source` once more, which turns `+` into a space and `%` followed by two hex digits into the byte they encode. Pass the URL as the upload was created with it. Two kinds of calls change: a URL encoded beforehand, as the API docs say, no longer matches; and a URL with `+`, or with `%` followed by two hex digits, now matches its upload, which it did not before. A URL without `%` or `+` is sent as before. Each `%` and `+` now counts three bytes toward the 2000 bytes of `source` the API reads, above which it answers 400.
 - `PostListParams.source` does not take `Embedded` or `Native`: the API refuses them as a filter.
 
 ### Added
@@ -111,6 +118,20 @@
 - `_count` takes every page size the API accepts: 10 on `analytics.clicks`; 10, 12 and 30 on `media.media`; 1 to 200 on `publishing.campaigns`; 1 to 100 on `publishing.posts` and `media.uploads`; 1 to 1000 on `publishing.tags`; any size on `analytics.dashboards` and `inbox.cannedResponses`.
 - `postlogs` in `PostGetParams`: `publishing.posts.get(id, { postlogs: 1 })` returns the post's sends, successful and failed, in `Post.Postlogs`.
 - Types: `UserOrder`, `CampaignOrder`, `MessageOrder`, `PostOrder`, `TagOrder`, `ClickOrder`, `ExportOrder`, `WebhookOrder`, `MessageListItem`, `ConversationNote`, `DashboardReportWidget`, `DashboardTextWidget`, `DashboardDatePeriod`, `BoardCustomField`, `WorkflowApprovalAction` and `CreatedCampaign`.
+- `advocacy.advocates.update(id, params)`: changes a board advocate's role, custom field answers, or both, and resolves to the `Advocate`. `UpdateAdvocateParams` needs `role` or `customFields`, since the API answers 400 to neither; an empty answer clears an optional field, and fields left out keep their answer. The API saves the role first: when it then fails to save the answers, the call rejects with a 400 and the role is changed all the same.
+- `advocacy.advocates.bulkUpdate(params)`: updates up to 100 advocates of a board and resolves to `{ Users, Errors }`, the advocates updated and the entries the API refused, by their 1-based index (`[]` when it refused none). An entry refused with "Role updated, but failed to update custom fields" has its new role.
+- `advocacy.advocates.listCustomFields(boardId)`: the custom fields of a board with their options, the ids `customFields` takes.
+- Types `AdvocateChanges`, `UpdateAdvocateParams`, `BulkUpdateAdvocateEntry`, `BulkUpdateAdvocatesParams`, `BulkUpdateAdvocatesResponse`, `AdvocateCustomFieldAnswer`, `AdvocateShareAmountOperator`, `AdvocateListAllParams`, `AdvocateLeaderboardRank`, `AdvocateRanks`, `AdvocateAgent`, `CalendarPostlog`, `CalendarFirstComment`, `CalendarCommentLog`, `CalendarMedia`, `UpdateMediaParams` and `UserLanguage`.
+- `media.media.update(id, { folderId })` moves a media item to a folder, or to the root with `folderId: ''`; `media.media.create()` takes `folderId`.
+- `advocacy.advocates.list()` and `listAll()` take `q` (name or email), and with `boardId` `role`, `customFields`, `leaderboard`, `sharesPeriod`, `shareAmountOperator` and `shareAmountValue`, and `_count` from 1 to 100. `email` is deprecated: the API reads it only without `q`, and matches the name as well.
+- `advocacy.stories.list()` and `listAll()` take `status`, `approveStatus`, `createdBy`, `topicIds`, `tagIds`, `isFeatured`, `isRepost` and `q`.
+- `tags`, a list of tag names, on `publishing.messages.create()` and `update()` and `advocacy.stories.create()` and `update()`. Send `tags` or `tagIds`: the API answers 400 to both non-empty. An empty `tags` sends nothing, so clear the tags with `tagIds: ''`.
+- `publishing.messages.update()` takes `media`, `title` and `tagIds`; `''` removes the message's media or tags.
+- `publishing.posts.list()` and `listAll()` take `withPostlogs`, `withMessages`, `withCampaigns` and `withTags`, which add `Postlogs`, `Message` and `Campaign` (with `Tags`) to each post. The API attaches `Campaign` for at most 15 of a page's campaigns and `Message` for at most 25 of its messages; the posts of the others come without them.
+- `language` on `inbox.conversations.list()`: ISO 639 codes separated by commas, `und` for conversations with no detected language.
+- `publishing.calendar.get()` filters `campaignTags`, `messageTags`, `teams`, `hasFirstComment`, `promotion` and `showArchived`.
+- `language` (`UserLanguage`) on `account.users.create()` and `update()`.
+- `includeIsAdvocateAttached` on `account.socialProfiles.list()`, which the API docs do not list: it adds `IsAdvocateAttached` to each profile.
 
 ### Fixed
 
@@ -138,7 +159,9 @@
 - The webhook example, `examples/webhook-handler-express.ts`, reads the signature from `X-Oktopost-Secret`, the header Oktopost sends, instead of `X-Oktopost-Signature`, which it does not send, so the example rejected every delivery. The example and the README's Webhooks section set a body limit that fits a delivery of 100 payloads, which Express's default of 100 KB answered with 413. The README now shows a handler that reads the raw body and that header, lists the headers of a delivery, says what the signature does not cover (the other headers, and when the delivery was sent), and how to rotate a secret.
 - `publishing.calendar.customEvents.list()`, `listAll()`, `get()`, `create()` and `update()` return `Description` as `''` and `Campaigns` as `[]` when the event has none, and a campaign's `Url` and `Color` as `''` when it has none. The API leaves empty values out of these answers, so the event lacked fields its type declares.
 - `publishing.postLog.get()` returns `Stats.EngagementsNetworkSpecific` as `{}` on networks without such metrics, such as X and Bluesky, where the API sends `[]`.
+- `publishing.posts.list()` and `listAll()` return `Playlists` as a list, as `get()` does: they parse the JSON text the list sends, an empty value as `null` and text that is not JSON as no playlists.
 - `analytics.dashboards.getReportData()` returns `Entities` as `{}`, in `Extended` too, when the rows refer to no entity, and `approvals.workflowItemNotes.list()` returns `Authors` as `{}` for an item without notes, where the API sends `[]`; `analytics.dashboards.get()` returns `Filters` as `{}` for a dashboard without filters. A map the API sends empty is `{}`, as its type says.
+- A request parameter that holds a string with a lone surrogate (not well-formed Unicode) throws `OktopostError` before anything is sent, with a message naming it, such as "Cannot send params.q of GET /conversation, which is "launch \ud83c", a string with a lone surrogate: pass well-formed Unicode". This applies on the query string and in the body, to a nested value and to an object key. 2.0.0 sent U+FFFD in its place, a different value, without an error. A surrogate pair, such as an emoji, is sent as before.
 
 ### Fixed (type change)
 
@@ -186,6 +209,12 @@ Types that did not match what the API sends. The entries under Breaking list the
 - `Tag`: adds `Modified` and `AccountId`, which `list()` does not send.
 - `LinkListItem`: a `LinkRecord`, `CommentId` and `CommentLogId` included, with the `CredentialId` of one of the post's profiles, `null` when it has none; a link whose post went to several profiles has one row per profile. `MessageId` and `PostlogId` may be `null`.
 - `_order` of each list: see Breaking.
+- `Network` adds `TikTok`, `Threads`, `Bluesky` and `WhatsApp`. It is also the type of `MessageListItem.Network`, so an exhaustive `switch` over it with a `never` check stops compiling until it handles them.
+- `CreateUserParams`: `password` and `timezone` are optional, and the API sets a random password without one; `role` also takes the id of a custom role (`020…`).
+- `CampaignListParams.status` takes several statuses separated by commas, without spaces, such as `archived,paused`.
+- `Post`: adds `MessageIds`, which `list()` does not send, and `Playlists`, `SourceApplication`, `StoryId`, `ShareToInstagramFeed` and `ShareAsInstagramStory`, which `list({ ids })` does not send.
+- `Advocate`: adds `Timezone`, and from `get()` with `boardId` and from `update()` `Leaderboard` (`AdvocateLeaderboardRank[]` with leaderboards on for the board, `AdvocateRanks` otherwise), `Agent` (`AdvocateAgent` or `null`) and `CustomFields` (`AdvocateCustomFieldAnswer`), one per custom field of the board. See Breaking for `BoardIds` and `Topics`.
+- `CalendarResponse`: adds `Postlogs` (`CalendarPostlog`), `FirstComments` (`CalendarFirstComment`, keyed by comment id) and `CommentLogs` (`CalendarCommentLog`). `CalendarPost` adds `MessageIds`, `FirstCommentId` and `WorkflowId`, and `CalendarMessage` adds `PollData`. See Breaking for `Media`.
 
 ## 2.0.0
 

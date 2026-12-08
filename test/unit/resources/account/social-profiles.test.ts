@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { SocialProfilesResource } from '../../../../src/resources/account/social-profiles.js';
 import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('SocialProfilesResource', () => {
   it('get calls GET /credential/{id}', async () => {
@@ -97,5 +98,39 @@ describe('SocialProfilesResource', () => {
     await profiles.listTargetingPresets('cred1', params);
 
     expect(http.get).toHaveBeenCalledWith('/credential/cred1/targeting-presets', params);
+  });
+});
+
+describe('account.socialProfiles at the fetch boundary', () => {
+  const API = 'https://api.oktopost.com/v2';
+  // QueryCredentials.php:34-44 selects the list columns; with includeIsAdvocateAttached,
+  // loadAllData (:91-116) adds IsAdvocateAttached as a boolean to each row.
+  const row = {
+    Id: '003000000000001',
+    Created: '2026-11-01 09:00:00',
+    Name: 'Oktopost',
+    DisplayName: 'Oktopost',
+    Status: 'valid',
+    Network: 'LinkedIn',
+    ImageLink: 'https://media.example.com/logo.png',
+    NetworkUsername: 'oktopost',
+    NativePostsEnabled: 0,
+  };
+
+  it('list asks for IsAdvocateAttached and returns it on each profile', async () => {
+    // CredentialController.php:88-99 reads the flag with (bool), so it is sent as 1.
+    const items = [
+      { ...row, IsAdvocateAttached: true },
+      { ...row, Id: '003000000000002', IsAdvocateAttached: false },
+    ];
+    const api = createFakeApi([{ Result: true, Items: items, Total: 2 }]);
+
+    const page = await api.client.account.socialProfiles.list({ includeIsAdvocateAttached: 1 });
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/credential?includeIsAdvocateAttached=1` },
+    ]);
+    expect(page.Items.map((profile) => profile.IsAdvocateAttached)).toEqual([true, false]);
+    expect(page).toEqual({ Result: true, Items: items, Total: 2 });
   });
 });

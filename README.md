@@ -70,6 +70,14 @@ The SDK mirrors the Oktopost API documentation structure:
 
 > Note: `client.publishing.media` and `client.publishing.uploads` are deprecated aliases of `client.media.media` and `client.media.uploads`. Prefer the `client.media` namespace.
 
+## API Coverage
+
+The SDK covers the [Oktopost REST API](https://developers.oktopost.com/docs/rest) as documented up to version 2.23.1, with the CRM integrations and webhooks APIs. Not covered:
+
+- **Partner and browser APIs, left out on purpose.** Social Authorization (`/v2/social-authorization`) and SSO login tokens (`/v2/auth-token`) need an application Oktopost has authorized; call them through `client.getHttpClient()`. The reseller accounts API (`reseller.oktopost.com`), SCIM provisioning (`/scim/v2`) and the conversion pixel (`okt.to`) run on other hosts.
+- **`postlogId` on `inbox.comments.list()`, left out on purpose.** The API ignores it; use `inbox.comments.listByPostlog()`.
+- **Undocumented endpoints, left out on purpose.** The API answers routes its docs do not list: internal and partner ones (`/v2/apply`, `/v2/credits`, `/v2/looker`, `/v2/mcp-feedback`, `/v2/ping`, `/v2/post-console`, `/v2/raw-export`, `/v2/zapier`, `/v2/media-validate`, `/v2/social-listening-pipeline`, `/v2/webhook-payload`), single-item reads (`GET /v2/cname/:id`, `GET /v2/stream/:id`, `GET /v2/workflow-item/:entityId`), and older routes: `/v2/campaign/:id/messages` and `/posts`, which lead to the message and post lists, and `/v2/campaign/:id/conversions`, `/v2/boardlogin` and `/v2/boardviews`, which lead to no v2 controller.
+
 ## Pagination
 
 Three ways to handle paginated endpoints:

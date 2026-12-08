@@ -268,3 +268,70 @@ describe('calendar.customEvents single events at the fetch boundary', () => {
     expect(event).toEqual(filled);
   });
 });
+
+describe('calendar.get at the fetch boundary', () => {
+  const API = 'https://api.oktopost.com/v2';
+  // CalendarController.php:83-85 answers ObjectsCollection::toArray(): every collection, empty when
+  // no post matches (ObjectsCollection.php:25-38).
+  const nothing = {
+    Result: true,
+    Posts: [],
+    Messages: [],
+    FirstComments: [],
+    Media: [],
+    Campaigns: [],
+    Credentials: [],
+    Postlogs: [],
+    CommentLogs: [],
+    CustomEvents: [],
+  };
+
+  it('sends the filters as the JSON text the docs example posts', async () => {
+    const api = createFakeApi([nothing]);
+
+    const result = await api.client.publishing.calendar.get({
+      fromDate: '2018-02-01',
+      toDate: '2018-02-20',
+      filters: { campaigns: ['002000000000001'] },
+    });
+
+    expect(api.requests[0].method).toBe('POST');
+    expect(api.requests[0].url).toBe(`${API}/calendar`);
+    expect([...new URLSearchParams(api.requests[0].body)]).toEqual([
+      ['fromDate', '2018-02-01'],
+      ['toDate', '2018-02-20'],
+      ['filters', '{"campaigns":["002000000000001"]}'],
+    ]);
+    expect(result).toEqual(nothing);
+  });
+
+  it('sends the tag, team, first comment, promotion and archive filters under the names the API reads', async () => {
+    // CalendarController.php:18-39 reads campaignTags, messageTags and teams as id lists,
+    // hasFirstComment as true/false/absent, promotion as a list and showArchived as a flag. Tags are
+    // 0AF ids and teams 025 ids (ObjectIds.php:125,161).
+    const api = createFakeApi([nothing]);
+
+    await api.client.publishing.calendar.get({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+      filters: {
+        campaignTags: ['0AF000000000001'],
+        messageTags: ['0AF000000000002'],
+        teams: ['025000000000001'],
+        hasFirstComment: false,
+        promotion: ['promoted', 'organic'],
+        showArchived: true,
+      },
+    });
+
+    const filters = new URLSearchParams(api.requests[0].body).get('filters');
+    expect(JSON.parse(filters ?? '')).toEqual({
+      campaignTags: ['0AF000000000001'],
+      messageTags: ['0AF000000000002'],
+      teams: ['025000000000001'],
+      hasFirstComment: false,
+      promotion: ['promoted', 'organic'],
+      showArchived: true,
+    });
+  });
+});

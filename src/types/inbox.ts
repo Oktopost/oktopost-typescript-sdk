@@ -160,6 +160,11 @@ export interface ConversationListParams {
   type?: string;
   status?: string;
   network?: string;
+  /**
+   * ISO 639 language codes separated by commas, such as `en,de`; `und` for conversations with no
+   * detected language. An unknown code is a 400.
+   */
+  language?: string;
   assignee_id?: string;
   tag?: string;
   q?: string;

@@ -7,6 +7,7 @@ import type {
   MediaListItem,
   MediaListParams,
   CreateMediaParams,
+  UpdateMediaParams,
 } from '../../types/publishing.js';
 
 export class MediaResource extends BaseResource {
@@ -37,6 +38,17 @@ export class MediaResource extends BaseResource {
     return this.field<{ Media: MediaItem }>(
       'POST',
       path`/media`,
+      'Media',
+      { body: params },
+      options,
+    );
+  }
+
+  /** Moves the media to a folder, or to the root with `folderId: ''`. */
+  async update(id: string, params: UpdateMediaParams, options?: CallOptions): Promise<MediaItem> {
+    return this.field<{ Media: MediaItem }>(
+      'POST',
+      path`/media/${id}`,
       'Media',
       { body: params },
       options,

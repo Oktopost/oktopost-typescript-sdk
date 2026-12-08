@@ -227,3 +227,23 @@ describe('conversations.getTimeline at the fetch boundary', () => {
     expectTypeOf(result).toEqualTypeOf<ConversationTimeline>();
   });
 });
+
+describe('conversations.list at the fetch boundary', () => {
+  it('sends the language filter as the comma list the API splits', async () => {
+    // ConversationController.php:95-110 splits language on commas and refuses an unknown code;
+    // `und` is a known one (LanguageCode.php:213). indexAction answers Conversations with Total and
+    // the mapped Items (:166-173), none here.
+    const api = createFakeApi([{ Result: true, Conversations: { Total: 0, Items: [] } }]);
+
+    const result = await api.client.inbox.conversations.list({
+      status: 'open',
+      language: 'en,und',
+    });
+
+    expect(api.requests[0].method).toBe('GET');
+    expect(api.requests[0].url).toBe(
+      'https://api.oktopost.com/v2/conversation?status=open&language=en%2Cund',
+    );
+    expect(result).toEqual({ Items: [], Total: 0 });
+  });
+});

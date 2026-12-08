@@ -61,13 +61,19 @@ export interface UserListParams extends Omit<PaginationParams, '_order'> {
   _order?: UserOrder;
 }
 
+export type UserLanguage = 'de' | 'en' | 'es' | 'fr' | 'ja' | 'nl' | 'pt';
+
 export interface CreateUserParams {
   firstName: string;
   lastName: string;
   email: string;
-  password: string;
-  role: UserRole;
-  timezone: string;
+  /** 1 to 31 characters, within the account's password policy. Without it the API sets a random one. */
+  password?: string;
+  /** A built-in role, or the id of a custom role (`020…`). `owner` and `approver` are refused. */
+  role: UserRole | `020${string}`;
+  /** An IANA time zone name, such as `America/New_York`. */
+  timezone?: string;
+  language?: UserLanguage;
 }
 
 export interface UpdateUserParams {
@@ -75,7 +81,9 @@ export interface UpdateUserParams {
   lastName?: string;
   email?: string;
   password?: string;
+  /** An IANA time zone name, such as `America/New_York`. */
   timezone?: string;
+  language?: UserLanguage;
 }
 
 export interface Team {
@@ -119,11 +127,18 @@ export interface SocialProfile {
    * see.
    */
   Teams?: Array<{ Id: string; Name: string }>;
+  /**
+   * Only from `list()` with `includeIsAdvocateAttached: 1`: whether one or more advocates have the
+   * profile connected, validly or not.
+   */
+  IsAdvocateAttached?: boolean;
 }
 
 export interface SocialProfileListParams {
   network?: string;
   includeInvalid?: 0 | 1;
+  /** Adds `IsAdvocateAttached` to each profile. Not in the API docs. */
+  includeIsAdvocateAttached?: 0 | 1;
   _page?: number;
   /** Defaults to 25. */
   _count?: 25 | 50 | 100;

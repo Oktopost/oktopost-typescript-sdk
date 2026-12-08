@@ -130,7 +130,15 @@ export interface CampaignListParams extends Omit<PaginationParams, '_count' | '_
   _count?: number;
   _order?: CampaignOrder;
   q?: string;
-  status?: CampaignStatus;
+  /**
+   * One status, or several separated by commas without spaces, such as `archived,paused`. Without
+   * it the API lists every status but `archived`.
+   */
+  status?:
+    | CampaignStatus
+    | `${CampaignStatus},${CampaignStatus}`
+    | `${CampaignStatus},${CampaignStatus},${CampaignStatus}`
+    | `${CampaignStatus},${CampaignStatus},${CampaignStatus},${CampaignStatus}`;
   withTags?: 0 | 1;
 }
 
@@ -253,8 +261,18 @@ export interface CreateMessageParams {
   linkTitle?: string;
   description?: string;
   imageUrl?: string;
+  /**
+   * Tag ids separated by commas; `''` for no tags. Without `tagIds` and `tags` the message takes
+   * its campaign's tags.
+   */
   tagIds?: string;
+  /**
+   * Tag names, up to 100 of up to 64 characters; the API creates the ones it does not know. Send
+   * either `tags` or `tagIds`: both non-empty is a 400.
+   */
+  tags?: string[];
   media?: string;
+  /** The title of a YouTube video. */
   title?: string;
 }
 
@@ -264,6 +282,17 @@ export interface UpdateMessageParams {
   linkTitle?: string;
   description?: string;
   imageUrl?: string;
+  /** Media ids separated by commas, replacing the message's media; `''` removes them all. */
+  media?: string;
+  /** The title of a YouTube video; ignored on other networks. */
+  title?: string;
+  /** Tag ids separated by commas, replacing the message's tags; `''` removes them all. */
+  tagIds?: string;
+  /**
+   * Tag names replacing the message's tags. Send either `tags` or `tagIds`: both non-empty is a
+   * 400. An empty list sends nothing, so use `tagIds: ''` to remove the tags.
+   */
+  tags?: string[];
 }
 
 export interface PostStats {
@@ -330,11 +359,33 @@ export interface Post {
   /** Only from `get()` with `stats: 1`. */
   Stats?: PostStats;
   /**
-   * Only from `get()` with `postlogs: 1`, or `list()` with `withPostlogs=1`, which `PostListParams`
-   * does not type: the post's sends, successful and failed.
+   * Only from `get()` with `postlogs: 1`, or `list()` with `withPostlogs`: the post's sends,
+   * successful and failed. `list()` leaves it out on a post with none.
    */
   Postlogs?: Postlog[];
   FirstComment?: FirstComment;
+  /**
+   * Only from `list()` with `withCampaigns`, and only for the 15 most recently created campaigns
+   * of a page: the API attaches no more, so the posts of the other campaigns come without it.
+   */
+  Campaign?: CampaignListItem;
+  /**
+   * Only from `list()` with `withMessages`, and only for 25 of the messages of a page, in no set
+   * order: the API attaches no more, so the posts of the other messages come without it.
+   */
+  Message?: MessageListItem;
+  /** The ids of the post's messages. Not from `list()`. */
+  MessageIds?: string[];
+  /** The YouTube playlist ids the video goes into, or `null`. Not from `list({ ids })`. */
+  Playlists?: string[] | null;
+  /** The application the post was made in, or `null`. Not from `list({ ids })`. */
+  SourceApplication?: string | null;
+  /** The story the post shares, or `null`. Not from `list({ ids })`. */
+  StoryId?: string | null;
+  /** Instagram only; `null` when not set. Not from `list({ ids })`. */
+  ShareToInstagramFeed?: boolean | 0 | 1 | null;
+  /** Instagram only; `null` when not set. Not from `list({ ids })`. */
+  ShareAsInstagramStory?: boolean | 0 | 1 | null;
 }
 
 /**
@@ -360,6 +411,14 @@ export interface PostListParams extends Omit<PaginationParams, '_count' | '_orde
   source?: Exclude<PostSource, 'Embedded' | 'Native'>;
   before?: string;
   after?: string;
+  /** Adds `Postlogs` to each post that has sends. */
+  withPostlogs?: boolean | 0 | 1;
+  /** Adds `Message` to the posts of up to 25 of the page's messages; see `Post.Message`. */
+  withMessages?: boolean | 0 | 1;
+  /** Adds `Campaign` to the posts of up to 15 of the page's campaigns; see `Post.Campaign`. */
+  withCampaigns?: boolean | 0 | 1;
+  /** With `withMessages` or `withCampaigns`, adds `Tags` to each `Message` or `Campaign`. */
+  withTags?: boolean | 0 | 1;
 }
 
 export interface PostGetParams {
@@ -510,6 +569,13 @@ export interface MediaListParams extends Omit<PaginationParams, '_count' | '_ord
 
 export interface CreateMediaParams {
   resource: string;
+  /** The folder to put the media in; `''` or none for the root. */
+  folderId?: string;
+}
+
+export interface UpdateMediaParams {
+  /** The folder to move the media to; `''` moves it to the root. */
+  folderId: string;
 }
 
 export interface Upload {
@@ -533,6 +599,11 @@ export interface UploadListParams extends Omit<PaginationParams, '_count' | '_or
   /** 1 to 100; defaults to 25. */
   _count?: number;
   status?: UploadStatus;
+  /**
+   * The source URL as the upload was created with it, not encoded: the SDK escapes its `%` and `+`,
+   * since the API decodes it twice. The API answers 400 to a URL over 2000 bytes in UTF-8, each
+   * `%` and `+` counting three.
+   */
   source?: string;
 }
 
@@ -560,12 +631,23 @@ export interface CalendarParams {
 
 export interface CalendarFilters {
   campaigns?: string[];
+  /** Tag ids: the posts of campaigns with one of these tags. */
+  campaignTags?: string[];
   credentials?: string[];
   messages?: string[];
+  /** Tag ids: the posts of messages with one of these tags. */
+  messageTags?: string[];
   networks?: string[];
   postSources?: string[];
   statuses?: string[];
+  /** Team ids: the posts of campaigns in one of these teams. */
+  teams?: string[];
   users?: string[];
+  /** `true` for posts with a first comment only, `false` for posts without one. */
+  hasFirstComment?: boolean;
+  promotion?: Array<'promoted' | 'organic' | 'unknown'>;
+  /** Includes the posts of archived campaigns. */
+  showArchived?: boolean;
 }
 
 export interface CalendarCampaign {
@@ -608,6 +690,8 @@ export interface CalendarMessage {
   Subject: string;
   Type: string;
   Url: string;
+  /** Only on a poll message. */
+  PollData?: Record<string, unknown>;
 }
 
 export interface CalendarPost {
@@ -624,15 +708,85 @@ export interface CalendarPost {
   Status: string;
   ApproveStatus: string;
   TotalCount: number;
+  /** The ids of the post's messages, in their order. */
+  MessageIds: string[];
+  /** The post's first comment, a key of `FirstComments`, or `null` when it has none. */
+  FirstCommentId: string | null;
+  /** Only while the post waits for approval, or its approval has expired. */
+  WorkflowId?: string;
 }
 
+/** A send of a post: one per profile the post went to. */
+export interface CalendarPostlog {
+  Id: string;
+  CredentialId: string;
+  PostId: string;
+  MessageId: string;
+  Status: string;
+  RemoteUrl: string;
+  PublishedDate: string | null;
+  /** Only for a poll message. */
+  PollData?: Record<string, unknown>;
+}
+
+export interface CalendarFirstComment {
+  Id: string;
+  Enabled: number;
+  Network: string;
+  Status: string;
+  ScheduledAt: string;
+  Text: string | null;
+  CampaignId: string | null;
+  LinkTitle: string | null;
+  LinkUrl: string | null;
+  ImageUrl: string | null;
+  /** Keys of `Media`. */
+  MediaIds: string[];
+}
+
+/** A send of a first comment that succeeded or failed. */
+export interface CalendarCommentLog {
+  Id: string;
+  CommentId: string;
+  PostId: string;
+  PostlogId: string;
+  CredentialId: string | null;
+  Network: string;
+  Status: 'success' | 'error';
+  RemoteId: string | null;
+  PublishedDate: string | null;
+}
+
+export interface CalendarMedia {
+  Id: string;
+  Status: string;
+  Resource: string;
+  Name: string;
+  VideoPreview: string | null;
+  /** Cut to 300 characters, ending with `...`. */
+  Description: string;
+  Type: string;
+  StorageId: string | null;
+  /** The URL of the image's thumbnail, when the storage has one. */
+  Thumbnail?: string;
+}
+
+/**
+ * The maps are keyed by id, and come as `[]` when empty, which reads as an empty map except for
+ * `Array.isArray()` and `length`.
+ */
 export interface CalendarResponse {
   Result: boolean;
   Campaigns: Record<string, CalendarCampaign>;
   Credentials: Record<string, CalendarCredential>;
-  Media: unknown[];
+  Media: Record<string, CalendarMedia>;
   Messages: Record<string, CalendarMessage>;
   Posts: Record<string, CalendarPost>;
+  /** The posts' sends. */
+  Postlogs: CalendarPostlog[];
+  FirstComments: Record<string, CalendarFirstComment>;
+  /** The first comments' sends, oldest first. */
+  CommentLogs: CalendarCommentLog[];
   CustomEvents: CustomCalendarEvent[];
 }
 

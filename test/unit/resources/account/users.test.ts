@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { UsersResource } from '../../../../src/resources/account/users.js';
 import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('UsersResource', () => {
   it('get calls GET /user/{id}', async () => {
@@ -119,5 +120,103 @@ describe('UsersResource', () => {
 
     expect(http.delete).toHaveBeenCalledWith('/user/00A001');
     expect(result.Result).toBe(true);
+  });
+});
+
+const API = 'https://api.oktopost.com/v2';
+
+function form(body: string | undefined): Record<string, string> {
+  return Object.fromEntries(new URLSearchParams(body));
+}
+
+// UserController.php:139 answers with getData($user): User::getData (User.php:194-218) with
+// Timezone and Language (UserController.php:69-78).
+const createdUser = {
+  Id: '00A000000000002',
+  Created: '2026-12-01 09:00:00',
+  Modified: '2026-12-01 09:00:00',
+  Status: 'active',
+  Name: 'Jane Smith',
+  FirstName: 'Jane',
+  LastName: 'Smith',
+  Email: 'jane.smith@example.com',
+  Gender: null,
+  PictureUrl: '',
+  LastLogin: '',
+  LastBoardLogin: '',
+  HasBrowserExtension: '',
+  LinkedInId: '',
+  LinkedInName: '',
+  LinkedInImageUrl: '',
+  TwitterId: '',
+  TwitterName: '',
+  TwitterImageUrl: '',
+  FacebookId: '',
+  FacebookName: '',
+  FacebookImageUrl: '',
+  PrimaryAccountId: null,
+  Timezone: 'America/New_York',
+  Language: 'en',
+};
+
+describe('account.users at the fetch boundary', () => {
+  it('create sends the docs example as written', async () => {
+    // UserController.php:33-39 (names, email, password), 20-31 (role), 55-66 (timezone).
+    const api = createFakeApi([{ Result: true, User: createdUser }]);
+
+    const user = await api.client.account.users.create({
+      firstName: 'Jane',
+      lastName: 'Smith',
+      email: 'jane.smith@example.com',
+      password: '123456',
+      role: 'admin',
+      timezone: 'America/New_York',
+    });
+
+    expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/user` }]);
+    expect(form(api.requests[0].body)).toEqual({
+      firstName: 'Jane',
+      lastName: 'Smith',
+      email: 'jane.smith@example.com',
+      password: '123456',
+      role: 'admin',
+      timezone: 'America/New_York',
+    });
+    expect(user).toEqual(createdUser);
+  });
+
+  it('create takes a custom role id and a language, and leaves out password and time zone', async () => {
+    // UserController.php:38 and User.php:815-818 give a user sent without a password a random
+    // one; :20-22 reads a role id (Id020.php: a built-in role or a 020 id); :41-53 the language.
+    const api = createFakeApi([{ Result: true, User: { ...createdUser, Language: 'de' } }]);
+
+    const user = await api.client.account.users.create({
+      firstName: 'Jane',
+      lastName: 'Smith',
+      email: 'jane.smith@example.com',
+      role: '020000000000001',
+      language: 'de',
+    });
+
+    expect(form(api.requests[0].body)).toEqual({
+      firstName: 'Jane',
+      lastName: 'Smith',
+      email: 'jane.smith@example.com',
+      role: '020000000000001',
+      language: 'de',
+    });
+    expect(user.Language).toBe('de');
+  });
+
+  it('update sends the language', async () => {
+    // UserController.php:142-170 reads the same fields as create, without the role.
+    const api = createFakeApi([{ Result: true, User: { ...createdUser, Language: 'fr' } }]);
+
+    const user = await api.client.account.users.update('00A000000000002', { language: 'fr' });
+
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/user/00A000000000002`, body: 'language=fr' },
+    ]);
+    expect(user.Language).toBe('fr');
   });
 });

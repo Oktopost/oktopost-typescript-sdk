@@ -12,7 +12,7 @@ import type {
   UpdateMessageParams,
 } from '../../types/publishing.js';
 
-type SentMessageListItem = Omit<MessageListItem, 'AltTexts'> & { AltTexts: string | null };
+export type SentMessageListItem = Omit<MessageListItem, 'AltTexts'> & { AltTexts: string | null };
 
 // The list sends the stored column. `get()` sends Message::getAltTexts(), which reads a value that
 // is empty or not valid JSON as no alt texts; list rows are read by the same rule.
@@ -28,7 +28,7 @@ function parseAltTexts(stored: string | null): string[] {
   }
 }
 
-function toMessageListItem(message: SentMessageListItem): MessageListItem {
+export function toMessageListItem(message: SentMessageListItem): MessageListItem {
   return { ...message, AltTexts: parseAltTexts(message.AltTexts) };
 }
 

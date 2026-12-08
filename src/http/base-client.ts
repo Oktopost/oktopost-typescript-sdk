@@ -12,6 +12,7 @@ import {
   type TransportConfig,
 } from './config.js';
 import { describeValue, isDate } from './describe-value.js';
+import { LONE_SURROGATE } from './path.js';
 import {
   OktopostError,
   OktopostAbortError,
@@ -366,7 +367,8 @@ function appendParams(target: URLSearchParams, params: object, request: string):
         throw unsendableError(path, request, value);
       }
       for (const [childKey, childValue] of Object.entries(value)) {
-        append(`${key}[${childKey}]`, childValue, `${path}.${childKey}`);
+        const sentKey = sendableKey(childKey, path, request);
+        append(`${key}[${sentKey}]`, childValue, `${path}.${childKey}`);
       }
       return;
     }
@@ -380,8 +382,15 @@ function appendParams(target: URLSearchParams, params: object, request: string):
     throw unsendableError('params', request, params);
   }
   for (const [key, value] of Object.entries(params)) {
-    append(key, value, `params.${key}`);
+    append(sendableKey(key, 'params', request), value, `params.${key}`);
   }
+}
+
+function sendableKey(key: string, path: string, request: string): string {
+  if (LONE_SURROGATE.test(key)) {
+    throw unsendableError(`a key of ${path}`, request, key);
+  }
+  return key;
 }
 
 function isPlainObject(value: object): boolean {
@@ -393,9 +402,10 @@ function isPlainObject(value: object): boolean {
   );
 }
 
+/** A lone surrogate is not sendable: `URLSearchParams` would send U+FFFD in its place. */
 function isSendableScalar(value: unknown): boolean {
   return (
-    typeof value === 'string' ||
+    (typeof value === 'string' && !LONE_SURROGATE.test(value)) ||
     typeof value === 'boolean' ||
     typeof value === 'bigint' ||
     (typeof value === 'number' && Number.isFinite(value))
@@ -403,6 +413,12 @@ function isSendableScalar(value: unknown): boolean {
 }
 
 function unsendableError(path: string, request: string, value: unknown): OktopostError {
+  if (typeof value === 'string') {
+    return new OktopostError(
+      `Cannot send ${path} of ${request}, which is ${describeValue(value)}, a string with a lone ` +
+        'surrogate: pass well-formed Unicode',
+    );
+  }
   const remedy = isDate(value)
     ? "pass the date string or Unix time the parameter's type names"
     : typeof value === 'number'

@@ -52,7 +52,11 @@ export type Network =
   | 'YouTube'
   | 'Youtube'
   | 'WeChat'
-  | 'Xing';
+  | 'Xing'
+  | 'TikTok'
+  | 'Threads'
+  | 'Bluesky'
+  | 'WhatsApp';
 
 export type CampaignStatus = 'active' | 'paused' | 'archived' | 'complete';
 

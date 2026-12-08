@@ -98,6 +98,11 @@ const ID_IN_PATH: Array<[method: string, call: IdCall, request: string]> = [
     (c, id) => c.advocacy.advocates.delete(id, 'BRD000000000001'),
     `DELETE /advocate/${SEGMENT}?boardId=BRD000000000001`,
   ],
+  [
+    'advocacy.advocates.update',
+    (c, id) => c.advocacy.advocates.update(id, { boardId: 'BRD000000000001', role: 'champion' }),
+    `POST /advocate/${SEGMENT}`,
+  ],
   ['advocacy.boards.get', (c, id) => c.advocacy.boards.get(id), `GET /board/${SEGMENT}`],
   ['advocacy.stories.get', (c, id) => c.advocacy.stories.get(id), `GET /story/${SEGMENT}`],
   [
@@ -279,6 +284,11 @@ const ID_IN_PATH: Array<[method: string, call: IdCall, request: string]> = [
   ],
   ['media.media.get', (c, id) => c.media.media.get(id), `GET /media/${SEGMENT}`],
   ['media.media.delete', (c, id) => c.media.media.delete(id), `DELETE /media/${SEGMENT}`],
+  [
+    'media.media.update',
+    (c, id) => c.media.media.update(id, { folderId: '' }),
+    `POST /media/${SEGMENT}`,
+  ],
   ['media.uploads.get', (c, id) => c.media.uploads.get(id), `GET /upload/${SEGMENT}`],
   [
     'media.uploads.validateVideo',
@@ -392,6 +402,12 @@ const ID_IN_QUERY: Array<[method: string, call: IdCall, request: string, argumen
     (c, id) => c.publishing.postLog.listByPost(id),
     'GET /postlog?postId=',
     'postId',
+  ],
+  [
+    'advocacy.advocates.listCustomFields',
+    (c, id) => c.advocacy.advocates.listCustomFields(id),
+    'GET /advocate/custom-fields?boardId=',
+    'boardId',
   ],
 ];
 

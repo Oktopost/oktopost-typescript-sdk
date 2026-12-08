@@ -7,11 +7,15 @@
 import { expectTypeOf } from 'vitest';
 import type {
   Cname,
+  CreateUserParams,
   NotificationSettings,
   SocialProfile,
+  SocialProfileListParams,
   TargetingPreset,
   UpdateNotificationParams,
+  UpdateUserParams,
   User,
+  UserLanguage,
   UserListItem,
 } from '../../src/types/account.js';
 
@@ -72,6 +76,28 @@ const created: User = {
   void row;
 }
 
+// A user can be created without a password or a time zone, and with a custom role's id
+// (UserController.php:20-39,55-67,110-140; User.php:815-818 sets a random password).
+{
+  const minimal: CreateUserParams = {
+    firstName: 'Ann',
+    lastName: 'Lee',
+    email: 'ann@example.com',
+    role: 'publisher',
+  };
+  const customRole: CreateUserParams = { ...minimal, role: '020000000000001', language: 'de' };
+  // @ts-expect-error - the account already has its owner (UserController.php:24-28)
+  const owner: CreateUserParams = { ...minimal, role: 'owner' };
+  // @ts-expect-error - approver is refused too (UserController.php:120)
+  const approver: CreateUserParams = { ...minimal, role: 'approver' };
+  // @ts-expect-error - not one of Language::getAll() (UserController.php:43)
+  const klingon: UpdateUserParams = { language: 'tlh' };
+  // Language.php:13-19.
+  const languages: UserLanguage[] = ['de', 'en', 'es', 'fr', 'ja', 'nl', 'pt'];
+
+  void [minimal, customRole, owner, approver, klingon, languages];
+}
+
 // Social profiles
 // CredentialMapper.php:15-23.
 const fetched: SocialProfile = {
@@ -103,6 +129,15 @@ const fetched: SocialProfile = {
   };
 
   void [fetched, row];
+}
+
+// includeIsAdvocateAttached adds a boolean to each list row (QueryCredentials.php:92-111)
+{
+  const params: SocialProfileListParams = { includeIsAdvocateAttached: 1 };
+  const attached: SocialProfile = { ...fetched, IsAdvocateAttached: false };
+
+  expectTypeOf<SocialProfile['IsAdvocateAttached']>().toEqualTypeOf<boolean | undefined>();
+  void [params, attached];
 }
 
 // Targeting presets

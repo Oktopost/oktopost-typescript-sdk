@@ -282,3 +282,91 @@ describe('a value the encoder cannot send', () => {
     );
   });
 });
+
+describe('a string with a lone surrogate', () => {
+  const malformed = 'a string with a lone surrogate: pass well-formed Unicode';
+
+  it('rejects one in a query parameter before anything is sent', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const conversations = new ConversationsResource(client);
+
+    await expect(conversations.list({ q: 'launch \ud83c' })).rejects.toThrow(
+      `Cannot send params.q of GET /conversation, which is "launch \\ud83c", ${malformed}`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects one nested in a query parameter', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const advocates = new AdvocatesResource(client);
+
+    const sent = advocates.list({
+      boardId: '0BD000000000001',
+      customFields: { '0CF000000000001': ['0CO000000000001', '\udc00'] },
+    });
+
+    await expect(sent).rejects.toThrow(OktopostError);
+    await expect(sent).rejects.toThrow(
+      `Cannot send params.customFields.0CF000000000001[1] of GET /advocate, which is "\\udc00", ${malformed}`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects one in a body parameter and nested in one', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const events = new CalendarCustomEventsResource(client);
+
+    await expect(events.create({ title: 'Launch \udfff', startDate: 1 })).rejects.toThrow(
+      `Cannot send params.title of POST /calendar/custom-events, which is "Launch \\udfff", ${malformed}`,
+    );
+    await expect(
+      events.create({ title: 'Launch', startDate: 1, campaignIds: ['003000000000001', '\ud800'] }),
+    ).rejects.toThrow(
+      `Cannot send params.campaignIds[1] of POST /calendar/custom-events, which is "\\ud800", ${malformed}`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects one in an object nested in a list in the body, and in a key', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const advocates = new AdvocatesResource(client);
+
+    await expect(
+      advocates.bulkUpdate({
+        boardId: '0BD000000000001',
+        users: [{ userId: '00A000000000001', customFields: { '0CF000000000001': 'Sales\ud83c' } }],
+      }),
+    ).rejects.toThrow(
+      `Cannot send params.users[0].customFields.0CF000000000001 of POST /advocate/bulk-update, which is "Sales\\ud83c", ${malformed}`,
+    );
+    await expect(
+      advocates.update('00A000000000001', {
+        boardId: '0BD000000000001',
+        customFields: { '0CF\ud800': '0CO000000000001' },
+      }),
+    ).rejects.toThrow(
+      `Cannot send a key of params.customFields of POST /advocate/00A000000000001, which is "0CF\\ud800", ${malformed}`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('sends a surrogate pair, such as an emoji, as it is in the query and in the body', async () => {
+    const query = createClientWithFetch();
+    const body = createClientWithFetch();
+
+    await new AdvocatesResource(query.client).list({ q: 'Jane 🎬' });
+    await new CalendarCustomEventsResource(body.client).create({
+      title: 'Launch 🎬',
+      startDate: 1,
+      campaignIds: ['🎬'],
+    });
+
+    expect(query.fetch.mock.calls[0][0]).toBe(
+      'https://api.oktopost.com/v2/advocate?q=Jane+%F0%9F%8E%AC',
+    );
+    expect(requestBody(body.fetch).toString()).toBe(
+      'title=Launch+%F0%9F%8E%AC&startDate=1&campaignIds%5B%5D=%F0%9F%8E%AC',
+    );
+    expect(requestBody(body.fetch).get('title')).toBe('Launch 🎬');
+  });
+});

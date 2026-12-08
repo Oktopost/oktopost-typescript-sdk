@@ -6,12 +6,23 @@
 // fails the typecheck.
 import { expectTypeOf } from 'vitest';
 import type {
+  Advocate,
   AdvocateCustomField,
+  AdvocateCustomFieldAnswer,
+  AdvocateListAllParams,
   AdvocateListItem,
+  AdvocateListParams,
+  AdvocateShareAmountOperator,
+  BulkUpdateAdvocateEntry,
+  BulkUpdateAdvocatesParams,
+  BulkUpdateAdvocatesResponse,
   Board,
   BoardConfig,
+  CreateNormalStoryParams,
   Story,
+  StoryListParams,
   Topic,
+  UpdateAdvocateParams,
 } from '../../src/types/advocacy.js';
 
 // Advocates
@@ -60,6 +71,215 @@ const withoutBoard: AdvocateListItem = {
   const shares: number = withoutBoard.Shares;
 
   void [withoutBoard, onBoard, unchecked, checked, shares];
+}
+
+// Get and update with a board list every custom field of the board, each with the advocate's
+// option or none (AdvocateModule.php:434-446, CustomField.php:58-78).
+{
+  const answered: AdvocateCustomFieldAnswer = {
+    FieldId: '0CF000000000001',
+    FieldName: 'Region',
+    IsRequired: true,
+    Options: [{ ID: '0CO000000000002', Value: 'EMEA' }],
+  };
+  const empty: AdvocateCustomFieldAnswer = { ...answered, IsRequired: false, Options: [] };
+
+  expectTypeOf<Advocate['CustomFields']>().toEqualTypeOf<AdvocateCustomFieldAnswer[] | undefined>();
+  void [answered, empty];
+}
+
+// An advocate from get without a board: User::getBoardRelatedData (User.php:1144-1160) with the
+// time zone, profiles and active boards (AdvocateModule.php:88-103, BoardModule.php:99-108).
+const advocate: Advocate = {
+  Id: '00A000000000001',
+  Created: '2026-01-10 09:00:00',
+  Modified: '2026-06-01 09:00:00',
+  Status: 'valid',
+  Name: 'Jane Smith',
+  FirstName: 'Jane',
+  LastName: 'Smith',
+  Email: 'jane@example.com',
+  PictureUrl: null,
+  LastBoardLogin: '2026-06-01 08:00:00',
+  Timezone: 'Europe/London',
+  Profiles: [],
+  Boards: [{ Id: '0BD000000000001', Name: 'Employees' }],
+};
+
+// With a board, and from update: topics, latest share, leaderboard, custom fields and agent
+// (AdvocateModule.php:105-113,434-446, AdvocateTopicsModule.php:80-94).
+{
+  // A board with leaderboards on: one rank per leaderboard (AdvocateModule.php:161-206).
+  const onBoard: Advocate = {
+    ...advocate,
+    Topics: [{ Id: '0TO000000000001', Name: 'Product' }],
+    LatestShares: [],
+    Leaderboard: [
+      {
+        Id: '0LB000000000001',
+        Name: 'Monthly',
+        Period: 'monthly',
+        Points: 40,
+        Rank: 2,
+        TotalRanks: 12,
+      },
+    ],
+    CustomFields: [],
+    // Agent::toArray (Agent.php:13-51) with the advocate's settings (AdvocateModule.php:269-286).
+    Agent: {
+      ID: '0AG000000000001',
+      Created: '2026-05-01 09:00:00',
+      Modified: '2026-05-01 09:00:00',
+      AccountID: '001000000000001',
+      Type: 'advocacyAgent',
+      Status: 'active',
+      Name: 'Sharing assistant',
+      BrandGuidelinesID: null,
+      Settings: null,
+      BoardIDs: ['0BD000000000001'],
+      AdvocateBoardAgentSettings: null,
+    },
+  };
+  // Without leaderboards: the ClickHouse ranks send [] for a score with no data (:118-159), the
+  // older ones null (:208-267).
+  const clickhouse: Advocate = {
+    ...onBoard,
+    Leaderboard: { share: { Rank: 3, TotalRanks: 12, Metric: 7 }, click: [] },
+    Agent: null,
+  };
+  const noActivity: Advocate = { ...onBoard, Leaderboard: { share: [], click: [] } };
+  const legacy: Advocate = { ...onBoard, Leaderboard: { share: null, click: null } };
+
+  // @ts-expect-error - the API sends the boards as Boards, never BoardIds
+  const boardIds = advocate.BoardIds;
+  const topicNames: string[] = (onBoard.Topics ?? []).map((topic) => topic.Name);
+  // Each kind of leaderboard needs a check before its fields are read.
+  // @ts-expect-error - a list of leaderboards has no share
+  const unchecked = clickhouse.Leaderboard?.share;
+  const share =
+    clickhouse.Leaderboard && !Array.isArray(clickhouse.Leaderboard)
+      ? clickhouse.Leaderboard.share
+      : null;
+
+  void [clickhouse, noActivity, legacy, boardIds, topicNames, unchecked, share];
+}
+
+// An update needs a role or custom fields: with neither the API answers 400
+// (AdvocateController.php:763-822, 542-627).
+{
+  const role: UpdateAdvocateParams = { boardId: 'brd000000000001', role: 'contributor' };
+  const fields: UpdateAdvocateParams = {
+    boardId: 'brd000000000001',
+    customFields: { '0CF000000000001': '0CO000000000002', '0CF000000000002': '' },
+  };
+  // @ts-expect-error - neither role nor customFields
+  const nothing: UpdateAdvocateParams = { boardId: 'brd000000000001' };
+  // @ts-expect-error - the same for an entry of a bulk update
+  const bareEntry: BulkUpdateAdvocateEntry = { userId: '00A000000000001' };
+  const bulk: BulkUpdateAdvocatesParams = {
+    boardId: 'brd000000000001',
+    users: [
+      { userId: '00A000000000001', role: 'contributor' },
+      { userId: '00A000000000002', customFields: { '0CF000000000001': '0CO000000000001' } },
+    ],
+  };
+
+  void [role, fields, nothing, bareEntry, bulk];
+}
+
+// The list filters the docs list (AdvocatesQueryParser.php:91-99,139-142,179-361)
+{
+  const docs: AdvocateListParams = {
+    boardId: 'brd000000000001',
+    q: 'jane',
+    lastSeen: 30,
+    _order: 'shares,0',
+  };
+  const filters: AdvocateListParams = {
+    boardId: 'brd000000000001',
+    role: ['contributor', 'champion'],
+    customFields: { '0CF000000000001': ['0CO000000000001', 'none'] },
+    leaderboard: 'none',
+    neverSeen: true,
+    sharesPeriod: 30,
+    shareAmountOperator: '>=',
+    shareAmountValue: 5,
+    _count: 10,
+  };
+  // Operator.php:13-18.
+  const operators: AdvocateShareAmountOperator[] = ['==', '!=', '>', '>=', '<', '<='];
+  // @ts-expect-error - not one of the operators Operator.php:13-18 accepts
+  const operator: AdvocateListParams = { boardId: 'brd000000000001', shareAmountOperator: '=' };
+
+  void [docs, filters, operators, operator];
+}
+
+// The board filters need boardId, and the activity filters exclude each other: the API answers
+// 400 otherwise (AdvocatesQueryParser.php:328-349).
+{
+  const none: AdvocateListParams = {};
+  const search: AdvocateListParams = { q: 'jane', _page: 1, _count: 50, _order: 'name,1' };
+  const neverSeenOrOther: AdvocateListParams = {
+    boardId: 'brd000000000001',
+    lastSeen: 7,
+    neverSeen: false,
+  };
+  const all: AdvocateListAllParams = { boardId: 'brd000000000001', notSeen: 30, role: 'champion' };
+  // @ts-expect-error - role needs boardId
+  const role: AdvocateListParams = { role: 'champion' };
+  // @ts-expect-error - customFields needs boardId
+  const customFields: AdvocateListParams = { customFields: { '0CF000000000001': 'none' } };
+  // @ts-expect-error - leaderboard needs boardId
+  const leaderboard: AdvocateListParams = { leaderboard: 'none' };
+  // @ts-expect-error - sharesPeriod needs boardId
+  const sharesPeriod: AdvocateListParams = { sharesPeriod: 30 };
+  // @ts-expect-error - shareAmountOperator needs boardId
+  const shareAmount: AdvocateListParams = { shareAmountOperator: '>' };
+  // @ts-expect-error - lastSeen needs boardId
+  const lastSeen: AdvocateListParams = { lastSeen: 7 };
+  // @ts-expect-error - lastSeen and notSeen exclude each other
+  const both: AdvocateListParams = { boardId: 'brd000000000001', lastSeen: 7, notSeen: 30 };
+  // @ts-expect-error - so do notSeen and neverSeen
+  const never: AdvocateListAllParams = { boardId: 'brd000000000001', notSeen: 30, neverSeen: true };
+
+  void [none, search, neverSeenOrOther, all, role, customFields, leaderboard, sharesPeriod];
+  void [shareAmount, lastSeen, both, never];
+}
+
+// A bulk update resolves with the updated users and the refused entries (AdvocateController.php:353-366).
+{
+  const result: BulkUpdateAdvocatesResponse = { Users: [], Errors: [] };
+  const refused: string[] = result.Errors.map((error) => error.ErrorMessage);
+  expectTypeOf<BulkUpdateAdvocatesResponse>().not.toHaveProperty('Result');
+
+  void refused;
+}
+
+// The story list filters (StoryController.php:832-911)
+{
+  const filters: StoryListParams = {
+    status: 'published',
+    approveStatus: 'approved',
+    createdBy: '00A000000000001,00A000000000002',
+    topicIds: ['tpc000000000001'],
+    isRepost: false,
+  };
+  // @ts-expect-error - approveStatus, not status, takes pending
+  const pending: StoryListParams = { status: 'pending' };
+
+  void [filters, pending];
+}
+
+// A normal story takes tag names (StoryController.php, TagNamesInput).
+{
+  const tagged: CreateNormalStoryParams = {
+    title: 'Launch',
+    description: 'Our new report',
+    campaignId: '002000000000001',
+    tags: ['Launch'],
+  };
+
+  void tagged;
 }
 
 // Boards

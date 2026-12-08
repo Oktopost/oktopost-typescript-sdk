@@ -22,6 +22,17 @@ function isStillProcessing(error: unknown): boolean {
   return error instanceof OktopostApiError && error.message === STILL_PROCESSING;
 }
 
+// The API runs urldecode() on `source` once more after PHP has decoded the query string
+// (UploadController::indexAction), and urldecode() changes only `%xx` and `+`.
+const URLDECODE_ESCAPES: Record<string, string> = { '%': '%25', '+': '%2B' };
+
+function toUploadQuery<P extends { source?: string }>(params: P | undefined): P | undefined {
+  if (params?.source === undefined) {
+    return params;
+  }
+  return { ...params, source: params.source.replace(/[%+]/g, (char) => URLDECODE_ESCAPES[char]) };
+}
+
 export class UploadsResource extends BaseResource {
   async get(id: string, options?: CallOptions): Promise<Upload> {
     return this.field<{ Upload: Upload }>('GET', path`/upload/${id}`, 'Upload', undefined, options);
@@ -34,7 +45,7 @@ export class UploadsResource extends BaseResource {
     return this.body<PaginatedApiResponse<Upload>>(
       'GET',
       path`/upload`,
-      { query: params },
+      { query: toUploadQuery(params) },
       options,
     );
   }
@@ -43,7 +54,7 @@ export class UploadsResource extends BaseResource {
     params?: Omit<UploadListParams, '_page' | '_count'>,
     options?: CallOptions,
   ): AsyncGenerator<Upload, void, undefined> {
-    yield* this.autoPaginate<Upload>(path`/upload`, params, options);
+    yield* this.autoPaginate<Upload>(path`/upload`, toUploadQuery(params), options);
   }
 
   async create(params: CreateUploadParams, options?: CallOptions): Promise<Upload> {

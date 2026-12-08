@@ -1,7 +1,7 @@
 import { describeValue } from './describe-value.js';
 import { OktopostError } from './errors.js';
 
-const LONE_SURROGATE = /\p{Surrogate}/u;
+export const LONE_SURROGATE = /\p{Surrogate}/u;
 
 /**
  * Builds a request path such as path`/campaign/${id}`, encoding each value as one segment. URL

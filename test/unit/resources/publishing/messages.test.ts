@@ -191,4 +191,96 @@ describe('publishing.messages at the fetch boundary', () => {
 
     expect(message).toEqual(sent);
   });
+
+  function form(body: string | undefined): [string, string][] {
+    return [...new URLSearchParams(body)];
+  }
+
+  it('create sends tag names as a list, as the docs example writes them', async () => {
+    // MessageController.php:125-152 reads tags with getArray (TagNamesInput.php:36-74); create and
+    // update answer getMessageData($message, true), which adds Tags (MessageController.php:229, 238-262).
+    const sent = {
+      ...columns,
+      Network: 'Facebook',
+      Message: 'Oktopost Rocks',
+      AltTexts: [],
+      IsNative: false,
+      Media: [],
+      Tags: ['Product Launch', 'Q4 Report'],
+    };
+    const api = createFakeApi([{ Result: true, Message: sent }]);
+
+    const message = await api.client.publishing.messages.create({
+      network: 'Facebook',
+      campaignId: '002000000000001',
+      message: 'Oktopost Rocks',
+      tags: ['Product Launch', 'Q4 Report'],
+    });
+
+    expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/message` }]);
+    expect(form(api.requests[0].body)).toEqual([
+      ['network', 'Facebook'],
+      ['campaignId', '002000000000001'],
+      ['message', 'Oktopost Rocks'],
+      ['tags[]', 'Product Launch'],
+      ['tags[]', 'Q4 Report'],
+    ]);
+    expect(message).toEqual(sent);
+  });
+
+  it('create sends the networks the API added, such as TikTok', async () => {
+    // MessageController.php:581-597 accepts any Network::byLowercaseNetwork() key (Network.php:13-24).
+    const sent = { ...columns, Network: 'TikTok', AltTexts: [], IsNative: false, Media: [] };
+    const api = createFakeApi([{ Result: true, Message: { ...sent, Tags: [] } }]);
+
+    const message = await api.client.publishing.messages.create({
+      network: 'TikTok',
+      campaignId: '002000000000001',
+      message: 'Our new report is out',
+      media: '026000000000001',
+    });
+
+    expect(form(api.requests[0].body)).toContainEqual(['network', 'TikTok']);
+    expect(message.Network).toBe('TikTok');
+  });
+
+  it('update sends media, the video title and tags', async () => {
+    // MessageController.php:626-703: media (:462-470, 519-522), title for YouTube (:485-491),
+    // tags and tagIds (:154-185).
+    const sent = {
+      ...columns,
+      Network: 'Youtube',
+      Subject: 'Launch video',
+      AltTexts: [],
+      IsNative: false,
+      Media: [],
+      Tags: ['Launch'],
+    };
+    const api = createFakeApi([{ Result: true, Message: sent }]);
+
+    const message = await api.client.publishing.messages.update(columns.Id, {
+      media: '026000000000001,026000000000002',
+      title: 'Launch video',
+      tags: ['Launch'],
+    });
+
+    expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/message/${columns.Id}` }]);
+    expect(form(api.requests[0].body)).toEqual([
+      ['media', '026000000000001,026000000000002'],
+      ['title', 'Launch video'],
+      ['tags[]', 'Launch'],
+    ]);
+    expect(message).toEqual(sent);
+  });
+
+  it('update sends an empty media and tagIds to remove them', async () => {
+    // MessageController.php:519-522 and 653-656: a media param that is empty sets no media;
+    // :165-184 saves the empty tag set an empty tagIds gives.
+    const sent = { ...columns, AltTexts: [], IsNative: false, Media: [], Tags: [] };
+    const api = createFakeApi([{ Result: true, Message: sent }]);
+
+    await api.client.publishing.messages.update(columns.Id, { media: '', tagIds: '' });
+
+    expect(api.requests[0].body).toBe('media=&tagIds=');
+  });
 });

@@ -32,6 +32,10 @@ export interface AdvocateShare {
   TargetGeo: string;
 }
 
+/**
+ * An advocate as `advocates.get()` and `update()` return it. The optional fields come from `get()`
+ * with `boardId`, and always from `update()`, and describe the advocate on that board.
+ */
 export interface Advocate {
   Id: string;
   Created: string;
@@ -43,10 +47,67 @@ export interface Advocate {
   Email: string;
   PictureUrl: string | null;
   LastBoardLogin: string;
+  Timezone: string;
   Profiles: AdvocateProfile[];
-  BoardIds: string[];
-  Topics?: string[];
+  /** The active boards the advocate is on; `[]` when none. */
+  Boards: Array<{ Id: string; Name: string }>;
+  /** The board's topics the advocate follows. */
+  Topics?: Array<{ Id: string; Name: string }>;
+  /** The advocate's latest share on the board, or `[]`. */
   LatestShares?: AdvocateShare[];
+  /**
+   * With leaderboards on for the board, the advocate's rank on each leaderboard they are on (`[]`
+   * when none); otherwise the advocate's monthly rank by shares and by clicks.
+   */
+  Leaderboard?: AdvocateLeaderboardRank[] | AdvocateRanks;
+  /** One per custom field of the board. */
+  CustomFields?: AdvocateCustomFieldAnswer[];
+  /** The AI agent assigned to the advocate on the board, or `null`. */
+  Agent?: AdvocateAgent | null;
+}
+
+/** An advocate's rank on one leaderboard of a board, over its default date range. */
+export interface AdvocateLeaderboardRank {
+  Id: string;
+  Name: string;
+  Period: 'weekly' | 'monthly' | 'quarterly';
+  Points: number;
+  /** `0` when the advocate has no points in the period. */
+  Rank: number;
+  TotalRanks: number;
+}
+
+/**
+ * An advocate's monthly rank by shares and by clicks on a board without leaderboards. A score with
+ * no activity is `[]` or `null`, depending on the account's leaderboard version.
+ */
+export interface AdvocateRanks {
+  share: { Rank: number; TotalRanks: number; Metric: number } | [] | null;
+  click: { Rank: number; TotalRanks: number; Metric: number } | [] | null;
+}
+
+export interface AdvocateAgent {
+  ID: string;
+  Created: string;
+  Modified: string;
+  AccountID: string;
+  Type: 'advocacyAgent' | 'advocacyManager' | 'socialMediaManager';
+  Status: 'active' | 'paused';
+  Name: string;
+  BrandGuidelinesID: string | null;
+  Settings: Record<string, unknown> | null;
+  BoardIDs: string[];
+  /** The agent's settings for this advocate on the board, or `null`. */
+  AdvocateBoardAgentSettings: Record<string, unknown> | null;
+}
+
+/** A board custom field and the advocate's answer, as `advocates.get()` and `update()` return it. */
+export interface AdvocateCustomFieldAnswer {
+  FieldId: string;
+  FieldName: string;
+  IsRequired: boolean;
+  /** The option the advocate has, or `[]` when the field is empty. */
+  Options: Array<{ ID: string; Value: string }>;
 }
 
 export interface AdvocateCustomField {
@@ -85,7 +146,15 @@ export interface AdvocateListItem {
   }>;
 }
 
-export interface AdvocateListParams extends Omit<PaginationParams, '_order'> {
+/** How `advocates.list()` compares each advocate's `Shares` with `shareAmountValue`. */
+export type AdvocateShareAmountOperator = '==' | '!=' | '>' | '>=' | '<' | '<=';
+
+/**
+ * What `advocates.listAll()` takes: every parameter of `list()` but the page. The filters after
+ * `boardId` need it, since the API answers 400 to them without it, and `lastSeen`, `notSeen` and
+ * `neverSeen` exclude each other.
+ */
+export type AdvocateListAllParams = {
   /**
    * `name`, `email`, `lastboardlogin`, `lastseen`, `shares` or `role`, or with `boardId` the id
    * of one of the board's custom fields (`0CF…`), optionally followed by `,0` (descending) or `,1`
@@ -93,20 +162,80 @@ export interface AdvocateListParams extends Omit<PaginationParams, '_order'> {
    * does not know.
    */
   _order?: `${'name' | 'email' | 'lastboardlogin' | 'lastseen' | 'shares' | 'role' | `0CF${string}`}${'' | ',0' | ',1'}`;
+  /** Advocates whose name or email contains this text. Up to 1000 characters. */
+  q?: string;
+  /** @deprecated Use `q`, which matches the name as well. The API reads `email` only without `q`. */
   email?: string;
-  /**
-   * Scope results to a specific board. Enables the activity filters below and the board's custom
-   * fields as `_order` keys, and adds `CustomFields`, `BoardJoinDate`, `AgentId` and
-   * `AdvocateBoardAgentPostMode` to each row.
-   */
-  boardId?: string;
-  /** Integer (1–365). Return advocates seen within the last N days. Requires `boardId`. */
-  lastSeen?: number;
-  /** Integer (1–365). Return advocates NOT seen within the last N days. Requires `boardId`. */
-  notSeen?: number;
-  /** Return advocates who have never logged in to the board. Requires `boardId`. */
-  neverSeen?: boolean;
-}
+} & (
+  | {
+      /**
+       * Scope results to a specific board. The other filters need it, and it adds the board's
+       * custom fields as `_order` keys and `CustomFields`, `BoardJoinDate`, `AgentId` and
+       * `AdvocateBoardAgentPostMode` to each row.
+       */
+      boardId?: undefined;
+      role?: never;
+      customFields?: never;
+      leaderboard?: never;
+      lastSeen?: never;
+      notSeen?: never;
+      neverSeen?: never;
+      sharesPeriod?: never;
+      shareAmountOperator?: never;
+      shareAmountValue?: never;
+    }
+  | ({
+      /**
+       * Scope results to a specific board. The other filters need it, and it adds the board's
+       * custom fields as `_order` keys and `CustomFields`, `BoardJoinDate`, `AgentId` and
+       * `AdvocateBoardAgentPostMode` to each row.
+       */
+      boardId: string;
+      /**
+       * A board role id, or several to match any of them. The built-in roles are `champion`,
+       * `contributor` and `advocate`; a custom role goes by its id, not its name.
+       */
+      role?: string | string[];
+      /**
+       * Option ids keyed by custom field id (`0CF…`). A field matches its option, any of several,
+       * or `none` for advocates without an answer; every field sent must match.
+       */
+      customFields?: Record<string, string | string[]>;
+      /** A leaderboard id, several to match any of them, or `none` for advocates on no leaderboard. */
+      leaderboard?: string | string[];
+      /** 1 to 365; defaults to 30. The days each advocate's `Shares` counts. */
+      sharesPeriod?: number;
+      /** Keeps the advocates whose `Shares` compares so with `shareAmountValue`. */
+      shareAmountOperator?: AdvocateShareAmountOperator;
+      /** Defaults to 0. Read only with `shareAmountOperator`. */
+      shareAmountValue?: number;
+    } & (
+      | {
+          /** 1 to 365. Advocates seen within the last N days. */
+          lastSeen?: number;
+          notSeen?: undefined;
+          neverSeen?: false;
+        }
+      | {
+          lastSeen?: undefined;
+          /** 1 to 365. Advocates not seen within the last N days, including those never seen. */
+          notSeen?: number;
+          neverSeen?: false;
+        }
+      | {
+          lastSeen?: undefined;
+          notSeen?: undefined;
+          /** Advocates who have never logged in to the board. */
+          neverSeen?: boolean;
+        }
+    ))
+);
+
+export type AdvocateListParams = AdvocateListAllParams &
+  Omit<PaginationParams, '_count' | '_order'> & {
+    /** 1 to 100; defaults to 25. */
+    _count?: number;
+  };
 
 export interface AdvocateGetParams {
   boardId?: string;
@@ -203,6 +332,58 @@ export interface BulkInviteAdvocatesResponse {
   Result: boolean;
   Users: InvitedAdvocateUser[];
   Errors?: BulkInviteAdvocateError[];
+}
+
+/**
+ * What to change on a board advocate: the role, custom field answers, or both. The API answers
+ * 400 to an update with neither, and counts an empty `role` or `customFields` as not sent.
+ */
+export type AdvocateChanges =
+  | {
+      /** A board role id, or a role name (any case). Not empty. */
+      role: string;
+      /**
+       * Option ids keyed by custom field id (`0CF…`); `''` empties an optional field. Fields left
+       * out keep their answer. At least one field.
+       */
+      customFields?: Record<string, string>;
+    }
+  | {
+      /** A board role id, or a role name (any case). Not empty. */
+      role?: string;
+      /**
+       * Option ids keyed by custom field id (`0CF…`); `''` empties an optional field. Fields left
+       * out keep their answer. At least one field.
+       */
+      customFields: Record<string, string>;
+    };
+
+export type UpdateAdvocateParams = AdvocateChanges & {
+  /** The board the advocate is on. */
+  boardId: string;
+};
+
+export type BulkUpdateAdvocateEntry = AdvocateChanges & {
+  /** The advocate's user id. Each may appear once per request. */
+  userId: string;
+};
+
+export interface BulkUpdateAdvocatesParams {
+  /** The board the advocates are on. */
+  boardId: string;
+  /** 1 to 100 entries. */
+  users: BulkUpdateAdvocateEntry[];
+}
+
+/**
+ * `Users` are the advocates the API updated, and `Errors` the entries it refused, by the 1-based
+ * index of the entry in `users` (`[]` when it refused none); the call still resolves. A refused
+ * entry is not always untouched: one with "Role updated, but failed to update custom fields" has
+ * its new role.
+ */
+export interface BulkUpdateAdvocatesResponse {
+  Users: InvitedAdvocateUser[];
+  Errors: BulkInviteAdvocateError[];
 }
 
 export interface BoardConfig {
@@ -361,6 +542,21 @@ export interface Story {
 
 export interface StoryListParams {
   boardId?: string;
+  /** `scheduled`, `published` and `expired` match approved stories only. */
+  status?: 'draft' | 'scheduled' | 'published' | 'expired';
+  approveStatus?: 'pending' | 'rejected' | 'approved';
+  /** Up to 100 user ids, as a list or separated by commas. An unknown id is a 400. */
+  createdBy?: string | string[];
+  /** Up to 100 topic ids, as a list or separated by commas. An unknown id is a 400. */
+  topicIds?: string | string[];
+  /** Tag ids separated by commas. An unknown id matches nothing. */
+  tagIds?: string;
+  /** `true` for featured stories only, `false` for the others. */
+  isFeatured?: boolean;
+  /** `true` for repost stories only, `false` for the others. */
+  isRepost?: boolean;
+  /** Text in the title or description. Up to 255 characters. */
+  q?: string;
   _page?: number;
   /** 1 to 100; defaults to 20. */
   _count?: number;
@@ -382,7 +578,15 @@ export interface CreateNormalStoryParams {
   messageIds?: string;
   topicIds?: string;
   tagIds?: string;
+  /**
+   * Tag names; the API creates the ones it does not know when the caller may create tags. Up to 100
+   * names of up to 64 characters. Send either `tags` or `tagIds`: both non-empty is a 400. An empty
+   * list sends nothing, so use `tagIds: ''` to clear the tags.
+   */
+  tags?: string[];
+  /** Unix time in seconds, not milliseconds. */
   publishDatetime?: number;
+  /** Unix time in seconds, not milliseconds. */
   expirationDatetime?: number;
   isDraft?: boolean;
   isFeatured?: boolean;
@@ -404,7 +608,15 @@ export interface CreateRepostStoryParams {
   campaignId?: string;
   topicIds?: string;
   tagIds?: string;
+  /**
+   * Tag names; the API creates the ones it does not know when the caller may create tags. Up to 100
+   * names of up to 64 characters. Send either `tags` or `tagIds`: both non-empty is a 400. An empty
+   * list sends nothing, so use `tagIds: ''` to clear the tags.
+   */
+  tags?: string[];
+  /** Unix time in seconds, not milliseconds. */
   publishDatetime?: number;
+  /** Unix time in seconds, not milliseconds. */
   expirationDatetime?: number;
   isDraft?: boolean;
   isFeatured?: boolean;
@@ -425,7 +637,15 @@ export interface UpdateStoryParams {
   messageIds?: string;
   topicIds?: string;
   tagIds?: string;
+  /**
+   * Tag names; the API creates the ones it does not know when the caller may create tags. Up to 100
+   * names of up to 64 characters. Send either `tags` or `tagIds`: both non-empty is a 400. An empty
+   * list sends nothing, so use `tagIds: ''` to clear the tags.
+   */
+  tags?: string[];
+  /** Unix time in seconds, not milliseconds. */
   publishDatetime?: number;
+  /** Unix time in seconds, not milliseconds. */
   expirationDatetime?: number;
   isDraft?: boolean;
   isFeatured?: boolean;
@@ -435,7 +655,9 @@ export interface UpdateStoryParams {
 export interface AddBoardMessageParams {
   boardId: string;
   messageId: string;
+  /** `YYYY-MM-DD HH:MM:SS`; defaults to now. */
   startDate?: string;
+  /** `YYYY-MM-DD HH:MM:SS`; defaults to six months from now. */
   expireDate?: string;
   important?: 0 | 1;
   topicIds?: string;

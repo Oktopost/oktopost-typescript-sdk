@@ -1,16 +1,22 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
-import { path } from '../../http/path.js';
+import { path, requireId } from '../../http/path.js';
+import { unwrapList } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   Advocate,
   AdvocateListItem,
   AdvocateListParams,
+  AdvocateListAllParams,
   AdvocateGetParams,
   InviteAdvocateParams,
   InviteAdvocatesResponse,
   BulkInviteAdvocatesParams,
   BulkInviteAdvocatesResponse,
+  UpdateAdvocateParams,
+  BulkUpdateAdvocatesParams,
+  BulkUpdateAdvocatesResponse,
+  BoardCustomField,
 } from '../../types/advocacy.js';
 
 export class AdvocatesResource extends BaseResource {
@@ -37,7 +43,7 @@ export class AdvocatesResource extends BaseResource {
   }
 
   async *listAll(
-    params?: Omit<AdvocateListParams, '_page' | '_count'>,
+    params?: AdvocateListAllParams,
     options?: CallOptions,
   ): AsyncGenerator<AdvocateListItem, void, undefined> {
     yield* this.autoPaginate<AdvocateListItem>(path`/advocate`, params, options);
@@ -58,6 +64,50 @@ export class AdvocatesResource extends BaseResource {
       'POST',
       path`/advocate/bulk`,
       { body: params },
+      options,
+    );
+  }
+
+  /**
+   * Changes a board advocate's role, custom field answers, or both, and returns the advocate. The
+   * API saves the role before the answers: when it then fails to save them, the call rejects with
+   * a 400 and the role is changed all the same.
+   */
+  async update(id: string, params: UpdateAdvocateParams, options?: CallOptions): Promise<Advocate> {
+    return this.field<{ Advocate: Advocate }>(
+      'POST',
+      path`/advocate/${id}`,
+      'Advocate',
+      { body: params },
+      options,
+    );
+  }
+
+  /**
+   * Updates up to 100 advocates of a board; the entries the API refuses come back in `Errors`. An
+   * entry refused with "Role updated, but failed to update custom fields" has its new role. When
+   * the call rejects after the API started saving, some advocates may already be updated.
+   */
+  async bulkUpdate(
+    params: BulkUpdateAdvocatesParams,
+    options?: CallOptions,
+  ): Promise<BulkUpdateAdvocatesResponse> {
+    // The API sends Errors only when it refused an entry (AdvocateController::respondBulkResult).
+    const response = await this.send<
+      Pick<BulkUpdateAdvocatesResponse, 'Users'> & {
+        Errors?: BulkUpdateAdvocatesResponse['Errors'];
+      }
+    >('POST', path`/advocate/bulk-update`, { body: params }, options);
+    return { Users: unwrapList(response, 'Users'), Errors: response.body.Errors ?? [] };
+  }
+
+  /** The custom fields of a board, with their options: the ids `customFields` takes. */
+  async listCustomFields(boardId: string, options?: CallOptions): Promise<BoardCustomField[]> {
+    return this.field<{ CustomFields: BoardCustomField[] }>(
+      'GET',
+      path`/advocate/custom-fields`,
+      'CustomFields',
+      { query: { boardId: requireId(boardId, 'send boardId of GET /advocate/custom-fields') } },
       options,
     );
   }

@@ -39,11 +39,43 @@ interface Advocate {
   Email: string;
   PictureUrl: string | null;
   LastBoardLogin: string;
+  Timezone: string;
   Profiles: AdvocateProfile[];
-  BoardIds: string[];
-  Topics?: string[];
+  Boards: Array<{
+    Id: string;
+    Name: string;
+  }>;
+  Topics?: Array<{
+    Id: string;
+    Name: string;
+  }>;
   LatestShares?: AdvocateShare[];
+  Leaderboard?: AdvocateLeaderboardRank[] | AdvocateRanks;
+  CustomFields?: AdvocateCustomFieldAnswer[];
+  Agent?: AdvocateAgent | null;
 }
+interface AdvocateAgent {
+  ID: string;
+  Created: string;
+  Modified: string;
+  AccountID: string;
+  Type: 'advocacyAgent' | 'advocacyManager' | 'socialMediaManager';
+  Status: 'active' | 'paused';
+  Name: string;
+  BrandGuidelinesID: string | null;
+  Settings: Record<string, unknown> | null;
+  BoardIDs: string[];
+  AdvocateBoardAgentSettings: Record<string, unknown> | null;
+}
+type AdvocateChanges =
+  | {
+      role: string;
+      customFields?: Record<string, string>;
+    }
+  | {
+      role?: string;
+      customFields: Record<string, string>;
+    };
 interface AdvocateCustomField {
   FieldId: string;
   FieldName: string;
@@ -58,9 +90,69 @@ interface AdvocateCustomField {
         Value?: undefined;
       };
 }
+interface AdvocateCustomFieldAnswer {
+  FieldId: string;
+  FieldName: string;
+  IsRequired: boolean;
+  Options: Array<{
+    ID: string;
+    Value: string;
+  }>;
+}
 interface AdvocateGetParams {
   boardId?: string;
 }
+interface AdvocateLeaderboardRank {
+  Id: string;
+  Name: string;
+  Period: 'weekly' | 'monthly' | 'quarterly';
+  Points: number;
+  Rank: number;
+  TotalRanks: number;
+}
+type AdvocateListAllParams = {
+  _order?: `${'name' | 'email' | 'lastboardlogin' | 'lastseen' | 'shares' | 'role' | `0CF${string}`}${'' | ',0' | ',1'}`;
+  q?: string;
+  email?: string;
+} & (
+  | {
+      boardId?: undefined;
+      role?: never;
+      customFields?: never;
+      leaderboard?: never;
+      lastSeen?: never;
+      notSeen?: never;
+      neverSeen?: never;
+      sharesPeriod?: never;
+      shareAmountOperator?: never;
+      shareAmountValue?: never;
+    }
+  | ({
+      boardId: string;
+      role?: string | string[];
+      customFields?: Record<string, string | string[]>;
+      leaderboard?: string | string[];
+      sharesPeriod?: number;
+      shareAmountOperator?: AdvocateShareAmountOperator;
+      shareAmountValue?: number;
+    } & (
+      | {
+          lastSeen?: number;
+          notSeen?: undefined;
+          neverSeen?: false;
+        }
+      | {
+          lastSeen?: undefined;
+          notSeen?: number;
+          neverSeen?: false;
+        }
+      | {
+          lastSeen?: undefined;
+          notSeen?: undefined;
+          neverSeen?: boolean;
+        }
+    ))
+);
 interface AdvocateListItem {
   Email: string;
   Id: string;
@@ -81,14 +173,10 @@ interface AdvocateListItem {
     DefaultDateRange: 'weekly' | 'monthly' | 'quarterly';
   }>;
 }
-interface AdvocateListParams extends Omit<PaginationParams, '_order'> {
-  _order?: `${'name' | 'email' | 'lastboardlogin' | 'lastseen' | 'shares' | 'role' | `0CF${string}`}${'' | ',0' | ',1'}`;
-  email?: string;
-  boardId?: string;
-  lastSeen?: number;
-  notSeen?: number;
-  neverSeen?: boolean;
-}
+type AdvocateListParams = AdvocateListAllParams &
+  Omit<PaginationParams, '_count' | '_order'> & {
+    _count?: number;
+  };
 interface AdvocateProfile {
   Id: string;
   Created: string;
@@ -97,6 +185,24 @@ interface AdvocateProfile {
   Network: string;
   ImageLink: string;
   NetworkUsername: string;
+}
+interface AdvocateRanks {
+  share:
+    | {
+        Rank: number;
+        TotalRanks: number;
+        Metric: number;
+      }
+    | []
+    | null;
+  click:
+    | {
+        Rank: number;
+        TotalRanks: number;
+        Metric: number;
+      }
+    | []
+    | null;
 }
 interface AdvocateShare {
   Id: string;
@@ -119,6 +225,7 @@ interface AdvocateShare {
   Source: string;
   TargetGeo: string;
 }
+type AdvocateShareAmountOperator = '==' | '!=' | '>' | '>=' | '<' | '<=';
 export declare class AdvocatesResource extends BaseResource {
   get(id: string, params?: AdvocateGetParams, options?: CallOptions): Promise<Advocate>;
   list(
@@ -126,7 +233,7 @@ export declare class AdvocatesResource extends BaseResource {
     options?: CallOptions,
   ): Promise<PaginatedApiResponse<AdvocateListItem>>;
   listAll(
-    params?: Omit<AdvocateListParams, '_page' | '_count'>,
+    params?: AdvocateListAllParams,
     options?: CallOptions,
   ): AsyncGenerator<AdvocateListItem, void, undefined>;
   invite(params: InviteAdvocateParams, options?: CallOptions): Promise<InviteAdvocatesResponse>;
@@ -134,6 +241,12 @@ export declare class AdvocatesResource extends BaseResource {
     params: BulkInviteAdvocatesParams,
     options?: CallOptions,
   ): Promise<BulkInviteAdvocatesResponse>;
+  update(id: string, params: UpdateAdvocateParams, options?: CallOptions): Promise<Advocate>;
+  bulkUpdate(
+    params: BulkUpdateAdvocatesParams,
+    options?: CallOptions,
+  ): Promise<BulkUpdateAdvocatesResponse>;
+  listCustomFields(boardId: string, options?: CallOptions): Promise<BoardCustomField[]>;
   delete(id: string, boardId: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 export declare class AnalyticsNamespace {
@@ -321,11 +434,33 @@ interface BulkInviteAdvocatesResponse {
   Users: InvitedAdvocateUser[];
   Errors?: BulkInviteAdvocateError[];
 }
+type BulkUpdateAdvocateEntry = AdvocateChanges & {
+  userId: string;
+};
+interface BulkUpdateAdvocatesParams {
+  boardId: string;
+  users: BulkUpdateAdvocateEntry[];
+}
+interface BulkUpdateAdvocatesResponse {
+  Users: InvitedAdvocateUser[];
+  Errors: BulkInviteAdvocateError[];
+}
 interface CalendarCampaign {
   Color: string;
   Id: string;
   Name: string;
   Status: string;
+}
+interface CalendarCommentLog {
+  Id: string;
+  CommentId: string;
+  PostId: string;
+  PostlogId: string;
+  CredentialId: string | null;
+  Network: string;
+  Status: 'success' | 'error';
+  RemoteId: string | null;
+  PublishedDate: string | null;
 }
 interface CalendarCredential {
   BoardOnly: number;
@@ -363,12 +498,42 @@ export declare class CalendarCustomEventsResource extends BaseResource {
 }
 interface CalendarFilters {
   campaigns?: string[];
+  campaignTags?: string[];
   credentials?: string[];
   messages?: string[];
+  messageTags?: string[];
   networks?: string[];
   postSources?: string[];
   statuses?: string[];
+  teams?: string[];
   users?: string[];
+  hasFirstComment?: boolean;
+  promotion?: Array<'promoted' | 'organic' | 'unknown'>;
+  showArchived?: boolean;
+}
+interface CalendarFirstComment {
+  Id: string;
+  Enabled: number;
+  Network: string;
+  Status: string;
+  ScheduledAt: string;
+  Text: string | null;
+  CampaignId: string | null;
+  LinkTitle: string | null;
+  LinkUrl: string | null;
+  ImageUrl: string | null;
+  MediaIds: string[];
+}
+interface CalendarMedia {
+  Id: string;
+  Status: string;
+  Resource: string;
+  Name: string;
+  VideoPreview: string | null;
+  Description: string;
+  Type: string;
+  StorageId: string | null;
+  Thumbnail?: string;
 }
 interface CalendarMessage {
   CampaignId: string;
@@ -388,6 +553,7 @@ interface CalendarMessage {
   Subject: string;
   Type: string;
   Url: string;
+  PollData?: Record<string, unknown>;
 }
 interface CalendarParams {
   fromDate: string;
@@ -408,6 +574,19 @@ interface CalendarPost {
   Status: string;
   ApproveStatus: string;
   TotalCount: number;
+  MessageIds: string[];
+  FirstCommentId: string | null;
+  WorkflowId?: string;
+}
+interface CalendarPostlog {
+  Id: string;
+  CredentialId: string;
+  PostId: string;
+  MessageId: string;
+  Status: string;
+  RemoteUrl: string;
+  PublishedDate: string | null;
+  PollData?: Record<string, unknown>;
 }
 export declare class CalendarResource extends BaseResource {
   readonly customEvents: CalendarCustomEventsResource;
@@ -418,9 +597,12 @@ interface CalendarResponse {
   Result: boolean;
   Campaigns: Record<string, CalendarCampaign>;
   Credentials: Record<string, CalendarCredential>;
-  Media: unknown[];
+  Media: Record<string, CalendarMedia>;
   Messages: Record<string, CalendarMessage>;
   Posts: Record<string, CalendarPost>;
+  Postlogs: CalendarPostlog[];
+  FirstComments: Record<string, CalendarFirstComment>;
+  CommentLogs: CalendarCommentLog[];
   CustomEvents: CustomCalendarEvent[];
 }
 interface CallOptions {
@@ -494,7 +676,11 @@ interface CampaignListParams extends Omit<PaginationParams, '_count' | '_order'>
   _count?: number;
   _order?: CampaignOrder;
   q?: string;
-  status?: CampaignStatus;
+  status?:
+    | CampaignStatus
+    | `${CampaignStatus},${CampaignStatus}`
+    | `${CampaignStatus},${CampaignStatus},${CampaignStatus}`
+    | `${CampaignStatus},${CampaignStatus},${CampaignStatus},${CampaignStatus}`;
   withTags?: 0 | 1;
 }
 type CampaignOrder =
@@ -702,6 +888,7 @@ interface ConversationListParams {
   type?: string;
   status?: string;
   network?: string;
+  language?: string;
   assignee_id?: string;
   tag?: string;
   q?: string;
@@ -922,6 +1109,7 @@ interface CreateIntegrationParams {
 }
 interface CreateMediaParams {
   resource: string;
+  folderId?: string;
 }
 interface CreateMessageParams {
   network: Network;
@@ -932,6 +1120,7 @@ interface CreateMessageParams {
   description?: string;
   imageUrl?: string;
   tagIds?: string;
+  tags?: string[];
   media?: string;
   title?: string;
 }
@@ -945,6 +1134,7 @@ interface CreateNormalStoryParams {
   messageIds?: string;
   topicIds?: string;
   tagIds?: string;
+  tags?: string[];
   publishDatetime?: number;
   expirationDatetime?: number;
   isDraft?: boolean;
@@ -969,6 +1159,7 @@ interface CreateRepostStoryParams {
   campaignId?: string;
   topicIds?: string;
   tagIds?: string;
+  tags?: string[];
   publishDatetime?: number;
   expirationDatetime?: number;
   isDraft?: boolean;
@@ -1022,9 +1213,10 @@ interface CreateUserParams {
   firstName: string;
   lastName: string;
   email: string;
-  password: string;
-  role: UserRole;
-  timezone: string;
+  password?: string;
+  role: UserRole | `020${string}`;
+  timezone?: string;
+  language?: UserLanguage;
 }
 interface CreateWebhookConfigParams {
   event: string;
@@ -1619,6 +1811,7 @@ export declare class MediaResource extends BaseResource {
     options?: CallOptions,
   ): AsyncGenerator<MediaListItem, void, undefined>;
   create(params: CreateMediaParams, options?: CallOptions): Promise<MediaItem>;
+  update(id: string, params: UpdateMediaParams, options?: CallOptions): Promise<MediaItem>;
   delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 type MediaType = 'Image' | 'Video' | 'ImageUrl' | 'PDF' | 'Audio';
@@ -1719,7 +1912,11 @@ type Network =
   | 'YouTube'
   | 'Youtube'
   | 'WeChat'
-  | 'Xing';
+  | 'Xing'
+  | 'TikTok'
+  | 'Threads'
+  | 'Bluesky'
+  | 'WhatsApp';
 interface NewBulkInviteAdvocateEntry {
   email: string;
   firstName: string;
@@ -1941,6 +2138,14 @@ interface Post {
   Stats?: PostStats;
   Postlogs?: Postlog[];
   FirstComment?: FirstComment;
+  Campaign?: CampaignListItem;
+  Message?: MessageListItem;
+  MessageIds?: string[];
+  Playlists?: string[] | null;
+  SourceApplication?: string | null;
+  StoryId?: string | null;
+  ShareToInstagramFeed?: boolean | 0 | 1 | null;
+  ShareAsInstagramStory?: boolean | 0 | 1 | null;
 }
 export declare class PostAnalyticsResource extends BaseResource {
   get(postId: string, options?: CallOptions): Promise<PostAnalyticsStats>;
@@ -1967,6 +2172,10 @@ interface PostListParams extends Omit<PaginationParams, '_count' | '_order'> {
   source?: Exclude<PostSource, 'Embedded' | 'Native'>;
   before?: string;
   after?: string;
+  withPostlogs?: boolean | 0 | 1;
+  withMessages?: boolean | 0 | 1;
+  withCampaigns?: boolean | 0 | 1;
+  withTags?: boolean | 0 | 1;
 }
 export declare class PostLogResource extends BaseResource {
   listByPost(postId: string, options?: CallOptions): Promise<Postlog[]>;
@@ -2128,10 +2337,12 @@ interface SocialProfile {
     Id: string;
     Name: string;
   }>;
+  IsAdvocateAttached?: boolean;
 }
 interface SocialProfileListParams {
   network?: string;
   includeInvalid?: 0 | 1;
+  includeIsAdvocateAttached?: 0 | 1;
   _page?: number;
   _count?: 25 | 50 | 100;
   _order?: 'created' | 'created,0' | 'created,1';
@@ -2209,6 +2420,14 @@ interface Story {
 }
 interface StoryListParams {
   boardId?: string;
+  status?: 'draft' | 'scheduled' | 'published' | 'expired';
+  approveStatus?: 'pending' | 'rejected' | 'approved';
+  createdBy?: string | string[];
+  topicIds?: string | string[];
+  tagIds?: string;
+  isFeatured?: boolean;
+  isRepost?: boolean;
+  q?: string;
   _page?: number;
   _count?: number;
   _order?: `${'created' | 'publishDate' | 'expirationDate' | 'shareCount' | 'isFeatured'}${'' | ',0' | ',1'}`;
@@ -2406,6 +2625,9 @@ export declare class TopicsResource extends BaseResource {
   update(id: string, params: UpdateTopicParams, options?: CallOptions): Promise<BoardTopic>;
   delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
+type UpdateAdvocateParams = AdvocateChanges & {
+  boardId: string;
+};
 interface UpdateCampaignParams {
   name?: string;
   url?: string;
@@ -2434,12 +2656,19 @@ interface UpdateIntegrationParams {
 interface UpdateLinkParams {
   longUrl: string;
 }
+interface UpdateMediaParams {
+  folderId: string;
+}
 interface UpdateMessageParams {
   message?: string;
   linkUrl?: string;
   linkTitle?: string;
   description?: string;
   imageUrl?: string;
+  media?: string;
+  title?: string;
+  tagIds?: string;
+  tags?: string[];
 }
 interface UpdateNotificationParams {
   EmailDaily?: 0 | 1;
@@ -2487,6 +2716,7 @@ interface UpdateStoryParams {
   messageIds?: string;
   topicIds?: string;
   tagIds?: string;
+  tags?: string[];
   publishDatetime?: number;
   expirationDatetime?: number;
   isDraft?: boolean;
@@ -2514,6 +2744,7 @@ interface UpdateUserParams {
   email?: string;
   password?: string;
   timezone?: string;
+  language?: UserLanguage;
 }
 interface UpdateWebhookConfigParams {
   event?: string;
@@ -2587,6 +2818,7 @@ interface User {
     Name: string;
   }>;
 }
+type UserLanguage = 'de' | 'en' | 'es' | 'fr' | 'ja' | 'nl' | 'pt';
 interface UserListItem {
   Id: string;
   Name: string;
@@ -2852,12 +3084,19 @@ export {
   type AddBoardMessageParams,
   type AddTeamEntitiesParams,
   type Advocate,
+  type AdvocateAgent,
+  type AdvocateChanges,
   type AdvocateCustomField,
+  type AdvocateCustomFieldAnswer,
   type AdvocateGetParams,
+  type AdvocateLeaderboardRank,
+  type AdvocateListAllParams,
   type AdvocateListItem,
   type AdvocateListParams,
   type AdvocateProfile,
+  type AdvocateRanks,
   type AdvocateShare,
+  type AdvocateShareAmountOperator,
   type ApproveRejectParams,
   type AssignConversationParams,
   type BaseApiResponse,
@@ -2869,12 +3108,19 @@ export {
   type BulkInviteAdvocateError,
   type BulkInviteAdvocatesParams,
   type BulkInviteAdvocatesResponse,
+  type BulkUpdateAdvocateEntry,
+  type BulkUpdateAdvocatesParams,
+  type BulkUpdateAdvocatesResponse,
   type CalendarCampaign,
+  type CalendarCommentLog,
   type CalendarCredential,
   type CalendarFilters,
+  type CalendarFirstComment,
+  type CalendarMedia,
   type CalendarMessage,
   type CalendarParams,
   type CalendarPost,
+  type CalendarPostlog,
   type CalendarResponse,
   type CallOptions,
   type Campaign,
@@ -3058,12 +3304,14 @@ export {
   type Team,
   type Topic,
   type TopicListParams,
+  type UpdateAdvocateParams,
   type UpdateCampaignParams,
   type UpdateCnameParams,
   type UpdateConversationTagParams,
   type UpdateCustomCalendarEventParams,
   type UpdateIntegrationParams,
   type UpdateLinkParams,
+  type UpdateMediaParams,
   type UpdateMessageParams,
   type UpdateNotificationParams,
   type UpdatePostParams,
@@ -3080,6 +3328,7 @@ export {
   type UploadListParams,
   type UploadStatus,
   type User,
+  type UserLanguage,
   type UserListItem,
   type UserListParams,
   type UserOrder,

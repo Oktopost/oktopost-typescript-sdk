@@ -3,6 +3,7 @@ import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import { unwrap, unwrapList } from '../../http/unwrap.js';
 import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
+import { toMessageListItem, type SentMessageListItem } from './messages.js';
 import type {
   Post,
   Postlog,
@@ -14,17 +15,41 @@ import type {
   ChangePostCampaignParams,
 } from '../../types/publishing.js';
 
-type SentPost = Omit<Post, 'Credentials'> & { Credentials: string };
+type SentPost = Omit<Post, 'Credentials' | 'Message' | 'Playlists'> & {
+  Credentials: string;
+  Message?: SentMessageListItem;
+  Playlists?: string | string[] | null;
+};
 
 // `GET /post` joins the profile ids with `,` (GROUP_CONCAT in QueryPosts) and every other answer
 // joins them with `|` (Post::getData, PostMapper), so the ids are split on both.
 const CREDENTIAL_SEPARATOR = /[,|]/;
 
-function toPost(post: SentPost): Post {
-  const { Credentials } = post;
+// `GET /post` sends the stored JSON column; the other answers send Post::getPlaylists(), which
+// reads an empty column as null and a value that is not valid JSON as no playlists. A playlist
+// array with keys is stored as a JSON object (Post::setPlaylists), read here as no playlists too.
+function parsePlaylists(sent: string | string[] | null): string[] | null {
+  if (typeof sent !== 'string') {
+    return sent;
+  }
+  if (!sent) {
+    return null;
+  }
+  try {
+    const parsed: unknown = JSON.parse(sent);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function toPost(sent: SentPost): Post {
+  const { Message, Playlists, ...post } = sent;
   return {
     ...post,
-    Credentials: Credentials ? Credentials.split(CREDENTIAL_SEPARATOR) : [],
+    Credentials: post.Credentials ? post.Credentials.split(CREDENTIAL_SEPARATOR) : [],
+    ...(Message && { Message: toMessageListItem(Message) }),
+    ...(Playlists !== undefined && { Playlists: parsePlaylists(Playlists) }),
   };
 }
 
