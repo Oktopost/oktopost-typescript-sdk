@@ -268,6 +268,7 @@
       "UserRole",
       "VideoValidation",
       "WebhookConfig",
+      "WebhookConfigListItem",
       "WebhookConfigListParams",
       "WebhookLogEntry",
       "Workflow",
@@ -286,7 +287,7 @@
     ]
   },
   "oktopost/webhooks": {
-    "values": ["constructEvent", "verifyWebhookSignature"],
-    "types": ["WebhookEvent", "WebhookEventType"]
+    "values": ["OktopostWebhookSignatureError", "constructEvents", "verifyWebhookSignature"],
+    "types": ["DeprecatedWebhookEventType", "WebhookEventType"]
   }
 }

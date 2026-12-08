@@ -1,37 +1,34 @@
 import express from 'express';
-import { constructEvent } from 'oktopost/webhooks';
+import { constructEvents, OktopostWebhookSignatureError } from 'oktopost/webhooks';
 
 const app = express();
 const WEBHOOK_SECRET = process.env.OKTOPOST_WEBHOOK_SECRET!;
 
-app.post('/webhooks/oktopost', express.raw({ type: 'application/json' }), (req, res) => {
-  const signature = req.headers['x-oktopost-signature'] as string;
+// The signature covers the body bytes as sent, so the route reads them raw, not through
+// express.json(). A delivery carries up to 100 payloads of up to 64 KB each, about 6.5 MB, so the
+// limit sits above it: at Express's default of 100 KB a large delivery gets a 413, and Oktopost
+// retries it and then drops its payloads.
+const oktopostBody = express.raw({ type: 'application/json', limit: '7mb' });
 
+app.post('/webhooks/oktopost', oktopostBody, (req, res) => {
+  let payloads: Record<string, unknown>[];
   try {
-    const event = constructEvent(req.body, signature, WEBHOOK_SECRET);
-
-    console.log(`Received event: ${event.event}`);
-    console.log('Data:', JSON.stringify(event.data, null, 2));
-
-    switch (event.event) {
-      case 'postSent':
-        console.log('Post was sent successfully');
-        break;
-      case 'newLead':
-        console.log('New lead captured');
-        break;
-      case 'newApprovalItem':
-        console.log('New item needs approval');
-        break;
-      default:
-        console.log('Unhandled event type:', event.event);
-    }
-
-    res.json({ received: true });
+    payloads = constructEvents(req.body, req.headers['x-oktopost-secret'], WEBHOOK_SECRET);
   } catch (err) {
-    console.error('Webhook verification failed:', err);
-    res.status(400).json({ error: 'Invalid signature' });
+    if (err instanceof OktopostWebhookSignatureError) {
+      console.error('Rejected a webhook delivery:', err.message);
+      res.sendStatus(401);
+      return;
+    }
+    throw err;
   }
+
+  console.log(`Webhook ${String(req.headers['x-oktopost-webhook'])}: ${payloads.length} payloads`);
+  for (const payload of payloads) {
+    console.log(JSON.stringify(payload, null, 2));
+  }
+
+  res.sendStatus(200);
 });
 
 app.listen(3000, () => console.log('Webhook server running on port 3000'));

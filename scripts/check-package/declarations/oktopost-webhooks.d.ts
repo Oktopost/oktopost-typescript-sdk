@@ -1,8 +1,20 @@
-export interface WebhookEvent<T = unknown> {
-  event: WebhookEventType;
-  timestamp: number;
-  webhookId: string;
-  data: T;
+export type DeprecatedWebhookEventType =
+  | 'newConversation'
+  | 'conversationUpdated'
+  | 'conversationStatusUpdated'
+  | 'newNoteOnConversation'
+  | 'newAssignment';
+declare class OktopostError extends Error {
+  readonly statusCode?: number;
+  readonly requestId?: string;
+  constructor(message: string, statusCode?: number, options?: OktopostErrorOptions);
+}
+interface OktopostErrorOptions {
+  cause?: unknown;
+  requestId?: string;
+}
+export declare class OktopostWebhookSignatureError extends OktopostError {
+  constructor(message: string);
 }
 export type WebhookEventType =
   | 'newAdvocacyMessage'
@@ -12,6 +24,8 @@ export type WebhookEventType =
   | 'postModified'
   | 'postDeleted'
   | 'postSent'
+  | 'nativePostAdded'
+  | 'newClick'
   | 'newInboxItem'
   | 'newCommentOnInboxItem'
   | 'newDirectMessageOnInboxItem'
@@ -20,25 +34,21 @@ export type WebhookEventType =
   | 'newInboxItemAssignment'
   | 'inboxItemStatusChange'
   | 'inboxItemTagChange'
-  | 'newConversation'
-  | 'conversationUpdated'
-  | 'conversationStatusUpdated'
-  | 'newNoteOnConversation'
-  | 'newAssignment'
   | 'newLead'
   | 'newLeadActivity'
   | 'newConversion'
   | 'newApprovalItem'
   | 'approvalItemApproved'
   | 'approvalItemRejected'
-  | 'newCampaign';
-export declare function constructEvent<T = unknown>(
-  rawBody: string | Buffer,
-  signature: string,
+  | 'newCampaign'
+  | DeprecatedWebhookEventType;
+export declare function constructEvents<T = Record<string, unknown>>(
+  rawBody: string | Uint8Array,
+  signature: string | string[] | null | undefined,
   secret: string,
-): WebhookEvent<T>;
+): T[];
 export declare function verifyWebhookSignature(
-  payload: string | Buffer,
-  signature: string,
+  rawBody: string | Uint8Array,
+  signature: string | string[] | null | undefined,
   secret: string,
 ): boolean;

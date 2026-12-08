@@ -26,16 +26,6 @@ const keepTarballIn = process.env.CHECK_PACKAGE_OUT;
 
 const EXPECTED_FAILURES = [
   {
-    check: 'attw',
-    key: 'NoResolution ./webhooks node10',
-    reason: 'node10 ignores "exports"; oktopost/webhooks needs a "typesVersions" entry',
-  },
-  {
-    check: 'typecheck',
-    key: 'node10 oktopost/webhooks TS2307',
-    reason: 'node10 ignores "exports"; oktopost/webhooks needs a "typesVersions" entry',
-  },
-  {
     check: 'readme',
     key: 'TS2379',
     reason:
@@ -281,25 +271,71 @@ function declaredNames(statement) {
   return statement.name ? [statement.name] : [];
 }
 
+function aliasTarget(checker, symbol) {
+  return symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+}
+
 function declaredExports(checker, moduleSymbol) {
   const values = [];
   const types = [];
   const exported = new Set();
   for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
-    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    const target = aliasTarget(checker, symbol);
     exported.add(target);
     const isValue = !isTypeOnlyExport(symbol) && (target.flags & ts.SymbolFlags.Value) !== 0;
     (isValue ? values : types).push(symbol.getName());
   }
-  const unexported = [];
   const files = (moduleSymbol.declarations ?? []).filter(ts.isSourceFile);
-  for (const file of files) {
-    for (const name of file.statements.flatMap(declaredNames)) {
-      const symbol = checker.getSymbolAtLocation(name);
-      if (symbol && !exported.has(symbol)) unexported.push(name.getText());
-    }
+  return { values: values.sort(), types: types.sort(), exported, files };
+}
+
+function isChunkImport(statement) {
+  return ts.isImportDeclaration(statement) && statement.moduleSpecifier.text.startsWith('.');
+}
+
+function topLevelStatement(node) {
+  let statement = node;
+  while (statement.parent && !ts.isSourceFile(statement.parent)) statement = statement.parent;
+  return statement.parent ? statement : undefined;
+}
+
+// tsdown moves what both entries use into a shared chunk (`./errors.js`) and imports it under
+// minified aliases that change from build to build, so the snapshot follows those imports.
+function entryStatements(checker, entryFiles) {
+  const entryFileNames = new Set(entryFiles.map((file) => file.fileName));
+  const isChunk = (file) =>
+    file.fileName.includes('/node_modules/oktopost/') && !entryFileNames.has(file.fileName);
+  const included = new Set();
+  const pending = [];
+  const include = (statement) => {
+    if (included.has(statement)) return;
+    included.add(statement);
+    pending.push(statement);
+  };
+  for (const file of entryFiles) {
+    for (const statement of file.statements) if (!isChunkImport(statement)) include(statement);
   }
-  return { values: values.sort(), types: types.sort(), unexported: unexported.sort(), files };
+  const visit = (node) => {
+    if (ts.isIdentifier(node)) {
+      const symbol = checker.getSymbolAtLocation(node);
+      for (const declaration of symbol ? (aliasTarget(checker, symbol).declarations ?? []) : []) {
+        const statement = isChunk(declaration.getSourceFile()) && topLevelStatement(declaration);
+        if (statement && !isChunkImport(statement)) include(statement);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  while (pending.length > 0) visit(pending.pop());
+  return [...included];
+}
+
+function unexportedNames(checker, statements, exported) {
+  const names = [];
+  for (const name of statements.flatMap(declaredNames)) {
+    const symbol = checker.getSymbolAtLocation(name);
+    if (symbol && !exported.has(symbol)) names.push(name.getText());
+  }
+  return names.sort();
 }
 
 function declarationsSnapshotPath(entry) {
@@ -317,20 +353,18 @@ function byCodeUnits(a, b) {
   return a > b ? 1 : 0;
 }
 
-async function normalizeDeclarations(files, snapshotPath) {
+async function normalizeDeclarations(statements, snapshotPath) {
   const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed, removeComments: true });
-  const statements = files.flatMap((file) =>
-    file.statements.map((statement) => ({
-      group: statementGroup(statement),
-      name: declaredNames(statement)
-        .map((name) => name.getText())
-        .join(','),
-      text: printer.printNode(ts.EmitHint.Unspecified, statement, file),
-    })),
-  );
-  statements.sort((a, b) => a.group - b.group || byCodeUnits(a.name, b.name));
+  const printed = statements.map((statement) => ({
+    group: statementGroup(statement),
+    name: declaredNames(statement)
+      .map((name) => name.getText())
+      .join(','),
+    text: printer.printNode(ts.EmitHint.Unspecified, statement, statement.getSourceFile()),
+  }));
+  printed.sort((a, b) => a.group - b.group || byCodeUnits(a.name, b.name));
   const options = await prettier.resolveConfig(snapshotPath);
-  return prettier.format(statements.map(({ text }) => text).join('\n'), {
+  return prettier.format(printed.map(({ text }) => text).join('\n'), {
     ...options,
     filepath: snapshotPath,
   });
@@ -356,20 +390,23 @@ async function readDeclaredExports(consumerDir, entries) {
   const declared = {};
   for (const [condition, file] of Object.entries(files)) {
     declared[condition] = {};
+    const found = [];
     for (const statement of program.getSourceFile(join(dir, file)).statements) {
       if (!ts.isImportDeclaration(statement)) continue;
       const entry = statement.moduleSpecifier.text;
       const moduleSymbol = checker.getSymbolAtLocation(statement.moduleSpecifier);
-      if (!moduleSymbol) {
-        declared[condition][entry] = null;
-        continue;
-      }
-      const { files: sourceFiles, ...names } = declaredExports(checker, moduleSymbol);
-      const declarations = await normalizeDeclarations(
-        sourceFiles,
-        declarationsSnapshotPath(entry),
-      );
-      declared[condition][entry] = { ...names, declarations };
+      declared[condition][entry] = null;
+      if (moduleSymbol) found.push({ entry, ...declaredExports(checker, moduleSymbol) });
+    }
+    const exportedByAnyEntry = new Set(found.flatMap(({ exported }) => [...exported]));
+    for (const { entry, values, types, files: entryFiles } of found) {
+      const statements = entryStatements(checker, entryFiles);
+      declared[condition][entry] = {
+        values,
+        types,
+        unexported: unexportedNames(checker, statements, exportedByAnyEntry),
+        declarations: await normalizeDeclarations(statements, declarationsSnapshotPath(entry)),
+      };
     }
   }
   return declared;
@@ -411,6 +448,97 @@ async function loadAtRuntime(consumerDir, entries) {
     summaries.smoke.push(`${condition}: ${files.join(', ')}`);
   }
   return loaded;
+}
+
+const WEBHOOK_ERRORS_SMOKE = [
+  'const thrown = (fn) => { try { fn(); } catch (error) { return error; } };',
+  "const secret = 'webhook-secret';",
+  "const sign = (body) => createHmac('sha1', secret).update(body).digest('hex');",
+  "const unverified = thrown(() => constructEvents('[]', undefined, secret));",
+  "const emptySecret = thrown(() => verifyWebhookSignature('[]', sign('[]'), ''));",
+  "const notArray = thrown(() => constructEvents('{}', sign('{}'), secret));",
+  'console.log(JSON.stringify({',
+  "  'OktopostWebhookSignatureError extends the OktopostError of oktopost':",
+  '    unverified instanceof OktopostWebhookSignatureError && unverified instanceof OktopostError,',
+  "  'an empty secret throws the OktopostConfigError of oktopost':",
+  '    emptySecret instanceof OktopostConfigError,',
+  "  'a verified body that is not an array throws the OktopostError of oktopost':",
+  '    notArray instanceof OktopostError && !(notArray instanceof OktopostWebhookSignatureError),',
+  "  'a verified array is returned':",
+  `    JSON.stringify(constructEvents('[{"a":1}]', sign('[{"a":1}]'), secret)) === '[{"a":1}]',`,
+  '}));',
+];
+
+const WEBHOOK_ERRORS_IMPORTS = {
+  'webhook-errors.mjs': [
+    "import { createHmac } from 'node:crypto';",
+    "import { OktopostConfigError, OktopostError } from 'oktopost';",
+    "import { OktopostWebhookSignatureError, constructEvents, verifyWebhookSignature } from 'oktopost/webhooks';",
+  ],
+  'webhook-errors.cjs': [
+    "const { createHmac } = require('node:crypto');",
+    "const { OktopostConfigError, OktopostError } = require('oktopost');",
+    "const { OktopostWebhookSignatureError, constructEvents, verifyWebhookSignature } = require('oktopost/webhooks');",
+  ],
+};
+
+async function checkWebhookErrors(consumerDir) {
+  for (const [file, imports] of Object.entries(WEBHOOK_ERRORS_IMPORTS)) {
+    const condition = file.endsWith('.mjs') ? 'import' : 'require';
+    await writeFile(
+      join(consumerDir, file),
+      `${[...imports, ...WEBHOOK_ERRORS_SMOKE].join('\n')}\n`,
+    );
+    const result = run(process.execPath, [file], consumerDir);
+    if (result.status !== 0) {
+      problem('smoke', `${condition} webhook errors`, `${file} failed:\n${result.stderr}`);
+      continue;
+    }
+    const failed = Object.entries(JSON.parse(result.stdout)).filter(([, holds]) => !holds);
+    for (const [assertion] of failed) {
+      problem('smoke', `${condition} ${assertion}`, `${condition}: not true that ${assertion}`);
+    }
+    if (failed.length === 0) summaries.smoke.push(`${condition}: webhook errors are the package's`);
+  }
+}
+
+const IMPORT_SPECIFIER =
+  /\bfrom\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)|\brequire\s*\(\s*["']([^"']+)["']\s*\)|^\s*import\s*["']([^"']+)["']/gm;
+
+const KEPT_OUT_OF_ENTRY = { oktopost: ['crypto', 'node:crypto'] };
+
+async function bareImportsOf(file) {
+  const seen = new Set();
+  const bare = new Set();
+  const visit = async (path) => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    for (const match of (await readFile(path, 'utf8')).matchAll(IMPORT_SPECIFIER)) {
+      const specifier = match.slice(1).find((group) => group !== undefined);
+      if (specifier.startsWith('.')) await visit(resolve(dirname(path), specifier));
+      else bare.add(specifier);
+    }
+  };
+  await visit(file);
+  return [...bare].sort();
+}
+
+async function checkKeptOutOfEntries(loaded) {
+  for (const [entry, kept] of Object.entries(KEPT_OUT_OF_ENTRY)) {
+    for (const condition of ['import', 'require']) {
+      const file = loaded[condition]?.[entry]?.file;
+      if (file === undefined) continue;
+      const imports = await bareImportsOf(file);
+      for (const specifier of imports.filter((name) => kept.includes(name))) {
+        problem(
+          'smoke',
+          `${condition} ${entry} imports ${specifier}`,
+          `${entry} (${condition}) loads ${specifier}, which must stay out of it`,
+        );
+      }
+      summaries.smoke.push(`${entry} ${condition} imports: ${imports.join(', ') || 'nothing'}`);
+    }
+  }
 }
 
 function checkExports(snapshot, declared, loaded, entries, version) {
@@ -682,6 +810,8 @@ async function main() {
     await checkPublint(tarball);
     const declared = await readDeclaredExports(consumerDir, entries);
     const loaded = await loadAtRuntime(consumerDir, entries);
+    await checkKeptOutOfEntries(loaded);
+    await checkWebhookErrors(consumerDir);
     if (updateExports) {
       const snapshot = Object.fromEntries(
         entries.map((entry) => {

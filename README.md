@@ -91,7 +91,7 @@ const allCampaigns = await collectAll(client.publishing.campaigns.listAll());
 
 ## Error Handling
 
-Every error the client throws, from `new Oktopost(...)` and its methods, extends `OktopostError`. Its `statusCode` is the HTTP status, when a response arrived, and its `requestId` is the `X-Trace-ID` the API gave the request, which Oktopost support can look up.
+Every error the SDK throws, from `new Oktopost(...)`, its methods and the `oktopost/webhooks` functions, extends `OktopostError`. The two entry points share one `OktopostError` class within a module format, so `instanceof OktopostError` holds for an error from either when both are imported, or both required; the ESM and CommonJS builds each have their own copy of the class. Its `statusCode` is the HTTP status, when a response arrived, and its `requestId` is the `X-Trace-ID` the API gave the request, which Oktopost support can look up.
 
 When the API answers with an error, the SDK throws an `OktopostApiError`, or the subclass for the status: `OktopostAuthError` (401), `OktopostPermissionError` (403) or `OktopostNotFoundError` (404); a rate limit throws `OktopostRateLimitError` (a 429, or an answer below 500 whose body carries `Errors.API.RateLimit`). Its `message` is the first message the API sent and `messages` holds them all. `errors` and `codes` are the response's `Errors` and `Codes` as sent, or `undefined` when the API sent them empty. When no response arrives (a refused or dropped connection, a DNS or TLS failure, or an error thrown by a custom `fetch`), it throws an `OktopostConnectionError` whose `cause` is what `fetch` threw.
 
@@ -133,18 +133,75 @@ try {
 
 ## Webhooks
 
-Webhook signature verification uses a separate entry point to keep `node:crypto` out of the main bundle:
+`oktopost/webhooks` checks that a delivery came from Oktopost. It is a separate entry point, so `node:crypto` stays out of the main one.
+
+Oktopost sends a webhook's payloads in a `POST` whose body is a JSON array: one delivery carries up to 100 payloads, the oldest waiting, each up to 64 KB of JSON, so a body can reach about 6.5 MB. `constructEvents` checks the signature and returns that array. Give it the body as the bytes that arrived: the signature covers those bytes, and a body that was parsed and serialised again no longer matches, since Oktopost usually writes `/` as `\/` and non-ASCII characters as `\uXXXX`. In Express, mount `express.raw()` on the route, ahead of any `express.json()`, with a body limit above that size. A lower limit, such as Express's default of 100 KB, answers 413 to a large delivery, and Oktopost retries it and then drops its payloads (see Replays below):
 
 ```typescript
-import { verifyWebhookSignature, constructEvent } from 'oktopost/webhooks';
+import express from 'express';
+import { constructEvents, OktopostWebhookSignatureError } from 'oktopost/webhooks';
 
-// Verify signature
-const isValid = verifyWebhookSignature(rawBody, signature, secret);
+const app = express();
 
-// Or verify + parse in one step
-const event = constructEvent(rawBody, signature, secret);
-console.log(event.event, event.data);
+const oktopostBody = express.raw({ type: 'application/json', limit: '7mb' });
+
+app.post('/webhooks/oktopost', oktopostBody, (req, res) => {
+  let payloads: Record<string, unknown>[];
+  try {
+    payloads = constructEvents(req.body, req.headers['x-oktopost-secret'], secret);
+  } catch (err) {
+    if (err instanceof OktopostWebhookSignatureError) {
+      res.sendStatus(401);
+      return;
+    }
+    throw err;
+  }
+
+  for (const payload of payloads) {
+    // Handle the payload, unless you already handled it (see Replays below).
+    console.log(payload);
+  }
+  res.sendStatus(200);
+});
 ```
+
+`constructEvents` throws `OktopostWebhookSignatureError` when the signature header is missing, is not 40 lowercase hex digits (a header sent twice, which Node.js joins into one string, is not) or does not match the body, and when it is an array, as `req.headersDistinct` gives every header. It throws `OktopostConfigError` when `secret` is empty or not a string, and `OktopostError` when a verified body is not a JSON array: with the parse error as `cause` when the body is not JSON at all. `verifyWebhookSignature` makes the same check and returns `true` or `false` instead, for a handler that parses the body itself; it throws only for the secret. Both take the header as Node.js gives it (`req.headers['x-oktopost-secret']`) or as `Headers.get()` does, `null` included:
+
+```typescript
+import { verifyWebhookSignature } from 'oktopost/webhooks';
+
+const valid = verifyWebhookSignature(rawBody, signature, secret);
+
+// In a handler that receives a Fetch API Request:
+async function isFromOktopost(request: Request): Promise<boolean> {
+  const body = new Uint8Array(await request.arrayBuffer());
+  return verifyWebhookSignature(body, request.headers.get('x-oktopost-secret'), secret);
+}
+```
+
+Both take the body as a `string`, hashed as UTF-8, or as a `Uint8Array` (a `Buffer` is one), hashed as given.
+
+**Headers.** Oktopost sends these with each delivery:
+
+| Header               | Value                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| `X-Oktopost-Secret`  | The signature: the HMAC-SHA1 of the body, keyed with the webhook's `Secret`, as 40 lowercase hex digits. |
+| `X-Oktopost-Webhook` | The webhook's id.                                                                                        |
+| `X-Oktopost-Payload` | The ids of the payloads, comma-separated, in the order of the body's array.                              |
+| `Content-Type`       | `application/json`                                                                                       |
+| `User-Agent`         | `Oktopost UA`                                                                                            |
+
+The signature covers only the body. The other headers are not signed: `X-Oktopost-Webhook` can pick the secret to check with, since a wrong id only makes the check fail, but read nothing else from them that the body does not confirm. A delivery does not name its event; each webhook has one event, so give each webhook its own URL or tell them apart by `X-Oktopost-Webhook`.
+
+**Replays.** The signature has no timestamp, so a delivery that someone captured verifies again when they send it again. Oktopost itself sends a payload again when a delivery fails: no 2xx answer within 5 seconds (it follows no redirect). The payload goes out again with the webhook's next delivery, or within about 10 minutes, possibly in one body with newer payloads, and after 5 failed retries Oktopost drops it. Make the handling idempotent: key it on values inside each payload, such as its ids, which the signature covers, rather than on `X-Oktopost-Payload`, which it does not. For an event that can fire more than once for the same object, the object's id alone is not enough of a key.
+
+**Rotating the secret.** The API has no call that renews a secret; `client.events.webhooks.get(id)` returns the current one.
+
+- In the Oktopost app, Renew in a webhook's settings replaces the secret at once. Every delivery from then on is signed with the new one, payloads that are waiting for a retry included, so deliveries fail until your receiver has it: update the receiver right away, before Oktopost drops the waiting payloads. The app does not list webhooks created with `isHidden: 1`.
+- To rotate without failed deliveries, or for a hidden webhook, replace the webhook with one at another URL, such as yours with a different query string. Oktopost refuses a second webhook with the same event and URL (`Webhook.Exists`), and creating one with the event and URL of a webhook deleted less than 90 minutes ago does not work either.
+  1. `create()` the new webhook with `isEnabled: 0` and give its `Secret` to your receiver, which keeps the old one too and picks the secret by `X-Oktopost-Webhook`.
+  2. `update()` the new webhook with `isEnabled: 1`, then `delete()` the old one. While both are enabled, each event is delivered to both, so deduplicate across the two webhooks.
+  3. Keep the old secret until the old webhook's waiting payloads are sent: Oktopost still sends them for up to 90 minutes after the delete.
 
 ## Retry & Rate Limiting
 

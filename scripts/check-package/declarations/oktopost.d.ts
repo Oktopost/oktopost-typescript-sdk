@@ -1361,11 +1361,11 @@ export declare class Oktopost {
   me(options?: CallOptions): Promise<MeResponse>;
   getHttpClient(): BaseHttpClient;
 }
-export declare class OktopostAbortError extends OktopostError {
+declare class OktopostAbortError extends OktopostError {
   constructor(message?: string, statusCode?: number, options?: OktopostErrorOptions);
 }
 type OktopostApiCodes = Record<string, Record<string, number>>;
-export declare class OktopostApiError extends OktopostError {
+declare class OktopostApiError extends OktopostError {
   readonly errors?: OktopostApiErrors;
   readonly codes?: OktopostApiCodes;
   readonly messages: string[];
@@ -1386,7 +1386,7 @@ interface OktopostApiErrorOptions extends OktopostErrorOptions {
   messages?: string[];
 }
 type OktopostApiErrors = Record<string, string | string[] | Record<string, string>> | string[];
-export declare class OktopostAuthError extends OktopostApiError {
+declare class OktopostAuthError extends OktopostApiError {
   constructor(message?: string, options?: OktopostApiErrorOptions);
 }
 interface OktopostConfig {
@@ -1402,10 +1402,10 @@ interface OktopostConfig {
   onRequest?: (info: OktopostRequestInfo) => void;
   onResponse?: (info: OktopostResponseInfo) => void;
 }
-export declare class OktopostConfigError extends OktopostError {
+declare class OktopostConfigError extends OktopostError {
   constructor(message: string);
 }
-export declare class OktopostConnectionError extends OktopostError {
+declare class OktopostConnectionError extends OktopostError {
   readonly code?: string;
   constructor(
     message: string,
@@ -1414,7 +1414,7 @@ export declare class OktopostConnectionError extends OktopostError {
     },
   );
 }
-export declare class OktopostError extends Error {
+declare class OktopostError extends Error {
   readonly statusCode?: number;
   readonly requestId?: string;
   constructor(message: string, statusCode?: number, options?: OktopostErrorOptions);
@@ -1424,7 +1424,7 @@ interface OktopostErrorOptions {
   requestId?: string;
 }
 type OktopostHook = 'onRequest' | 'onResponse';
-export declare class OktopostHookError extends OktopostError {
+declare class OktopostHookError extends OktopostError {
   readonly hook: OktopostHook;
   constructor(
     hook: OktopostHook,
@@ -1433,13 +1433,13 @@ export declare class OktopostHookError extends OktopostError {
     options?: OktopostErrorOptions,
   );
 }
-export declare class OktopostNotFoundError extends OktopostApiError {
+declare class OktopostNotFoundError extends OktopostApiError {
   constructor(message?: string, options?: OktopostApiErrorOptions);
 }
-export declare class OktopostPermissionError extends OktopostApiError {
+declare class OktopostPermissionError extends OktopostApiError {
   constructor(message?: string, options?: OktopostApiErrorOptions);
 }
-export declare class OktopostRateLimitError extends OktopostApiError {
+declare class OktopostRateLimitError extends OktopostApiError {
   readonly limit: OktopostRateLimitKind;
   readonly retryAfter?: number;
   constructor(message?: string, options?: OktopostRateLimitErrorOptions);
@@ -1466,7 +1466,7 @@ interface OktopostRequestInfo {
   body?: string;
   attempt: number;
 }
-export declare class OktopostResponseBodyError extends OktopostError {
+declare class OktopostResponseBodyError extends OktopostError {
   constructor(message: string, statusCode: number, options?: OktopostErrorOptions);
 }
 interface OktopostResponseInfo {
@@ -1476,7 +1476,7 @@ interface OktopostResponseInfo {
   durationMs: number;
   attempt: number;
 }
-export declare class OktopostTimeoutError extends OktopostError {
+declare class OktopostTimeoutError extends OktopostError {
   constructor(message?: string, statusCode?: number, options?: OktopostErrorOptions);
 }
 interface PaginatedApiResponse<T> extends BaseApiResponse {
@@ -1991,7 +1991,6 @@ interface UpdateWebhookConfigParams {
   url?: string;
   description?: string;
   isEnabled?: 0 | 1;
-  isHidden?: 0 | 1;
 }
 interface Upload {
   Id: string;
@@ -2079,16 +2078,31 @@ interface WebhookConfig {
   Description: string;
   Event: string;
   Url: string;
-  LastExecutionDate: string;
-  IsEnabled: number;
-  IsHidden: number;
+  UrlHash: string;
+  IsEnabled: boolean;
+  Secret: string;
+  AccountId: string;
+  CreatedBy: string;
   Created: string;
   Modified: string;
-  Secret?: string;
+  Deleted: string;
+}
+interface WebhookConfigListItem {
+  Id: string;
+  Name: string;
+  Description: string;
+  Event: string;
+  Url: string;
+  LastExecutionDate: string;
+  IsEnabled: 0 | 1;
+  Secret: string;
+  Created: string;
+  Modified: string;
 }
 interface WebhookConfigListParams {
   event?: string;
   name?: string;
+  url?: string;
   _order?: string;
   _page?: number;
   _count?: 20 | 25 | 50 | 100;
@@ -2098,11 +2112,11 @@ export declare class WebhookConfigsResource extends BaseResource {
   list(
     params?: WebhookConfigListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<WebhookConfig>>;
+  ): Promise<PaginatedApiResponse<WebhookConfigListItem>>;
   listAll(
     params?: Omit<WebhookConfigListParams, '_page' | '_count'>,
     options?: CallOptions,
-  ): AsyncGenerator<WebhookConfig, void, undefined>;
+  ): AsyncGenerator<WebhookConfigListItem, void, undefined>;
   create(params: CreateWebhookConfigParams, options?: CallOptions): Promise<WebhookConfig>;
   update(
     id: string,
@@ -2114,13 +2128,12 @@ export declare class WebhookConfigsResource extends BaseResource {
 interface WebhookLogEntry {
   Id: string;
   WebhookPayloadId: string;
+  WebhookRequestId: string;
   Created: string;
   ResponseCode: number;
   ExecutionTime: number;
-  Payload: {
-    event: string;
-    data: Record<string, unknown>;
-  };
+  Error: string | null;
+  Payload: string;
 }
 export declare class WebhookLogResource extends BaseResource {
   list(webhookId: string, options?: CallOptions): Promise<PaginatedApiResponse<WebhookLogEntry>>;
@@ -2225,215 +2238,228 @@ export declare class WorkflowsResource extends BaseResource {
   list(params?: WorkflowListParams, options?: CallOptions): Promise<Workflow[]>;
 }
 export declare function collectAll<T>(iterable: AsyncIterable<T>): Promise<T[]>;
-export type {
-  AddBoardMessageParams,
-  AddTeamEntitiesParams,
-  Advocate,
-  AdvocateCustomField,
-  AdvocateGetParams,
-  AdvocateListItem,
-  AdvocateListParams,
-  AdvocateProfile,
-  AdvocateShare,
-  ApproveRejectParams,
-  AssignConversationParams,
-  BaseApiResponse,
-  Board,
-  BoardConfig,
-  BoardTopic,
-  BulkInviteAdvocateEntry,
-  BulkInviteAdvocateError,
-  BulkInviteAdvocatesParams,
-  BulkInviteAdvocatesResponse,
-  CalendarCampaign,
-  CalendarCredential,
-  CalendarFilters,
-  CalendarMessage,
-  CalendarParams,
-  CalendarPost,
-  CalendarResponse,
-  CallOptions,
-  Campaign,
-  CampaignGetParams,
-  CampaignListItem,
-  CampaignListParams,
-  CampaignStatus,
-  CannedResponse,
-  CannedResponseAuthor,
-  CannedResponseListParams,
-  CannedResponseVisibility,
-  ChangePostCampaignParams,
-  Click,
-  ClickListParams,
-  Cname,
-  Comment,
-  CommentListParams,
-  CommentsByPostlogParams,
-  Conversation,
-  ConversationAssignment,
-  ConversationItemType,
-  ConversationListParams,
-  ConversationListResponse,
-  ConversationStatus,
-  ConversationTag,
-  ConversationTagListParams,
-  ConversationTagOrder,
-  ConversationTagPageSize,
-  ConversationTagRef,
-  ConversationTimeline,
-  ConversationTimelineContent,
-  ConversationTimelineEntry,
-  ConversationTimelineEvent,
-  ConversationTimelineParams,
-  ConversionTag,
-  CreateCampaignParams,
-  CreateCannedResponseParams,
-  CreateCnameParams,
-  CreateCustomCalendarEventParams,
-  CreateFolderParams,
-  CreateMediaParams,
-  CreateMessageParams,
-  CreatePostParams,
-  CreateSalesforceCaseParams,
-  CreateStoryParams,
-  CreateStreamParams,
-  CreateStreamTabParams,
-  CreateTagParams,
-  CreateTeamParams,
-  CreateTopicParams,
-  CreateUploadParams,
-  CreateUserParams,
-  CreateWebhookConfigParams,
-  CreateWorkflowItemParams,
-  CustomCalendarEvent,
-  CustomCalendarEventCampaign,
-  CustomCalendarEventListParams,
-  Dashboard,
-  DashboardListItem,
-  DashboardListParams,
-  DashboardListResponse,
-  DashboardReportData,
-  DashboardReportParams,
-  DashboardVisibility,
-  DashboardWidget,
-  ExportDestination,
-  ExportDetail,
-  ExportItem,
-  ExportListParams,
-  Folder,
-  FolderListParams,
-  FollowerDataPoint,
-  FollowersParams,
-  HttpClientConfig,
-  HttpMethod,
-  IntegrationType,
-  InviteAdvocateParams,
-  InviteAdvocatesResponse,
-  InvitedAdvocateUser,
-  Lead,
-  LeadActivity,
-  LeadActivityListParams,
-  LeadActivityListResponse,
-  LeadListParams,
-  LeadProfile,
-  LeadRemoteLink,
-  Link,
-  LinkListItem,
-  LinkListParams,
-  LinkRecord,
-  MeResponse,
-  MediaItem,
-  MediaListItem,
-  MediaListParams,
-  MediaType,
-  Message,
-  MessageListParams,
-  MessageMedia,
-  Network,
-  NotificationSettings,
-  OktopostApiCodes,
-  OktopostApiErrorOptions,
-  OktopostApiErrors,
-  OktopostConfig,
-  OktopostErrorOptions,
-  OktopostHook,
-  OktopostRateLimitErrorOptions,
-  OktopostRateLimitKind,
-  OktopostRequestInfo,
-  OktopostResponseInfo,
-  PaginatedApiResponse,
-  PaginationParams,
-  Post,
-  PostAnalyticsStats,
-  PostGetParams,
-  PostListParams,
-  PostSource,
-  PostStats,
-  PostStatus,
-  Postlog,
-  PostlogGetParams,
-  PostlogStats,
-  RemoveBoardMessageParams,
-  RemoveTeamEntitiesParams,
-  ReplaceLeadLinkParams,
-  ReplyConversationParams,
-  RequestOptions,
-  SingleApiResponse,
-  SocialProfile,
-  SocialProfileListParams,
-  Story,
-  StoryListParams,
-  StoryMessage,
-  Stream,
-  StreamListParams,
-  StreamTab,
-  StreamType,
-  Tag,
-  TagListParams,
-  TargetingPreset,
-  TargetingPresetListParams,
-  Team,
-  Topic,
-  TopicListParams,
-  UpdateCampaignParams,
-  UpdateCnameParams,
-  UpdateConversationTagParams,
-  UpdateCustomCalendarEventParams,
-  UpdateLinkParams,
-  UpdateMessageParams,
-  UpdateNotificationParams,
-  UpdatePostParams,
-  UpdateSocialProfileParams,
-  UpdateStoryParams,
-  UpdateStreamPositionParams,
-  UpdateStreamTabParams,
-  UpdateTagParams,
-  UpdateTeamParams,
-  UpdateTopicParams,
-  UpdateUserParams,
-  UpdateWebhookConfigParams,
-  Upload,
-  UploadListParams,
-  UploadStatus,
-  User,
-  UserListItem,
-  UserListParams,
-  UserRole,
-  VideoValidation,
-  WebhookConfig,
-  WebhookConfigListParams,
-  WebhookLogEntry,
-  Workflow,
-  WorkflowApprover,
-  WorkflowGetParams,
-  WorkflowItem,
-  WorkflowItemAuthor,
-  WorkflowItemListParams,
-  WorkflowItemListResponse,
-  WorkflowItemNote,
-  WorkflowItemNoteListResponse,
-  WorkflowListParams,
-  WorkflowNoteAuthor,
-  WorkflowStep,
-  WorkflowStepListParams,
+export {
+  type AddBoardMessageParams,
+  type AddTeamEntitiesParams,
+  type Advocate,
+  type AdvocateCustomField,
+  type AdvocateGetParams,
+  type AdvocateListItem,
+  type AdvocateListParams,
+  type AdvocateProfile,
+  type AdvocateShare,
+  type ApproveRejectParams,
+  type AssignConversationParams,
+  type BaseApiResponse,
+  type Board,
+  type BoardConfig,
+  type BoardTopic,
+  type BulkInviteAdvocateEntry,
+  type BulkInviteAdvocateError,
+  type BulkInviteAdvocatesParams,
+  type BulkInviteAdvocatesResponse,
+  type CalendarCampaign,
+  type CalendarCredential,
+  type CalendarFilters,
+  type CalendarMessage,
+  type CalendarParams,
+  type CalendarPost,
+  type CalendarResponse,
+  type CallOptions,
+  type Campaign,
+  type CampaignGetParams,
+  type CampaignListItem,
+  type CampaignListParams,
+  type CampaignStatus,
+  type CannedResponse,
+  type CannedResponseAuthor,
+  type CannedResponseListParams,
+  type CannedResponseVisibility,
+  type ChangePostCampaignParams,
+  type Click,
+  type ClickListParams,
+  type Cname,
+  type Comment,
+  type CommentListParams,
+  type CommentsByPostlogParams,
+  type Conversation,
+  type ConversationAssignment,
+  type ConversationItemType,
+  type ConversationListParams,
+  type ConversationListResponse,
+  type ConversationStatus,
+  type ConversationTag,
+  type ConversationTagListParams,
+  type ConversationTagOrder,
+  type ConversationTagPageSize,
+  type ConversationTagRef,
+  type ConversationTimeline,
+  type ConversationTimelineContent,
+  type ConversationTimelineEntry,
+  type ConversationTimelineEvent,
+  type ConversationTimelineParams,
+  type ConversionTag,
+  type CreateCampaignParams,
+  type CreateCannedResponseParams,
+  type CreateCnameParams,
+  type CreateCustomCalendarEventParams,
+  type CreateFolderParams,
+  type CreateMediaParams,
+  type CreateMessageParams,
+  type CreatePostParams,
+  type CreateSalesforceCaseParams,
+  type CreateStoryParams,
+  type CreateStreamParams,
+  type CreateStreamTabParams,
+  type CreateTagParams,
+  type CreateTeamParams,
+  type CreateTopicParams,
+  type CreateUploadParams,
+  type CreateUserParams,
+  type CreateWebhookConfigParams,
+  type CreateWorkflowItemParams,
+  type CustomCalendarEvent,
+  type CustomCalendarEventCampaign,
+  type CustomCalendarEventListParams,
+  type Dashboard,
+  type DashboardListItem,
+  type DashboardListParams,
+  type DashboardListResponse,
+  type DashboardReportData,
+  type DashboardReportParams,
+  type DashboardVisibility,
+  type DashboardWidget,
+  type ExportDestination,
+  type ExportDetail,
+  type ExportItem,
+  type ExportListParams,
+  type Folder,
+  type FolderListParams,
+  type FollowerDataPoint,
+  type FollowersParams,
+  type HttpClientConfig,
+  type HttpMethod,
+  type IntegrationType,
+  type InviteAdvocateParams,
+  type InviteAdvocatesResponse,
+  type InvitedAdvocateUser,
+  type Lead,
+  type LeadActivity,
+  type LeadActivityListParams,
+  type LeadActivityListResponse,
+  type LeadListParams,
+  type LeadProfile,
+  type LeadRemoteLink,
+  type Link,
+  type LinkListItem,
+  type LinkListParams,
+  type LinkRecord,
+  type MeResponse,
+  type MediaItem,
+  type MediaListItem,
+  type MediaListParams,
+  type MediaType,
+  type Message,
+  type MessageListParams,
+  type MessageMedia,
+  type Network,
+  type NotificationSettings,
+  OktopostAbortError,
+  type OktopostApiCodes,
+  OktopostApiError,
+  type OktopostApiErrorOptions,
+  type OktopostApiErrors,
+  OktopostAuthError,
+  type OktopostConfig,
+  OktopostConfigError,
+  OktopostConnectionError,
+  OktopostError,
+  type OktopostErrorOptions,
+  type OktopostHook,
+  OktopostHookError,
+  OktopostNotFoundError,
+  OktopostPermissionError,
+  OktopostRateLimitError,
+  type OktopostRateLimitErrorOptions,
+  type OktopostRateLimitKind,
+  type OktopostRequestInfo,
+  OktopostResponseBodyError,
+  type OktopostResponseInfo,
+  OktopostTimeoutError,
+  type PaginatedApiResponse,
+  type PaginationParams,
+  type Post,
+  type PostAnalyticsStats,
+  type PostGetParams,
+  type PostListParams,
+  type PostSource,
+  type PostStats,
+  type PostStatus,
+  type Postlog,
+  type PostlogGetParams,
+  type PostlogStats,
+  type RemoveBoardMessageParams,
+  type RemoveTeamEntitiesParams,
+  type ReplaceLeadLinkParams,
+  type ReplyConversationParams,
+  type RequestOptions,
+  type SingleApiResponse,
+  type SocialProfile,
+  type SocialProfileListParams,
+  type Story,
+  type StoryListParams,
+  type StoryMessage,
+  type Stream,
+  type StreamListParams,
+  type StreamTab,
+  type StreamType,
+  type Tag,
+  type TagListParams,
+  type TargetingPreset,
+  type TargetingPresetListParams,
+  type Team,
+  type Topic,
+  type TopicListParams,
+  type UpdateCampaignParams,
+  type UpdateCnameParams,
+  type UpdateConversationTagParams,
+  type UpdateCustomCalendarEventParams,
+  type UpdateLinkParams,
+  type UpdateMessageParams,
+  type UpdateNotificationParams,
+  type UpdatePostParams,
+  type UpdateSocialProfileParams,
+  type UpdateStoryParams,
+  type UpdateStreamPositionParams,
+  type UpdateStreamTabParams,
+  type UpdateTagParams,
+  type UpdateTeamParams,
+  type UpdateTopicParams,
+  type UpdateUserParams,
+  type UpdateWebhookConfigParams,
+  type Upload,
+  type UploadListParams,
+  type UploadStatus,
+  type User,
+  type UserListItem,
+  type UserListParams,
+  type UserRole,
+  type VideoValidation,
+  type WebhookConfig,
+  type WebhookConfigListItem,
+  type WebhookConfigListParams,
+  type WebhookLogEntry,
+  type Workflow,
+  type WorkflowApprover,
+  type WorkflowGetParams,
+  type WorkflowItem,
+  type WorkflowItemAuthor,
+  type WorkflowItemListParams,
+  type WorkflowItemListResponse,
+  type WorkflowItemNote,
+  type WorkflowItemNoteListResponse,
+  type WorkflowListParams,
+  type WorkflowNoteAuthor,
+  type WorkflowStep,
+  type WorkflowStepListParams,
 };

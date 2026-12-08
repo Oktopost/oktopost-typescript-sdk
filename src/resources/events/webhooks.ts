@@ -4,6 +4,7 @@ import { path } from '../../http/path.js';
 import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   WebhookConfig,
+  WebhookConfigListItem,
   WebhookConfigListParams,
   CreateWebhookConfigParams,
   UpdateWebhookConfigParams,
@@ -23,8 +24,8 @@ export class WebhookConfigsResource extends BaseResource {
   async list(
     params?: WebhookConfigListParams,
     options?: CallOptions,
-  ): Promise<PaginatedApiResponse<WebhookConfig>> {
-    return this.body<PaginatedApiResponse<WebhookConfig>>(
+  ): Promise<PaginatedApiResponse<WebhookConfigListItem>> {
+    return this.body<PaginatedApiResponse<WebhookConfigListItem>>(
       'GET',
       path`/webhook`,
       { query: params },
@@ -35,8 +36,8 @@ export class WebhookConfigsResource extends BaseResource {
   async *listAll(
     params?: Omit<WebhookConfigListParams, '_page' | '_count'>,
     options?: CallOptions,
-  ): AsyncGenerator<WebhookConfig, void, undefined> {
-    yield* this.autoPaginate<WebhookConfig>(path`/webhook`, params, options);
+  ): AsyncGenerator<WebhookConfigListItem, void, undefined> {
+    yield* this.autoPaginate<WebhookConfigListItem>(path`/webhook`, params, options);
   }
 
   async create(params: CreateWebhookConfigParams, options?: CallOptions): Promise<WebhookConfig> {

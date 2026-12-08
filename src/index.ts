@@ -334,6 +334,7 @@ export type {
 
 export type {
   WebhookConfig,
+  WebhookConfigListItem,
   WebhookConfigListParams,
   CreateWebhookConfigParams,
   UpdateWebhookConfigParams,
