@@ -6,6 +6,7 @@ import { SocialProfilesResource } from './social-profiles.js';
 import { CnamesResource } from './cnames.js';
 import { ConversionTagsResource } from './conversion-tags.js';
 import { NotificationsResource } from './notifications.js';
+import { IntegrationsResource } from './integrations.js';
 
 export class AccountNamespace {
   readonly users: UsersResource;
@@ -15,6 +16,7 @@ export class AccountNamespace {
   readonly cnames: CnamesResource;
   readonly conversionTags: ConversionTagsResource;
   readonly notifications: NotificationsResource;
+  readonly integrations: IntegrationsResource;
 
   constructor(httpClient: BaseHttpClient) {
     this.users = new UsersResource(httpClient);
@@ -24,6 +26,7 @@ export class AccountNamespace {
     this.cnames = new CnamesResource(httpClient);
     this.conversionTags = new ConversionTagsResource(httpClient);
     this.notifications = new NotificationsResource(httpClient);
+    this.integrations = new IntegrationsResource(httpClient);
   }
 }
 
@@ -34,3 +37,4 @@ export { SocialProfilesResource } from './social-profiles.js';
 export { CnamesResource } from './cnames.js';
 export { ConversionTagsResource } from './conversion-tags.js';
 export { NotificationsResource } from './notifications.js';
+export { IntegrationsResource } from './integrations.js';

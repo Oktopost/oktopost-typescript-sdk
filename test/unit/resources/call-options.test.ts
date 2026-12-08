@@ -15,6 +15,10 @@ const FIRST_PAGE = {
   Next: 'kXQh9+Vb2/0sTnEw4m1aYQ==',
 };
 
+// TeamController::indexAction answers every team at once, so teams.listAll() reads one response
+// (api/modules/v2/controllers/TeamController.php:78-85).
+const UNPAGED_LIST_ALL = new Set(['account.teams.listAll']);
+
 function argumentFor(parameter: string): unknown {
   return /params$/i.test(parameter) ? {} : parameter === 'tags' ? [] : ID;
 }
@@ -85,8 +89,8 @@ describe('per-call options', () => {
   );
 
   it('every listAll sends each page with them, so its signal stops it before the next page', async () => {
-    const names = publicMethodNames(createFakeApi([]).client).filter((name) =>
-      name.endsWith('.listAll'),
+    const names = publicMethodNames(createFakeApi([]).client).filter(
+      (name) => /\.listAll\w*$/.test(name) && !UNPAGED_LIST_ALL.has(name),
     );
     expect(names.length).toBeGreaterThan(15);
 

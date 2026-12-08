@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { TeamsResource } from '../../../../src/resources/account/teams.js';
 import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+import { collectAll } from '../../../../src/pagination/paginator.js';
 
 describe('TeamsResource', () => {
   it('get calls GET /team/{id}', async () => {
@@ -27,21 +29,23 @@ describe('TeamsResource', () => {
     expect(result).toEqual(mockResponse);
   });
 
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const teams = new TeamsResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: '1' }],
-      Total: 1,
-    });
+  it('listAll yields every team of the one response, past 100, each once', async () => {
+    // TeamController::indexAction answers every accessible team with no paging
+    // (api/modules/v2/controllers/TeamController.php:78-85).
+    const all = Array.from({ length: 150 }, (_, i) => ({
+      Id: `025${String(i).padStart(12, '0')}`,
+      Created: '2026-01-05 09:00:00',
+      Modified: '2026-01-05 09:00:00',
+      Name: `Team ${i}`,
+    }));
+    const api = createFakeApi([{ Result: true, Items: all, Total: 150 }]);
 
-    const items = [];
-    for await (const item of teams.listAll()) {
-      items.push(item);
-    }
+    const items = await collectAll(api.client.account.teams.listAll());
 
-    expect(items).toHaveLength(1);
+    expect(items).toEqual(all);
+    expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      'GET https://api.oktopost.com/v2/team',
+    ]);
   });
 
   it('create calls POST /team', async () => {

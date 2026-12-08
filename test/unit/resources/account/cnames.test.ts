@@ -3,18 +3,6 @@ import { CnamesResource } from '../../../../src/resources/account/cnames.js';
 import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 
 describe('CnamesResource', () => {
-  it('list calls GET /cname', async () => {
-    const http = createMockHttpClient();
-    const cnames = new CnamesResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'cn1', Name: 'go.test.com' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
-
-    const result = await cnames.list();
-
-    expect(http.get).toHaveBeenCalledWith('/cname');
-    expect(result).toEqual(mockResponse);
-  });
-
   it('create calls POST /cname', async () => {
     const http = createMockHttpClient();
     const cnames = new CnamesResource(http);

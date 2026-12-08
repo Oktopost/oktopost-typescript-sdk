@@ -268,6 +268,15 @@ export interface Story {
 
 export interface StoryListParams {
   boardId?: string;
+  _page?: number;
+  /** 1 to 100; defaults to 20. */
+  _count?: number;
+  /**
+   * `created`, `publishDate`, `expirationDate`, `shareCount` or `isFeatured`, optionally followed by
+   * `,0` (descending, the default) or `,1` (ascending). Without `_order` stories come newest
+   * `publishDate` first.
+   */
+  _order?: `${'created' | 'publishDate' | 'expirationDate' | 'shareCount' | 'isFeatured'}${'' | ',0' | ',1'}`;
 }
 
 export interface CreateNormalStoryParams {
@@ -374,6 +383,14 @@ export interface BoardTopic {
 export interface TopicListParams {
   q?: string;
   boardId?: string;
+  _page?: number;
+  /** 1 to 1000; defaults to 25. */
+  _count?: number;
+  /**
+   * `id`, `name`, `used`, `subscribers`, `lastUsed` or `created`, optionally followed by `,0`
+   * (descending) or `,1` (ascending). Defaults to `created,0`, newest first.
+   */
+  _order?: `${'id' | 'name' | 'used' | 'subscribers' | 'lastUsed' | 'created'}${'' | ',0' | ',1'}`;
 }
 
 export interface CreateTopicParams {

@@ -2,18 +2,47 @@ import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { PaginatedApiResponse } from '../../types/common.js';
-import type { WebhookLogEntry } from '../../types/events.js';
+import type { WebhookLogEntry, WebhookLogListParams, WebhookLogOrder } from '../../types/events.js';
+
+const TIE_BREAKERS = ['created,0', 'id,0'];
 
 export class WebhookLogResource extends BaseResource {
+  /** One entry per payload sent, newest first. Fails with a 404 for an unknown webhook. */
   async list(
     webhookId: string,
+    params?: WebhookLogListParams,
     options?: CallOptions,
   ): Promise<PaginatedApiResponse<WebhookLogEntry>> {
     return this.body<PaginatedApiResponse<WebhookLogEntry>>(
       'GET',
       path`/webhook-log/${webhookId}`,
-      undefined,
+      { query: params },
       options,
     );
   }
+
+  /**
+   * Yields every entry, sorted by `_order` and then by `created,0` and `id,0`, each unless `_order`
+   * already names it. Without them the order of tied entries could change from page to page, and an
+   * entry could be skipped or yielded twice: the entries of one delivery share `Created`, and keys
+   * such as `responseCode` tie on many entries.
+   */
+  async *listAll(
+    webhookId: string,
+    params?: Omit<WebhookLogListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<WebhookLogEntry, void, undefined> {
+    yield* this.autoPaginate<WebhookLogEntry>(
+      path`/webhook-log/${webhookId}`,
+      { ...params, _order: withTieBreakers(params?._order) },
+      options,
+    );
+  }
+}
+
+function withTieBreakers(order: WebhookLogOrder | undefined): string {
+  const fields = order ? order.split('|') : [];
+  const named = new Set(fields.map((field) => field.split(',')[0]));
+  const missing = TIE_BREAKERS.filter((field) => !named.has(field.split(',')[0]));
+  return [...fields, ...missing].join('|');
 }

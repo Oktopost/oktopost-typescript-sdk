@@ -200,7 +200,9 @@ export interface CannedResponse {
   CreatedBy: CannedResponseAuthor;
 }
 
-export interface CannedResponseListParams extends PaginationParams {
+export interface CannedResponseListParams extends Omit<PaginationParams, '_count'> {
+  /** Any positive integer; defaults to 25. */
+  _count?: number;
   q?: string;
 }
 

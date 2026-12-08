@@ -2,11 +2,24 @@ import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
-import type { Cname, CreateCnameParams, UpdateCnameParams } from '../../types/account.js';
+import type {
+  Cname,
+  CnameListParams,
+  CreateCnameParams,
+  UpdateCnameParams,
+} from '../../types/account.js';
 
 export class CnamesResource extends BaseResource {
-  async list(options?: CallOptions): Promise<PaginatedApiResponse<Cname>> {
-    return this.body<PaginatedApiResponse<Cname>>('GET', path`/cname`, undefined, options);
+  /** Pages hold 10 CNAMEs unless `_count` says otherwise. They come in no set order. */
+  async list(
+    params?: CnameListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<Cname>> {
+    return this.body<PaginatedApiResponse<Cname>>('GET', path`/cname`, { query: params }, options);
+  }
+
+  async *listAll(options?: CallOptions): AsyncGenerator<Cname, void, undefined> {
+    yield* this.autoPaginate<Cname>(path`/cname`, undefined, options);
   }
 
   async create(params: CreateCnameParams, options?: CallOptions): Promise<Cname> {

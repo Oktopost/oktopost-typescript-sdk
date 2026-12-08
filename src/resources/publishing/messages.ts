@@ -5,6 +5,7 @@ import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.j
 import type {
   Message,
   MessageListParams,
+  MessageListAllParams,
   CreateMessageParams,
   UpdateMessageParams,
 } from '../../types/publishing.js';
@@ -21,7 +22,7 @@ export class MessagesResource extends BaseResource {
   }
 
   async list(
-    params?: MessageListParams,
+    params: MessageListParams,
     options?: CallOptions,
   ): Promise<PaginatedApiResponse<Message>> {
     return this.body<PaginatedApiResponse<Message>>(
@@ -33,7 +34,7 @@ export class MessagesResource extends BaseResource {
   }
 
   async *listAll(
-    params?: Omit<MessageListParams, '_page' | '_count'>,
+    params: MessageListAllParams,
     options?: CallOptions,
   ): AsyncGenerator<Message, void, undefined> {
     yield* this.autoPaginate<Message>(path`/message`, params, options);

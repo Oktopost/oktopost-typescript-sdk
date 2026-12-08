@@ -13,6 +13,17 @@ export interface UpdateStreamTabParams {
   name: string;
 }
 
+export interface StreamTabListParams {
+  _page?: number;
+  /** 1 to 100; defaults to 25. */
+  _count?: number;
+  /**
+   * `name` or `created`, optionally followed by `,0` (descending) or `,1` (ascending). Defaults to
+   * `created,0`, newest first.
+   */
+  _order?: `${'name' | 'created'}${'' | ',0' | ',1'}`;
+}
+
 export interface Stream {
   Id: string;
   Created: string;
@@ -24,8 +35,17 @@ export interface Stream {
   Position: number;
 }
 
+/** The API lists the streams of the API user only. */
 export interface StreamListParams {
-  position?: number;
+  streamTabId?: string;
+  _page?: number;
+  /** 1 to 100; defaults to 25. */
+  _count?: number;
+  /**
+   * `position` or `created`, optionally followed by `,0` (descending) or `,1` (ascending). Defaults
+   * to `created,0`, newest first.
+   */
+  _order?: `${'position' | 'created'}${'' | ',0' | ',1'}`;
 }
 
 /**

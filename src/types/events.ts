@@ -87,3 +87,31 @@ export interface WebhookLogEntry {
    */
   Payload: string;
 }
+
+/**
+ * `id` (the payload's id), `created`, `responseCode` or `executionTime`, optionally followed by
+ * `,0` (descending) or `,1` (ascending); two of them may be joined by `|`, for example
+ * `created,0|id,0`. Defaults to `created,0`, newest first.
+ */
+export type WebhookLogOrder =
+  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`
+  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`;
+
+export interface WebhookLogListParams {
+  _page?: number;
+  /** Defaults to 25. */
+  _count?: 20 | 25 | 50 | 100;
+  _order?: WebhookLogOrder;
+}
+
+/** What `events.webhookEvents.get()` returns: a made-up payload of the event, not a real one. */
+export interface WebhookEventSample {
+  Event: string;
+  /**
+   * A payload as a delivery of this event carries it, with dummy values. For `newInboxItem`,
+   * `newNoteOnInboxItem`, `newInboxItemAssignment`, `inboxItemStatusChange`, `inboxItemTagChange`,
+   * `inboxItemReplied` and `newCommentOnInboxItem` it is a list with one payload per kind of inbox
+   * item, whose fields differ.
+   */
+  Sample: Record<string, unknown> | Array<Record<string, unknown>>;
+}

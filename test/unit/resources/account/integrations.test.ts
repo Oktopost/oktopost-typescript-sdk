@@ -1,0 +1,236 @@
+import { OktopostApiError, OktopostError } from '../../../../src/http/errors.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+
+const API = 'https://api.oktopost.com/v2';
+const ID = '014000000000001';
+
+function form(body: string | undefined): Record<string, string> {
+  return Object.fromEntries(new URLSearchParams(body));
+}
+
+// IntegrationResponseFormatter::format (library/Oktopost/Integrations/Helpers/IntegrationResponseFormatter.php:16-49):
+// IntegrationConfig::toArray() (library/Oktopost/Objects/IntegrationConfig.php:83-99), CnameId added,
+// SettingsData decoded, AuthData left out when empty.
+const integration = {
+  Id: ID,
+  Created: '2026-06-01 08:00:00',
+  Modified: '2026-06-02 08:00:00',
+  RemoteId: null,
+  Type: 'cd',
+  Version: 1,
+  Status: 'valid',
+  State: 'enabled',
+  AccountId: '001000000000001',
+  FilterCondition: null,
+  Alias: null,
+  CnameId: '0CN000000000001',
+  SettingsData: {
+    TrackSocialClicks: true,
+    TrackDocumentViews: false,
+    AccountKey: 'ck-123',
+    Environment: 'produs',
+  },
+};
+
+describe('account.integrations at the fetch boundary', () => {
+  it('list sends the type filter and returns the rows QueryIntegration selects', async () => {
+    // IntegrationController.php:89-102; QueryIntegration.php:31-56, 68-80 selects no Name, Alias or RemoteId.
+    const row = {
+      Id: ID,
+      Created: '2026-06-01 08:00:00',
+      Modified: '2026-06-02 08:00:00',
+      Status: 'valid',
+      State: 'enabled',
+      AccountId: '001000000000001',
+      Type: 'cd',
+      Version: 1,
+      CnameId: '0CN000000000001',
+      SettingsData: integration.SettingsData,
+    };
+    const api = createFakeApi([{ Result: true, Items: [row], Total: 1 }]);
+
+    const page = await api.client.account.integrations.list({ type: 'cd' });
+
+    expect(api.requests).toMatchObject([{ method: 'GET', url: `${API}/integration?type=cd` }]);
+    expect(page).toEqual({ Result: true, Items: [row], Total: 1 });
+  });
+
+  it('get asks for the assets and returns the integration', async () => {
+    // IntegrationController.php:104-149 adds Assets for an account with an integration whitelist.
+    const withAssets = {
+      ...integration,
+      Assets: {
+        Credentials: [
+          {
+            Id: '003000000000001',
+            Name: 'Oktopost',
+            DisplayName: 'Oktopost',
+            Status: 'valid',
+            Network: 'LinkedIn',
+          },
+        ],
+        Boards: [{ Id: '0BO000000000001', Name: 'Employees' }],
+      },
+    };
+    const api = createFakeApi([{ Result: true, Integration: withAssets }]);
+
+    const result = await api.client.account.integrations.get(ID, { withAssets: 1 });
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/integration/${ID}?withAssets=1` },
+    ]);
+    expect(result).toEqual(withAssets);
+  });
+
+  it('create sends the type, the CNAME and each setting as its own parameter', async () => {
+    // IntegrationController.php:152-178; SettingsOnlyMapper.php:19-33 reads each setting by its
+    // lcfirst name from all the request parameters.
+    const api = createFakeApi([{ Result: true, Integration: integration }]);
+
+    const result = await api.client.account.integrations.create({
+      type: 'cd',
+      cnameId: '0CN000000000001',
+      settings: { accountKey: 'ck-123', trackSocialClicks: 1, type: 'ga' },
+    });
+
+    expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/integration` }]);
+    expect(form(api.requests[0]!.body)).toEqual({
+      accountKey: 'ck-123',
+      trackSocialClicks: '1',
+      type: 'cd',
+      cnameId: '0CN000000000001',
+    });
+    expect(result).toEqual(integration);
+  });
+
+  it('create sends a list setting in the bracket form PHP reads as a list', async () => {
+    // SalesforceV2IntegrationSettings.php:95-100 declares these settings with createArray, and
+    // SettingsOnlyMapper.php:19-33 assigns the parameter as PHP parsed it.
+    const api = createFakeApi([{ Result: true, Integration: integration }]);
+
+    await api.client.account.integrations.create({
+      type: 'salesforce',
+      cnameId: '0CN000000000001',
+      settings: {
+        socialSignalBannedEmails: ['ada@example.com', 'alan@example.com'],
+        leadSyncFields: [
+          { FieldName: 'Email', FieldLabel: 'Email', Type: 'string', Template: '%email%' },
+        ],
+      },
+    });
+
+    expect([...new URLSearchParams(api.requests[0]!.body)]).toEqual([
+      ['socialSignalBannedEmails[]', 'ada@example.com'],
+      ['socialSignalBannedEmails[]', 'alan@example.com'],
+      ['leadSyncFields[0][FieldName]', 'Email'],
+      ['leadSyncFields[0][FieldLabel]', 'Email'],
+      ['leadSyncFields[0][Type]', 'string'],
+      ['leadSyncFields[0][Template]', '%email%'],
+      ['type', 'salesforce'],
+      ['cnameId', '0CN000000000001'],
+    ]);
+  });
+
+  it('update posts the state and settings, and no setting overrides the state', async () => {
+    // A POST to /integration/:id is routed to putAction (IntegrationController.php:180-202).
+    const disabled = { ...integration, State: 'disabled' };
+    const api = createFakeApi([{ Result: true, Integration: disabled }]);
+
+    const result = await api.client.account.integrations.update(ID, {
+      state: 'disabled',
+      settings: { environment: 'prodeu', state: 'enabled' },
+    });
+
+    expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/integration/${ID}` }]);
+    expect(form(api.requests[0]!.body)).toEqual({ environment: 'prodeu', state: 'disabled' });
+    expect(result).toEqual(disabled);
+  });
+
+  it('delete sends DELETE /integration/:id', async () => {
+    // IntegrationController.php:204-216 answers json()->success().
+    const api = createFakeApi([{ Result: true }]);
+
+    const result = await api.client.account.integrations.delete(ID);
+
+    expect(api.requests).toMatchObject([{ method: 'DELETE', url: `${API}/integration/${ID}` }]);
+    expect(result).toEqual({ Result: true });
+  });
+});
+
+describe('account.integrations.executeAction at the fetch boundary', () => {
+  it('posts the payload as JSON text and returns what the action returned', async () => {
+    // IntegrationActionController.php:27-88 json_decodes payload and answers IntegrationAction;
+    // SalesforceActionHandler::normalizeResult turns the new lead's id into { id } (:56-74).
+    const api = createFakeApi([{ Result: true, IntegrationAction: { id: '00Q000000000001AAA' } }]);
+
+    const result = await api.client.account.integrations.executeAction(ID, 'lead.create', {
+      data: { LastName: 'Lovelace', Company: 'Analytical Engines' },
+    });
+
+    expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/integration-action` }]);
+    expect(form(api.requests[0]!.body)).toEqual({
+      id: ID,
+      actionName: 'lead.create',
+      payload: '{"data":{"LastName":"Lovelace","Company":"Analytical Engines"}}',
+    });
+    expect(result).toEqual({ id: '00Q000000000001AAA' });
+  });
+
+  it('sends {} without a payload and returns a list result as a list', async () => {
+    // A search returns the CRM's records as a JSON list (SalesforceActionHandler.php:73).
+    const records = [{ Id: '500000000000001AAA', Subject: 'Login issue' }];
+    const api = createFakeApi([{ Result: true, IntegrationAction: records }]);
+
+    const result = await api.client.account.integrations.executeAction(ID, 'case.getAll');
+
+    expect(form(api.requests[0]!.body)).toEqual({
+      id: ID,
+      actionName: 'case.getAll',
+      payload: '{}',
+    });
+    expect(result).toEqual(records);
+  });
+
+  it('throws the API refusal of an action the integration does not support', async () => {
+    // IntegrationActionController.php:67-71.
+    const api = createFakeApi([
+      Response.json(
+        { Result: false, Errors: { API: { Error: "Action 'lead.merge' is not supported" } } },
+        { status: 400 },
+      ),
+    ]);
+
+    const error = await api.client.account.integrations
+      .executeAction(ID, 'lead.merge', { id: '00Q000000000001AAA' })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostApiError);
+    expect(error).toMatchObject({
+      statusCode: 400,
+      message: "Action 'lead.merge' is not supported",
+    });
+  });
+
+  it('throws before sending a payload that has no JSON form, or an empty id', async () => {
+    const api = createFakeApi([]);
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+
+    const notJson = await api.client.account.integrations
+      .executeAction(ID, 'lead.create', { data: cyclic })
+      .catch((e: unknown) => e);
+    const noId = await api.client.account.integrations
+      .executeAction('', 'lead.create', { data: { LastName: 'Lovelace' } })
+      .catch((e: unknown) => e);
+
+    expect(notJson).toBeInstanceOf(OktopostError);
+    expect((notJson as Error).message).toMatch(
+      /^Cannot send payload of POST \/integration-action as JSON: /,
+    );
+    expect(noId).toMatchObject({
+      message:
+        'Cannot send id of POST /integration-action: the value is an empty string: pass a non-empty string, a finite number or a bigint',
+    });
+    expect(api.requests).toEqual([]);
+  });
+});

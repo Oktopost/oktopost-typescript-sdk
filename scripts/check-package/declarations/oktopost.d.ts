@@ -6,6 +6,7 @@ export declare class AccountNamespace {
   readonly cnames: CnamesResource;
   readonly conversionTags: ConversionTagsResource;
   readonly notifications: NotificationsResource;
+  readonly integrations: IntegrationsResource;
   constructor(httpClient: BaseHttpClient);
 }
 interface AddBoardMessageParams {
@@ -258,6 +259,10 @@ export declare class CalendarCustomEventsResource extends BaseResource {
     params?: CustomCalendarEventListParams,
     options?: CallOptions,
   ): Promise<PaginatedApiResponse<CustomCalendarEvent>>;
+  listAll(
+    params?: Omit<CustomCalendarEventListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<CustomCalendarEvent, void, undefined>;
   get(id: string, options?: CallOptions): Promise<CustomCalendarEvent>;
   create(
     params: CreateCustomCalendarEventParams,
@@ -388,7 +393,8 @@ interface CampaignListItem {
   PostsSent: number;
   Tags?: string[];
 }
-interface CampaignListParams extends PaginationParams {
+interface CampaignListParams extends Omit<PaginationParams, '_count'> {
+  _count?: number;
   q?: string;
   status?: CampaignStatus;
   withTags?: 0 | 1;
@@ -421,7 +427,8 @@ interface CannedResponseAuthor {
   Name: string;
   Email: string;
 }
-interface CannedResponseListParams extends PaginationParams {
+interface CannedResponseListParams extends Omit<PaginationParams, '_count'> {
+  _count?: number;
   q?: string;
 }
 type CannedResponseVisibility = 'shared' | 'private';
@@ -469,7 +476,7 @@ interface Click {
 }
 interface ClickListParams {
   _page?: number;
-  _count?: 25 | 50 | 100 | 200;
+  _count?: 10 | 25 | 50 | 100 | 200;
   _order?: string;
   convertsOnly?: 0 | 1;
   messageId?: string;
@@ -493,8 +500,13 @@ interface Cname {
   AccountId: string;
   Name: string;
 }
+interface CnameListParams {
+  _page?: number;
+  _count?: number;
+}
 export declare class CnamesResource extends BaseResource {
-  list(options?: CallOptions): Promise<PaginatedApiResponse<Cname>>;
+  list(params?: CnameListParams, options?: CallOptions): Promise<PaginatedApiResponse<Cname>>;
+  listAll(options?: CallOptions): AsyncGenerator<Cname, void, undefined>;
   create(params: CreateCnameParams, options?: CallOptions): Promise<Cname>;
   update(id: string, params: UpdateCnameParams, options?: CallOptions): Promise<Cname>;
   delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
@@ -690,8 +702,23 @@ interface ConversionTag {
   Status: 'active' | 'inactive';
   Conversions: number;
 }
+interface ConversionTagListParams {
+  _page?: number;
+  _count?: 20 | 25 | 50 | 100;
+  _order?: ConversionTagOrder;
+}
+type ConversionTagOrder =
+  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`
+  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`;
 export declare class ConversionTagsResource extends BaseResource {
-  list(options?: CallOptions): Promise<PaginatedApiResponse<ConversionTag>>;
+  list(
+    params?: ConversionTagListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<ConversionTag>>;
+  listAll(
+    params?: Omit<ConversionTagListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<ConversionTag, void, undefined>;
 }
 interface CreateCampaignParams {
   name: string;
@@ -716,6 +743,11 @@ interface CreateCustomCalendarEventParams {
 interface CreateFolderParams {
   name: string;
   folderId?: string;
+}
+interface CreateIntegrationParams {
+  type: IntegrationType;
+  cnameId: string;
+  settings?: IntegrationSettings;
 }
 interface CreateMediaParams {
   resource: string;
@@ -851,7 +883,8 @@ interface CustomCalendarEventCampaign {
   Id: string;
   Name: string;
 }
-interface CustomCalendarEventListParams extends PaginationParams {
+interface CustomCalendarEventListParams extends Omit<PaginationParams, '_order'> {
+  _order?: 'created' | 'modified' | 'startDateTime';
   ids?: string[];
   campaignIds?: string[];
   after?: number;
@@ -877,7 +910,8 @@ interface DashboardListItem {
   CreatorName: string;
   LinkSharingVisibility: string;
 }
-interface DashboardListParams extends PaginationParams {
+interface DashboardListParams extends Omit<PaginationParams, '_count'> {
+  _count?: number;
   search?: string;
   visibility?: DashboardVisibility;
 }
@@ -921,6 +955,7 @@ export declare class DashboardsResource extends BaseResource {
 export declare class EventsNamespace {
   readonly webhooks: WebhookConfigsResource;
   readonly webhookLog: WebhookLogResource;
+  readonly webhookEvents: WebhookEventsResource;
   constructor(httpClient: BaseHttpClient);
 }
 interface ExportDestination {
@@ -990,11 +1025,15 @@ interface FolderListParams {
   q?: string;
   _page?: number;
   _count?: number;
-  orderBy?: string;
+  orderBy?: 'created' | 'name';
   orderDir?: 'asc' | 'desc';
 }
 export declare class FoldersResource extends BaseResource {
   list(params?: FolderListParams, options?: CallOptions): Promise<PaginatedApiResponse<Folder>>;
+  listAll(
+    params?: Omit<FolderListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<Folder, void, undefined>;
   get(id: string, options?: CallOptions): Promise<Folder>;
   create(params: CreateFolderParams, options?: CallOptions): Promise<Folder>;
   rename(id: string, name: string, options?: CallOptions): Promise<Folder>;
@@ -1036,7 +1075,87 @@ export declare class InboxNamespace {
   readonly cannedResponses: CannedResponsesResource;
   constructor(httpClient: BaseHttpClient);
 }
-type IntegrationType = 'cd' | 'ga' | 'pardot' | 'netresults' | 'mautic' | 'facebook';
+interface Integration extends Omit<IntegrationListItem, 'Status'> {
+  Status: IntegrationStatus;
+  RemoteId: string | null;
+  FilterCondition: string | null;
+  Alias: string | null;
+  Assets?: IntegrationAssets;
+}
+type IntegrationActionResult = Record<string, unknown> | unknown[];
+interface IntegrationAssets {
+  Credentials: Array<{
+    Id: string;
+    Name: string;
+    DisplayName: string;
+    Status: string;
+    Network: string;
+  }>;
+  Boards: Array<{
+    Id: string;
+    Name: string;
+  }>;
+}
+interface IntegrationListItem {
+  Id: string;
+  Created: string;
+  Modified: string;
+  Status: Exclude<IntegrationStatus, 'deleted'>;
+  State: IntegrationState;
+  AccountId: string;
+  Type: IntegrationType;
+  Version: number;
+  CnameId: string | null;
+  SettingsData: Record<string, unknown>;
+  AuthData?: Record<string, unknown>;
+}
+interface IntegrationListParams {
+  type?: IntegrationType;
+  _page?: number;
+  _count?: 25 | 50 | 100;
+  _order?: 'created' | 'created,0' | 'created,1';
+}
+type IntegrationSettings = Record<
+  string,
+  string | number | string[] | Array<Record<string, string | number | string[]>>
+>;
+type IntegrationState = 'enabled' | 'disabled';
+type IntegrationStatus = 'valid' | 'invalid' | 'not-verified' | 'deleted';
+type IntegrationType =
+  | 'cd'
+  | 'pardot'
+  | 'hubspot'
+  | 'ga'
+  | 'facebook'
+  | 'linkedinAds'
+  | 'salesforce'
+  | 'marketo';
+export declare class IntegrationsResource extends BaseResource {
+  list(
+    params?: IntegrationListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<IntegrationListItem>>;
+  listAll(
+    params?: Omit<IntegrationListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<IntegrationListItem, void, undefined>;
+  get(
+    id: string,
+    params?: {
+      withAssets?: 0 | 1;
+    },
+    options?: CallOptions,
+  ): Promise<Integration>;
+  create(params: CreateIntegrationParams, options?: CallOptions): Promise<Integration>;
+  update(id: string, params: UpdateIntegrationParams, options?: CallOptions): Promise<Integration>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
+  executeAction(
+    id: string,
+    actionName: string,
+    payload?: Record<string, unknown>,
+    options?: CallOptions,
+  ): Promise<IntegrationActionResult>;
+}
 interface InviteAdvocateBase {
   boardId: string;
   role?: string;
@@ -1215,7 +1334,8 @@ interface MediaListItem extends MediaItem {
   VideoId: string | null;
   VideoPreview: string | null;
 }
-interface MediaListParams extends PaginationParams {
+interface MediaListParams extends Omit<PaginationParams, '_count'> {
+  _count?: 10 | 12 | 25 | 30 | 50 | 100;
   q?: string;
   type?: MediaType;
   folderId?: string;
@@ -1270,12 +1390,23 @@ interface Message {
   Media: MessageMedia[];
   Tags?: string[];
 }
-interface MessageListParams extends PaginationParams {
-  campaignId?: string;
-  ids?: string;
+type MessageListAllParams = MessageListFilter & {
   withTags?: 0 | 1;
-  network?: Network;
-}
+  _order?: string;
+};
+type MessageListFilter =
+  | {
+      campaignId: string;
+      ids?: string;
+    }
+  | {
+      campaignId?: string;
+      ids: string;
+    };
+type MessageListParams = MessageListFilter &
+  PaginationParams & {
+    withTags?: 0 | 1;
+  };
 interface MessageMedia {
   Id: string;
   Created: string;
@@ -1298,9 +1429,9 @@ export declare class MessagesResource extends BaseResource {
     },
     options?: CallOptions,
   ): Promise<Message>;
-  list(params?: MessageListParams, options?: CallOptions): Promise<PaginatedApiResponse<Message>>;
+  list(params: MessageListParams, options?: CallOptions): Promise<PaginatedApiResponse<Message>>;
   listAll(
-    params?: Omit<MessageListParams, '_page' | '_count'>,
+    params: MessageListAllParams,
     options?: CallOptions,
   ): AsyncGenerator<Message, void, undefined>;
   create(params: CreateMessageParams, options?: CallOptions): Promise<Message>;
@@ -1535,7 +1666,8 @@ interface PostAnalyticsStats {
 interface PostGetParams {
   stats?: 0 | 1;
 }
-interface PostListParams extends PaginationParams {
+interface PostListParams extends Omit<PaginationParams, '_count'> {
+  _count?: number;
   campaignId?: string;
   messageId?: string;
   status?: PostStatus;
@@ -1685,6 +1817,9 @@ interface SocialProfile {
 interface SocialProfileListParams {
   network?: string;
   includeInvalid?: 0 | 1;
+  _page?: number;
+  _count?: 25 | 50 | 100;
+  _order?: 'created' | 'created,0' | 'created,1';
 }
 export declare class SocialProfilesResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<SocialProfile>;
@@ -1692,6 +1827,10 @@ export declare class SocialProfilesResource extends BaseResource {
     params?: SocialProfileListParams,
     options?: CallOptions,
   ): Promise<PaginatedApiResponse<SocialProfile>>;
+  listAll(
+    params?: Omit<SocialProfileListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<SocialProfile, void, undefined>;
   update(
     id: string,
     params: UpdateSocialProfileParams,
@@ -1703,6 +1842,10 @@ export declare class SocialProfilesResource extends BaseResource {
     params?: TargetingPresetListParams,
     options?: CallOptions,
   ): Promise<PaginatedApiResponse<TargetingPreset>>;
+  listAllTargetingPresets(
+    id: string,
+    options?: CallOptions,
+  ): AsyncGenerator<TargetingPreset, void, undefined>;
 }
 export declare class StoriesResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<Story>;
@@ -1751,6 +1894,9 @@ interface Story {
 }
 interface StoryListParams {
   boardId?: string;
+  _page?: number;
+  _count?: number;
+  _order?: `${'created' | 'publishDate' | 'expirationDate' | 'shareCount' | 'isFeatured'}${'' | ',0' | ',1'}`;
 }
 interface StoryMessage {
   Id: string;
@@ -1781,7 +1927,10 @@ interface Stream {
   Position: number;
 }
 interface StreamListParams {
-  position?: number;
+  streamTabId?: string;
+  _page?: number;
+  _count?: number;
+  _order?: `${'position' | 'created'}${'' | ',0' | ',1'}`;
 }
 interface StreamTab {
   Id: string;
@@ -1789,9 +1938,21 @@ interface StreamTab {
   Status: string;
   Created: string;
 }
+interface StreamTabListParams {
+  _page?: number;
+  _count?: number;
+  _order?: `${'name' | 'created'}${'' | ',0' | ',1'}`;
+}
 export declare class StreamTabsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<StreamTab>;
-  list(options?: CallOptions): Promise<PaginatedApiResponse<StreamTab>>;
+  list(
+    params?: StreamTabListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<StreamTab>>;
+  listAll(
+    params?: Omit<StreamTabListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<StreamTab, void, undefined>;
   create(params: CreateStreamTabParams, options?: CallOptions): Promise<StreamTab>;
   update(id: string, params: UpdateStreamTabParams, options?: CallOptions): Promise<StreamTab>;
   delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
@@ -1803,7 +1964,11 @@ export declare class StreamsNamespace {
   constructor(httpClient: BaseHttpClient);
 }
 export declare class StreamsResource extends BaseResource {
-  list(params?: StreamListParams, options?: CallOptions): Promise<Stream[]>;
+  list(params?: StreamListParams, options?: CallOptions): Promise<PaginatedApiResponse<Stream>>;
+  listAll(
+    params?: Omit<StreamListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<Stream, void, undefined>;
   create(params: CreateStreamParams, options?: CallOptions): Promise<Stream>;
   updatePosition(
     id: string,
@@ -1818,7 +1983,9 @@ interface Tag {
   Tag: string;
   LastUsedDate: string;
 }
-type TagListParams = PaginationParams;
+interface TagListParams extends Omit<PaginationParams, '_count'> {
+  _count?: number;
+}
 export declare class TagsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<Tag>;
   list(params?: TagListParams, options?: CallOptions): Promise<PaginatedApiResponse<Tag>>;
@@ -1884,6 +2051,9 @@ interface Topic {
 interface TopicListParams {
   q?: string;
   boardId?: string;
+  _page?: number;
+  _count?: number;
+  _order?: `${'id' | 'name' | 'used' | 'subscribers' | 'lastUsed' | 'created'}${'' | ',0' | ',1'}`;
 }
 export declare class TopicsResource extends BaseResource {
   list(params?: TopicListParams, options?: CallOptions): Promise<PaginatedApiResponse<Topic>>;
@@ -1914,6 +2084,11 @@ interface UpdateCustomCalendarEventParams {
   startDate?: number;
   endDate?: number;
   campaignIds?: string[];
+}
+interface UpdateIntegrationParams {
+  cnameId?: string;
+  state?: IntegrationState;
+  settings?: IntegrationSettings;
 }
 interface UpdateLinkParams {
   longUrl: string;
@@ -2007,7 +2182,8 @@ interface Upload {
   Attempts: number;
   MediaId: string | null;
 }
-interface UploadListParams extends PaginationParams {
+interface UploadListParams extends Omit<PaginationParams, '_count'> {
+  _count?: number;
   status?: UploadStatus;
   source?: string;
 }
@@ -2125,6 +2301,14 @@ export declare class WebhookConfigsResource extends BaseResource {
   ): Promise<WebhookConfig>;
   delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
+interface WebhookEventSample {
+  Event: string;
+  Sample: Record<string, unknown> | Array<Record<string, unknown>>;
+}
+export declare class WebhookEventsResource extends BaseResource {
+  list(options?: CallOptions): Promise<string[]>;
+  get(event: string, options?: CallOptions): Promise<WebhookEventSample>;
+}
 interface WebhookLogEntry {
   Id: string;
   WebhookPayloadId: string;
@@ -2135,8 +2319,25 @@ interface WebhookLogEntry {
   Error: string | null;
   Payload: string;
 }
+interface WebhookLogListParams {
+  _page?: number;
+  _count?: 20 | 25 | 50 | 100;
+  _order?: WebhookLogOrder;
+}
+type WebhookLogOrder =
+  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`
+  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`;
 export declare class WebhookLogResource extends BaseResource {
-  list(webhookId: string, options?: CallOptions): Promise<PaginatedApiResponse<WebhookLogEntry>>;
+  list(
+    webhookId: string,
+    params?: WebhookLogListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<WebhookLogEntry>>;
+  listAll(
+    webhookId: string,
+    params?: Omit<WebhookLogListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<WebhookLogEntry, void, undefined>;
 }
 interface Workflow {
   Id: string;
@@ -2279,6 +2480,7 @@ export {
   type Click,
   type ClickListParams,
   type Cname,
+  type CnameListParams,
   type Comment,
   type CommentListParams,
   type CommentsByPostlogParams,
@@ -2299,11 +2501,14 @@ export {
   type ConversationTimelineEvent,
   type ConversationTimelineParams,
   type ConversionTag,
+  type ConversionTagListParams,
+  type ConversionTagOrder,
   type CreateCampaignParams,
   type CreateCannedResponseParams,
   type CreateCnameParams,
   type CreateCustomCalendarEventParams,
   type CreateFolderParams,
+  type CreateIntegrationParams,
   type CreateMediaParams,
   type CreateMessageParams,
   type CreatePostParams,
@@ -2339,6 +2544,14 @@ export {
   type FollowersParams,
   type HttpClientConfig,
   type HttpMethod,
+  type Integration,
+  type IntegrationActionResult,
+  type IntegrationAssets,
+  type IntegrationListItem,
+  type IntegrationListParams,
+  type IntegrationSettings,
+  type IntegrationState,
+  type IntegrationStatus,
   type IntegrationType,
   type InviteAdvocateParams,
   type InviteAdvocatesResponse,
@@ -2360,6 +2573,8 @@ export {
   type MediaListParams,
   type MediaType,
   type Message,
+  type MessageListAllParams,
+  type MessageListFilter,
   type MessageListParams,
   type MessageMedia,
   type Network,
@@ -2412,6 +2627,7 @@ export {
   type Stream,
   type StreamListParams,
   type StreamTab,
+  type StreamTabListParams,
   type StreamType,
   type Tag,
   type TagListParams,
@@ -2424,6 +2640,7 @@ export {
   type UpdateCnameParams,
   type UpdateConversationTagParams,
   type UpdateCustomCalendarEventParams,
+  type UpdateIntegrationParams,
   type UpdateLinkParams,
   type UpdateMessageParams,
   type UpdateNotificationParams,
@@ -2448,7 +2665,10 @@ export {
   type WebhookConfig,
   type WebhookConfigListItem,
   type WebhookConfigListParams,
+  type WebhookEventSample,
   type WebhookLogEntry,
+  type WebhookLogListParams,
+  type WebhookLogOrder,
   type Workflow,
   type WorkflowApprover,
   type WorkflowGetParams,

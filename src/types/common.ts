@@ -73,4 +73,17 @@ export type MediaType = 'Image' | 'Video' | 'ImageUrl' | 'PDF';
 
 export type UploadStatus = 'pending' | 'failed' | 'complete';
 
-export type IntegrationType = 'cd' | 'ga' | 'pardot' | 'netresults' | 'mautic' | 'facebook';
+/**
+ * The integration types the API serves: `cd` is ClickDimensions and `ga` Google Analytics. Others
+ * that an account may have, such as Proofpoint, are left out of `account.integrations` and refused
+ * as a `type`.
+ */
+export type IntegrationType =
+  | 'cd'
+  | 'pardot'
+  | 'hubspot'
+  | 'ga'
+  | 'facebook'
+  | 'linkedinAds'
+  | 'salesforce'
+  | 'marketo';

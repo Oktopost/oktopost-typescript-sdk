@@ -15,18 +15,6 @@ describe('StreamTabsResource', () => {
     expect(result).toEqual(mockTab);
   });
 
-  it('list calls GET /stream-tab', async () => {
-    const http = createMockHttpClient();
-    const tabs = new StreamTabsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'st1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
-
-    const result = await tabs.list();
-
-    expect(http.get).toHaveBeenCalledWith('/stream-tab');
-    expect(result).toEqual(mockResponse);
-  });
-
   it('create calls POST /stream-tab', async () => {
     const http = createMockHttpClient();
     const tabs = new StreamTabsResource(http);

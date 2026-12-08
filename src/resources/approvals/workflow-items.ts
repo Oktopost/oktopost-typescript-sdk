@@ -11,6 +11,11 @@ import type {
 } from '../../types/approvals.js';
 
 export class WorkflowItemsResource extends BaseResource {
+  /**
+   * Pages with `_page` and `_count`. There is no `listAll()`: for an account without workflows the
+   * API ignores `_page` and answers every page with the first items, so paging to `Total` would
+   * repeat them.
+   */
   async list(
     params?: WorkflowItemListParams,
     options?: CallOptions,

@@ -5,6 +5,7 @@ import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.j
 import type { Folder, FolderListParams, CreateFolderParams } from '../../types/media.js';
 
 export class FoldersResource extends BaseResource {
+  /** Without `folderId`, the folders at the root of the media library. */
   async list(
     params?: FolderListParams,
     options?: CallOptions,
@@ -12,9 +13,16 @@ export class FoldersResource extends BaseResource {
     return this.body<PaginatedApiResponse<Folder>>(
       'GET',
       path`/media-folder`,
-      { query: params },
+      { query: folderQuery(params) },
       options,
     );
+  }
+
+  async *listAll(
+    params?: Omit<FolderListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<Folder, void, undefined> {
+    yield* this.autoPaginate<Folder>(path`/media-folder`, folderQuery(params), options);
   }
 
   async get(id: string, options?: CallOptions): Promise<Folder> {
@@ -50,4 +58,11 @@ export class FoldersResource extends BaseResource {
   async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
     return this.body<BaseApiResponse>('DELETE', path`/media-folder/${id}`, undefined, options);
   }
+}
+
+// The API sorts ascending for any `orderDir` but an empty string or `0`, `desc` included, and
+// descending without one.
+function folderQuery<P extends Pick<FolderListParams, 'orderDir'>>(params: P | undefined) {
+  const descending = String(params?.orderDir).toLowerCase() === 'desc';
+  return params && { ...params, orderDir: descending ? undefined : params.orderDir };
 }

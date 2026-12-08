@@ -5,18 +5,6 @@ import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('StreamsResource', () => {
-  it('list calls GET /stream and returns Items', async () => {
-    const http = createMockHttpClient();
-    const streams = new StreamsResource(http);
-    const mockItems = [{ Id: 's1', Name: 'Stream 1' }];
-    (http.get as any).mockResolvedValue({ Result: true, Items: mockItems });
-
-    const result = await streams.list({ position: 0 });
-
-    expect(http.get).toHaveBeenCalledWith('/stream', { position: 0 });
-    expect(result).toEqual(mockItems);
-  });
-
   it('updatePosition calls POST /stream/{id}', async () => {
     const http = createMockHttpClient();
     const streams = new StreamsResource(http);

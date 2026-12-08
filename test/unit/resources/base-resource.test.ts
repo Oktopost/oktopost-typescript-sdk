@@ -12,6 +12,14 @@ class TestResource extends BaseResource {
   listAllCustomSize(params?: Record<string, unknown>) {
     return this.autoPaginate<{ Id: string }>('/test', params, undefined, 2);
   }
+
+  listAllOf(path: string, pageSize: number) {
+    return this.autoPaginate<{ Id: string }>(path, undefined, undefined, pageSize);
+  }
+}
+
+function rows(count: number, from = 0): Array<{ Id: string }> {
+  return Array.from({ length: count }, (_, index) => ({ Id: `row${from + index}` }));
 }
 
 describe('BaseResource autoPaginate', () => {
@@ -160,6 +168,50 @@ describe('listAll paging at the fetch boundary', () => {
       requestId: 'trace-8',
     });
     expect(api.requests.map((r) => r.url)).toEqual([campaignUrl(0)]);
+  });
+});
+
+describe('listAll stops by the items received', () => {
+  it('keeps reading when the API serves fewer items per page than asked for', async () => {
+    // QueryMedia serves 12 per page for a _count outside its list (library/Oktopost/Helpers/Query/QueryMedia.php:18, 112-115).
+    const api = createFakeApi([
+      { Result: true, Items: rows(12), Total: 30 },
+      { Result: true, Items: rows(12, 12), Total: 30 },
+      { Result: true, Items: rows(6, 24), Total: 30 },
+    ]);
+    const resource = new TestResource(api.client.getHttpClient());
+
+    const items = await collectAll(resource.listAllOf('/media', 40));
+
+    expect(items).toEqual(rows(30));
+    expect(api.requests.map((r) => r.url)).toEqual(
+      [0, 1, 2].map((page) => `https://api.oktopost.com/v2/media?_page=${page}&_count=40`),
+    );
+  });
+
+  it('reads one page from an endpoint that ignores paging and answers everything at once', async () => {
+    // TeamController::indexAction reads no paging parameter and answers every team
+    // (api/modules/v2/controllers/TeamController.php:78-85, library/Oktopost/Objects/Team.php:395-403).
+    const api = createFakeApi([{ Result: true, Items: rows(150), Total: 150 }]);
+    const resource = new TestResource(api.client.getHttpClient());
+
+    const items = await collectAll(resource.listAllOf('/team', 100));
+
+    expect(items).toEqual(rows(150));
+    expect(api.requests).toHaveLength(1);
+  });
+
+  it('stops after the page that brings the items received to Total, without asking for another', async () => {
+    const api = createFakeApi([
+      { Result: true, Items: rows(100), Total: 101 },
+      { Result: true, Items: rows(1, 100), Total: 101 },
+    ]);
+    const resource = new TestResource(api.client.getHttpClient());
+
+    const items = await collectAll(resource.listAllOf('/campaign', 100));
+
+    expect(items).toEqual(rows(101));
+    expect(api.requests).toHaveLength(2);
   });
 });
 

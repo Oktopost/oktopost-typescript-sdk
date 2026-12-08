@@ -12,6 +12,8 @@ import type {
   UpdateCustomCalendarEventParams,
 } from '../../types/publishing.js';
 
+const MAX_PAGE_SIZE = 100;
+
 export class CalendarCustomEventsResource extends BaseResource {
   /** `Items` is in the API's order: descending by `_order`, which defaults to `created`. */
   async list(
@@ -23,6 +25,15 @@ export class CalendarCustomEventsResource extends BaseResource {
       BaseApiResponse & { Items: Record<string, CustomCalendarEvent> | []; Total: number }
     >('GET', path`/calendar/custom-events`, { query: params }, options);
     return { ...response.body, Items: Object.values(unwrap(response, 'Items')) };
+  }
+
+  async *listAll(
+    params?: Omit<CustomCalendarEventListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<CustomCalendarEvent, void, undefined> {
+    yield* this.offsetPages((page) =>
+      this.list({ ...params, _page: page, _count: MAX_PAGE_SIZE }, options),
+    );
   }
 
   async get(id: string, options?: CallOptions): Promise<CustomCalendarEvent> {

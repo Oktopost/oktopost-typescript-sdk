@@ -1,21 +1,5 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
-import { WebhookLogResource } from '../../../../src/resources/events/webhook-log.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
-
-describe('WebhookLogResource', () => {
-  it('list calls GET /webhook-log/{webhookId}', async () => {
-    const http = createMockHttpClient();
-    const log = new WebhookLogResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'wl1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
-
-    const result = await log.list('wh1');
-
-    expect(http.get).toHaveBeenCalledWith('/webhook-log/wh1');
-    expect(result).toEqual(mockResponse);
-  });
-});
 
 // QueryWebhookPayloadLogs.php:33-42 selects Payload as the stored JSON text, and :12-18 turns an
 // empty Error into null.

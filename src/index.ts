@@ -43,6 +43,7 @@ export {
   CnamesResource,
   ConversionTagsResource,
   NotificationsResource,
+  IntegrationsResource,
 } from './resources/account/index.js';
 
 export { PublishingNamespace } from './resources/publishing/index.js';
@@ -113,6 +114,7 @@ export { EventsNamespace } from './resources/events/index.js';
 export {
   WebhookConfigsResource,
   WebhookLogResource,
+  WebhookEventsResource,
 } from './resources/events/index.js';
 
 export type {
@@ -148,9 +150,22 @@ export type {
   TargetingPreset,
   TargetingPresetListParams,
   Cname,
+  CnameListParams,
   CreateCnameParams,
   UpdateCnameParams,
   ConversionTag,
+  ConversionTagListParams,
+  ConversionTagOrder,
+  IntegrationStatus,
+  IntegrationState,
+  IntegrationListItem,
+  Integration,
+  IntegrationAssets,
+  IntegrationListParams,
+  IntegrationSettings,
+  CreateIntegrationParams,
+  UpdateIntegrationParams,
+  IntegrationActionResult,
   NotificationSettings,
   UpdateNotificationParams,
 } from './types/account.js';
@@ -164,7 +179,9 @@ export type {
   UpdateCampaignParams,
   MessageMedia,
   Message,
+  MessageListFilter,
   MessageListParams,
+  MessageListAllParams,
   CreateMessageParams,
   UpdateMessageParams,
   PostStats,
@@ -314,6 +331,7 @@ export type {
   StreamTab,
   CreateStreamTabParams,
   UpdateStreamTabParams,
+  StreamTabListParams,
   Stream,
   StreamListParams,
   StreamType,
@@ -339,5 +357,8 @@ export type {
   CreateWebhookConfigParams,
   UpdateWebhookConfigParams,
   WebhookLogEntry,
+  WebhookLogOrder,
+  WebhookLogListParams,
+  WebhookEventSample,
 } from './types/events.js';
 

@@ -60,7 +60,9 @@ export interface CampaignListItem {
   Tags?: string[];
 }
 
-export interface CampaignListParams extends PaginationParams {
+export interface CampaignListParams extends Omit<PaginationParams, '_count'> {
+  /** 1 to 200; defaults to 15. */
+  _count?: number;
   q?: string;
   status?: CampaignStatus;
   withTags?: 0 | 1;
@@ -129,12 +131,28 @@ export interface Message {
   Tags?: string[];
 }
 
-export interface MessageListParams extends PaginationParams {
-  campaignId?: string;
-  ids?: string;
+/**
+ * The messages to list: those of a campaign, those with the given ids, or both. The API refuses a
+ * list without either.
+ */
+export type MessageListFilter =
+  | {
+      campaignId: string;
+      /** Up to 100 message ids, separated by commas. */
+      ids?: string;
+    }
+  | {
+      campaignId?: string;
+      /** Up to 100 message ids, separated by commas. */
+      ids: string;
+    };
+
+export type MessageListParams = MessageListFilter & PaginationParams & { withTags?: 0 | 1 };
+
+export type MessageListAllParams = MessageListFilter & {
   withTags?: 0 | 1;
-  network?: Network;
-}
+  _order?: string;
+};
 
 export interface CreateMessageParams {
   network: Network;
@@ -210,7 +228,9 @@ export interface Post {
   FirstComment?: FirstComment;
 }
 
-export interface PostListParams extends PaginationParams {
+export interface PostListParams extends Omit<PaginationParams, '_count'> {
+  /** 1 to 100; defaults to 25. */
+  _count?: number;
   campaignId?: string;
   messageId?: string;
   status?: PostStatus;
@@ -312,7 +332,9 @@ export interface MediaListItem extends MediaItem {
   VideoPreview: string | null;
 }
 
-export interface MediaListParams extends PaginationParams {
+export interface MediaListParams extends Omit<PaginationParams, '_count'> {
+  /** Defaults to 12, and the API serves 12 for any other value. */
+  _count?: 10 | 12 | 25 | 30 | 50 | 100;
   q?: string;
   type?: MediaType;
   /**
@@ -342,7 +364,9 @@ export interface Upload {
   MediaId: string | null;
 }
 
-export interface UploadListParams extends PaginationParams {
+export interface UploadListParams extends Omit<PaginationParams, '_count'> {
+  /** 1 to 100; defaults to 25. */
+  _count?: number;
   status?: UploadStatus;
   source?: string;
 }
@@ -461,7 +485,12 @@ export interface CustomCalendarEvent {
   Campaigns: CustomCalendarEventCampaign[];
 }
 
-export interface CustomCalendarEventListParams extends PaginationParams {
+export interface CustomCalendarEventListParams extends Omit<PaginationParams, '_order'> {
+  /**
+   * Always descending, and without the `,0` or `,1` suffix other lists take: the API refuses
+   * `created,0`. Defaults to `created`.
+   */
+  _order?: 'created' | 'modified' | 'startDateTime';
   ids?: string[];
   campaignIds?: string[];
   after?: number;
@@ -492,7 +521,10 @@ export interface Tag {
   LastUsedDate: string;
 }
 
-export type TagListParams = PaginationParams;
+export interface TagListParams extends Omit<PaginationParams, '_count'> {
+  /** 1 to 1000; defaults to 25. */
+  _count?: number;
+}
 
 export interface CreateTagParams {
   tag: string;

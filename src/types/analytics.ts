@@ -50,7 +50,8 @@ export interface Click {
 
 export interface ClickListParams {
   _page?: number;
-  _count?: 25 | 50 | 100 | 200;
+  /** Defaults to 25. */
+  _count?: 10 | 25 | 50 | 100 | 200;
   _order?: string;
   convertsOnly?: 0 | 1;
   messageId?: string;
@@ -135,7 +136,9 @@ export interface Dashboard {
   Teams: unknown[];
 }
 
-export interface DashboardListParams extends PaginationParams {
+export interface DashboardListParams extends Omit<PaginationParams, '_count'> {
+  /** Any positive integer; defaults to 25. */
+  _count?: number;
   search?: string;
   visibility?: DashboardVisibility;
 }

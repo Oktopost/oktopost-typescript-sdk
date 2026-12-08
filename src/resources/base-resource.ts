@@ -51,9 +51,9 @@ export abstract class BaseResource {
   }
 
   /**
-   * Yields the `Items` of every page, page by page, until a page comes back empty or the pages
-   * read cover `Total`. Every page is sent with `options`, so once its signal aborts the next page
-   * throws `OktopostAbortError`.
+   * Yields the `Items` of every page, page by page, until a page comes back empty or the items
+   * received reach the latest `Total`. Every page is sent with `options`, so once its signal aborts
+   * the next page throws `OktopostAbortError`.
    */
   protected async *autoPaginate<T>(
     path: string,
@@ -61,19 +61,36 @@ export abstract class BaseResource {
     options?: CallOptions,
     pageSize: number = 100,
   ): AsyncGenerator<T, void, undefined> {
-    for (let page = 0; ; page++) {
+    yield* this.offsetPages(async (page) => {
       const response = await this.send<PaginatedApiResponse<T>>(
         'GET',
         path,
         { query: { ...params, _page: page, _count: pageSize } },
         options,
       );
-      const items = unwrapList(response, 'Items');
-      if (items.length === 0) {
+      return { Items: unwrapList(response, 'Items'), Total: response.body.Total };
+    });
+  }
+
+  /**
+   * @internal
+   * Reads pages 0, 1, 2… until one comes back empty or the items received reach the latest `Total`
+   * (a page without `Total` ends the scan). It counts what arrived rather than pages times the size
+   * asked for, so it neither stops early where the API serves fewer items than asked for, nor
+   * repeats the items of an endpoint that ignores paging and sends everything at once.
+   */
+  protected async *offsetPages<T>(
+    readPage: (page: number) => Promise<{ Items: T[]; Total?: number }>,
+  ): AsyncGenerator<T, void, undefined> {
+    let received = 0;
+    for (let page = 0; ; page++) {
+      const { Items, Total } = await readPage(page);
+      if (Items.length === 0) {
         return;
       }
-      yield* items;
-      if ((page + 1) * pageSize >= (response.body.Total ?? 0)) {
+      yield* Items;
+      received += Items.length;
+      if (received >= (Total ?? 0)) {
         return;
       }
     }

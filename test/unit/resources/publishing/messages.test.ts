@@ -37,23 +37,6 @@ describe('MessagesResource', () => {
     expect(result).toEqual(mockResponse);
   });
 
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const messages = new MessagesResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: '1' }],
-      Total: 1,
-    });
-
-    const items = [];
-    for await (const item of messages.listAll({ campaignId: '002abc' })) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(1);
-  });
-
   it('create calls POST /message', async () => {
     const http = createMockHttpClient();
     const messages = new MessagesResource(http);

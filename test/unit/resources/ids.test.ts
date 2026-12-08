@@ -20,6 +20,21 @@ const ID_IN_PATH: Array<[method: string, call: IdCall, request: string]> = [
   ],
   ['account.cnames.delete', (c, id) => c.account.cnames.delete(id), `DELETE /cname/${SEGMENT}`],
   [
+    'account.integrations.get',
+    (c, id) => c.account.integrations.get(id, { withAssets: 1 }),
+    `GET /integration/${SEGMENT}?withAssets=1`,
+  ],
+  [
+    'account.integrations.update',
+    (c, id) => c.account.integrations.update(id, { state: 'disabled' }),
+    `POST /integration/${SEGMENT}`,
+  ],
+  [
+    'account.integrations.delete',
+    (c, id) => c.account.integrations.delete(id),
+    `DELETE /integration/${SEGMENT}`,
+  ],
+  [
     'account.socialProfiles.get',
     (c, id) => c.account.socialProfiles.get(id),
     `GET /credential/${SEGMENT}`,
@@ -38,6 +53,11 @@ const ID_IN_PATH: Array<[method: string, call: IdCall, request: string]> = [
     'account.socialProfiles.listTargetingPresets',
     (c, id) => c.account.socialProfiles.listTargetingPresets(id, { _count: 25 }),
     `GET /credential/${SEGMENT}/targeting-presets?_count=25`,
+  ],
+  [
+    'account.socialProfiles.listAllTargetingPresets',
+    (c, id) => c.account.socialProfiles.listAllTargetingPresets(id).next(),
+    `GET /credential/${SEGMENT}/targeting-presets?_page=0&_count=100`,
   ],
   [
     'account.teamEntities.list',
@@ -148,9 +168,19 @@ const ID_IN_PATH: Array<[method: string, call: IdCall, request: string]> = [
     `GET /workflow/${SEGMENT}?withSteps=1`,
   ],
   [
+    'events.webhookEvents.get',
+    (c, id) => c.events.webhookEvents.get(id),
+    `GET /webhook/events/${SEGMENT}`,
+  ],
+  [
     'events.webhookLog.list',
     (c, id) => c.events.webhookLog.list(id),
     `GET /webhook-log/${SEGMENT}`,
+  ],
+  [
+    'events.webhookLog.listAll',
+    (c, id) => c.events.webhookLog.listAll(id).next(),
+    `GET /webhook-log/${SEGMENT}?_order=created%2C0%7Cid%2C0&_page=0&_count=100`,
   ],
   ['events.webhooks.get', (c, id) => c.events.webhooks.get(id), `GET /webhook/${SEGMENT}`],
   [
