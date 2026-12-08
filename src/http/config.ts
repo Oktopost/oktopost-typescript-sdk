@@ -23,8 +23,9 @@ export interface OktopostConfig {
   apiKey: string;
   region?: 'us' | 'eu';
   /**
-   * An absolute http or https URL, without credentials, query or fragment. Overrides `region`,
-   * which is then not checked.
+   * An absolute http or https URL, without credentials, query or fragment, such as
+   * `https://api.oktopost.com/v2`. Trailing slashes are removed and `/v2` is not added. Overrides
+   * `region`, which is then not checked.
    */
   baseUrl?: string;
   /**
@@ -48,12 +49,15 @@ export interface OktopostConfig {
    * answer 5xx after it has saved the write (a post it created, an integration action it ran), so
    * sending it again can repeat the write. Turn it on only when every write this client sends is
    * safe to repeat. With or without this option, a write is still sent again when the connection
-   * was never opened, and after a 429 whose `Retry-After` fits `maxRateLimitWaitMs`.
+   * was never opened, and after any rate-limit answer (`OktopostRateLimitError`) whose
+   * `Retry-After` fits `maxRateLimitWaitMs`.
    */
   retryWritesOnServerError?: boolean;
   /**
-   * The implementation must honor the supplied AbortSignal through the response body read. An
-   * error it throws on its own, an `AbortError` or `TimeoutError` included, is reported as
+   * The implementation should honor the supplied AbortSignal through the response body read, so a
+   * request that times out is cancelled. One that does not is abandoned at `timeout`: the call
+   * rejects with `OktopostTimeoutError` and ignores what that fetch does later. An error it throws
+   * on its own, an `AbortError` or `TimeoutError` included, is reported as
    * `OktopostConnectionError`; only the client's own `timeout` gives `OktopostTimeoutError`.
    * Without it, the client calls `globalThis.fetch` as it is at the time of each request, and a
    * request throws `OktopostConfigError` when there is none.
@@ -71,7 +75,10 @@ export interface HttpClientConfig {
   maxRetries: number;
   maxRateLimitWaitMs?: number;
   retryWritesOnServerError?: boolean;
-  /** The implementation must honor the supplied AbortSignal through the response body read. */
+  /**
+   * The implementation should honor the supplied AbortSignal through the response body read; one
+   * that does not is abandoned at `timeout`.
+   */
   fetch?: typeof globalThis.fetch;
   onRequest?: (info: OktopostRequestInfo) => void;
   onResponse?: (info: OktopostResponseInfo) => void;
@@ -133,7 +140,7 @@ export function resolveClientConfig(config: OktopostConfig): HttpClientConfig {
 export function resolveTransportConfig(config: HttpClientConfig): TransportConfig {
   checkTransportConfig(config);
   return {
-    baseUrl: config.baseUrl,
+    baseUrl: config.baseUrl.replace(/\/+$/, ''),
     timeout: config.timeout,
     maxRetries: config.maxRetries,
     maxRateLimitWaitMs: config.maxRateLimitWaitMs ?? DEFAULTS.maxRateLimitWaitMs,

@@ -25,6 +25,21 @@ function accountBlocked(retryAfter: string): Response {
   });
 }
 
+// OktoRestController::validateApiLimit (OktoRestController.php:180-192), run from init() before the
+// action, answers the plan limit 400 through JsonResponse::fail() (JsonResponse.php:68-74,175-185).
+// origin/master sends no Retry-After; the header here is the one the client waits on.
+function planLimit(retryAfter: string, status = 400): Response {
+  const body = {
+    Result: false,
+    Errors: { API: { RateLimit: 'Rate limit exceeded' } },
+    Codes: { API: { RateLimit: -1 } },
+  };
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Retry-After': retryAfter, 'X-Trace-ID': TRACE_ID },
+  });
+}
+
 // undici rejects with TypeError('fetch failed') and puts the system error on its cause.
 function fetchFailed(code: string): TypeError {
   return new TypeError('fetch failed', {
@@ -135,6 +150,41 @@ describe('resending a request', () => {
 
     await expect(settled(call)).resolves.toEqual({ Result: true });
     expect(api.requests).toHaveLength(2);
+  });
+
+  it('resends a write after a 400 carrying the plan limit, once its Retry-After has passed', async () => {
+    const api = createFakeApi([planLimit('2'), { Result: true }], { maxRetries: 1 });
+
+    const call = api.client.publishing.tags.delete('00T000000000001');
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(api.requests).toHaveLength(1);
+
+    await expect(settled(call)).resolves.toEqual({ Result: true });
+    expect(api.requests.map((request) => request.method)).toEqual(['DELETE', 'DELETE']);
+  });
+
+  it.each(writes)(
+    'does not resend a %s after a 5xx whose body carries the plan limit and a Retry-After',
+    async (method, call) => {
+      const api = createFakeApi([planLimit('1', 500), { Result: true }], { maxRetries: 2 });
+
+      const error = await settled(call(api.client));
+
+      expect(error).toBeInstanceOf(OktopostApiError);
+      expect(error).not.toBeInstanceOf(OktopostRateLimitError);
+      expect(error).toMatchObject({ statusCode: 500, requestId: TRACE_ID });
+      expect(api.requests.map((request) => request.method)).toEqual([method]);
+    },
+  );
+
+  it('throws the plan limit at once when its Retry-After exceeds maxRateLimitWaitMs', async () => {
+    const api = createFakeApi([planLimit('61'), { Result: true }], { maxRetries: 1 });
+
+    const error = await settled(api.client.publishing.tags.delete('00T000000000001'));
+
+    expect(error).toBeInstanceOf(OktopostRateLimitError);
+    expect(error).toMatchObject({ statusCode: 400, limit: 'plan', retryAfter: 61 });
+    expect(api.requests).toHaveLength(1);
   });
 
   it('throws a 429 whose Retry-After is beyond the timer limit, with no cap on the wait', async () => {

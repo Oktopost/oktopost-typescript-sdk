@@ -34,7 +34,7 @@ const client = new Oktopost({
   accountId: 'your-account-id',
   apiKey: 'your-api-key',
   region: 'us', // 'us' (default) or 'eu'
-  baseUrl: undefined, // Override base URL for testing
+  baseUrl: undefined, // Override base URL for testing, /v2 included; trailing slashes are removed
   timeout: 30_000, // Request timeout in ms, body included (default: 30s)
   maxRetries: 3, // Max retry attempts (default: 3)
   maxRateLimitWaitMs: 60_000, // Longest Retry-After wait before a retry (default: 60s)
@@ -47,7 +47,9 @@ const client = new Oktopost({
 
 The constructor throws `OktopostConfigError` for a missing or invalid option, such as a `timeout` that is not a number from 1 to 2147483647 or a `baseUrl` that is not an absolute http or https URL. An option set to `null` counts as not set, and `region` is not checked when `baseUrl` is given.
 
-A custom `fetch` must honor the supplied `AbortSignal` through the body read. Wrappers around the built-in `fetch` should forward the request options, including `signal`.
+A custom `fetch` should honor the supplied `AbortSignal` through the body read, so a request that times out is cancelled. Wrappers around the built-in `fetch` should forward the request options, including `signal`. A `fetch` that ignores the signal is abandoned at `timeout`: the call rejects with `OktopostTimeoutError` and ignores what that `fetch` does later.
+
+Request parameters are sent in the API's bracket notation (`ids[]=a`, `users[0][email]=b`). Strings, finite numbers, bigints, booleans, and arrays and plain objects of those are sent; `null` and `undefined` are left out. Any other value, such as a `Date`, a `Map` or a class instance, `NaN` or a symbol, throws `OktopostError` naming the parameter before anything is sent: pass a date as the string or Unix time the parameter's type names.
 
 ## API Namespaces
 
@@ -91,7 +93,7 @@ const allCampaigns = await collectAll(client.publishing.campaigns.listAll());
 
 Every error the client throws, from `new Oktopost(...)` and its methods, extends `OktopostError`. Its `statusCode` is the HTTP status, when a response arrived, and its `requestId` is the `X-Trace-ID` the API gave the request, which Oktopost support can look up.
 
-When the API answers with an error, the SDK throws an `OktopostApiError`, or the subclass for the status: `OktopostAuthError` (401), `OktopostPermissionError` (403), `OktopostNotFoundError` (404) or `OktopostRateLimitError` (429). Its `message` is the first message the API sent and `messages` holds them all. `errors` and `codes` are the response's `Errors` and `Codes` as sent, or `undefined` when the API sent them empty. When no response arrives (a refused or dropped connection, a DNS or TLS failure, or an error thrown by a custom `fetch`), it throws an `OktopostConnectionError` whose `cause` is what `fetch` threw.
+When the API answers with an error, the SDK throws an `OktopostApiError`, or the subclass for the status: `OktopostAuthError` (401), `OktopostPermissionError` (403) or `OktopostNotFoundError` (404); a rate limit throws `OktopostRateLimitError` (a 429, or an answer below 500 whose body carries `Errors.API.RateLimit`). Its `message` is the first message the API sent and `messages` holds them all. `errors` and `codes` are the response's `Errors` and `Codes` as sent, or `undefined` when the API sent them empty. When no response arrives (a refused or dropped connection, a DNS or TLS failure, or an error thrown by a custom `fetch`), it throws an `OktopostConnectionError` whose `cause` is what `fetch` threw.
 
 ```typescript
 import {
@@ -146,9 +148,9 @@ console.log(event.event, event.data);
 
 ## Retry & Rate Limiting
 
-- **429 responses**: The SDK retries when retries remain and `Retry-After` fits `maxRateLimitWaitMs`, even if reading the body times out. Otherwise it throws `OktopostRateLimitError`. The error's `limit` is `plan` for `Errors.API.RateLimit` (the plan's quota, or its calls per second with `retryAfter` 1) and `burst` for other 429s.
+- **Rate limits**: A 429, and an answer below 500 whose body carries `Errors.API.RateLimit`, throws `OktopostRateLimitError`; a 5xx stays an `OktopostApiError` whatever its body says. A 429 is a rate limit even if reading its body times out; another status is one only when its body arrives and carries `Errors.API.RateLimit`. The SDK sends the request again, whatever its method, when retries remain and the answer sends a `Retry-After` that fits `maxRateLimitWaitMs`; the API checks its limits before it runs the call. Without `Retry-After` the error is thrown at once, with `retryAfter` undefined. The error's `statusCode` is the answer's status, and its `limit` is `plan` for `Errors.API.RateLimit`, the plan's quota or calls per second (with `Retry-After`, `retryAfter` is 1 for the per-second rate and the time until the quota resets otherwise), and `burst` for other 429s.
 - **5xx responses**: The SDK retries a GET with exponential backoff. It does not send a POST, PUT or DELETE again, since the API can answer 5xx after it saved the write, and a second send can repeat it. Set `retryWritesOnServerError: true` to retry writes as well, when every write the client sends is safe to repeat.
-- **Other responses**: A request that got no answer (a timeout before the headers, or an `OktopostConnectionError`) is retried only for a GET, or when the connection was never opened, so a POST the server may still be running is not sent twice. After an answer below 500 (other than 429) it sends nothing again, except a GET whose 2xx or 3xx body could not be read. An error thrown by `onRequest` or `onResponse` is wrapped in `OktopostHookError` and never retried. JSON parse errors include up to 200 characters of the body.
+- **Other responses**: A request that got no answer (a timeout before the headers, or an `OktopostConnectionError`) is retried only for a GET, or when the connection was never opened, so a POST the server may still be running is not sent twice. After an answer below 500, other than a rate limit, it sends nothing again, except a GET whose 2xx or 3xx body could not be read. An error thrown by `onRequest` or `onResponse` is wrapped in `OktopostHookError` and never retried. JSON parse errors include up to 200 characters of the body.
 - **Client throttle**: Each SDK client lets its requests through, parallel ones included, in the order they ask: one every 20 ms (at most 50 per second, below 85% of the API's 60) and at most 102 in 6 s (85% of 120 per 5 seconds, with 1 s to spare for network delay). Other clients sharing the same account or IP also count toward the server's limits.
 
 ## TypeScript

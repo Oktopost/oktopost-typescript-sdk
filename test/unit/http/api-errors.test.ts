@@ -275,6 +275,45 @@ describe('an error answer keeps what the server said', () => {
     });
   });
 
+  it.each([
+    ['GET', (api: ReturnType<typeof createFakeApi>) => api.client.me()],
+    [
+      'POST',
+      (api: ReturnType<typeof createFakeApi>) =>
+        api.client.publishing.tags.create({ tag: 'Launch' }),
+    ],
+  ])(
+    'a 400 carrying the plan limit is a plan OktopostRateLimitError, and a %s without Retry-After is not resent',
+    async (_method, call) => {
+      // OktoRestController::validateApiLimit (OktoRestController.php:180-192), run from init()
+      // after basicInit: Error::add('API', 'RateLimit', …) with the default code -1
+      // (library/Oktopost/Error.php:59), then throwError(), whose fail() turns 200 into 400
+      // (JsonResponse.php:68-74,175-185). No Retry-After.
+      const body = {
+        Result: false,
+        Errors: { API: { RateLimit: 'Rate limit exceeded' } },
+        Codes: { API: { RateLimit: -1 } },
+      };
+      const api = createFakeApi([apiResponse(400, body), { Result: true }], { maxRetries: 3 });
+
+      const error = await failure(call(api));
+
+      expect(error).toBeInstanceOf(OktopostRateLimitError);
+      expect(error).toBeInstanceOf(OktopostApiError);
+      expect(error).toMatchObject({
+        name: 'OktopostRateLimitError',
+        statusCode: 400,
+        limit: 'plan',
+        retryAfter: undefined,
+        message: 'Rate limit exceeded',
+        errors: body.Errors,
+        codes: body.Codes,
+        requestId: TRACE_ID,
+      });
+      expect(api.requests).toHaveLength(1);
+    },
+  );
+
   it('a 429 that blocks the account keeps the request id', async () => {
     // OktoRestController::init (OktoRestController.php:410-419): the account block answers after
     // basicInit, so with X-Trace-ID, as plain text.

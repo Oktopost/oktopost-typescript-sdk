@@ -1,4 +1,6 @@
+import { runInNewContext } from 'node:vm';
 import { BaseHttpClient } from '../../../src/http/base-client.js';
+import { OktopostError } from '../../../src/http/errors.js';
 import { CalendarCustomEventsResource, CalendarResource } from '../../../src/resources/publishing/calendar.js';
 import { ConversationsResource } from '../../../src/resources/inbox/conversations.js';
 import { AdvocatesResource } from '../../../src/resources/advocacy/advocates.js';
@@ -133,5 +135,129 @@ describe('bracket-notation encoding', () => {
     expect(body.get('filters')).toBeTruthy();
     expect(JSON.parse(body.get('filters')!)).toEqual(filters);
     expect(body.has('filters[campaigns][]')).toBe(false);
+  });
+});
+
+describe('a value the encoder cannot send', () => {
+  const sendable =
+    'pass a string, a finite number, a bigint, a boolean, or an array or plain object of those';
+
+  class Draft {
+    constructor(readonly title: string) {}
+  }
+
+  it('rejects a Date before anything is sent, naming the parameter and what to pass', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const posts = new PostsResource(client);
+
+    const sent = posts.create({
+      messageId: '005000000000001',
+      credentialIds: '00C000000000001',
+      startDateTime: new Date('2026-12-08T10:00:00Z') as unknown as number,
+    });
+
+    await expect(sent).rejects.toThrow(OktopostError);
+    await expect(sent).rejects.toThrow(
+      "Cannot send params.startDateTime of POST /post, which is a Date: pass the date string or Unix time the parameter's type names",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a Map', new Map([['a', '1']]), 'an instance of Map'],
+    ['a Set', new Set(['a']), 'an instance of Set'],
+    ['a URL', new URL('https://example.com/a'), 'an instance of URL'],
+    ['a class instance', new Draft('Launch'), 'an instance of Draft'],
+    ['a symbol', Symbol('id'), 'a symbol'],
+    ['a function', () => 'id', 'a function'],
+  ])('rejects %s, which it used to drop or send as text', async (_case, value, kind) => {
+    const { client, fetch } = createClientWithFetch();
+
+    await expect(client.post('/raw', { name: 'Launch', value })).rejects.toThrow(
+      `Cannot send params.value of POST /raw, which is ${kind}: ${sendable}`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([NaN, Infinity, -Infinity])('rejects the number %s', async (value) => {
+    const { client, fetch } = createClientWithFetch();
+
+    await expect(client.post('/raw', { count: value })).rejects.toThrow(
+      `Cannot send params.count of POST /raw, which is ${value}: pass a finite number`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ filter: { since: new Date(0) } }, 'params.filter.since'],
+    [{ ids: ['a', new Date(0)] }, 'params.ids[1]'],
+    [{ users: [{ email: 'ann@example.com', joined: new Date(0) }] }, 'params.users[0].joined'],
+  ])('names the nested parameter in %o as %s, on the query string too', async (query, path) => {
+    const { client, fetch } = createClientWithFetch();
+
+    await expect(client.get('/raw', query)).rejects.toThrow(
+      `Cannot send ${path} of GET /raw, which is a Date`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('gives a Date from another realm the Date message', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const since: unknown = runInNewContext('new Date(0)');
+
+    await expect(client.get('/raw', { since })).rejects.toThrow(
+      "Cannot send params.since of GET /raw, which is a Date: pass the date string or Unix time the parameter's type names",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects without waiting for the requests the throttle holds', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn(async () => Response.json({ Result: true }));
+      const client = new BaseHttpClient({
+        baseUrl: 'https://api.oktopost.com/v2',
+        accountId: 'testAccount',
+        apiKey: 'testKey',
+        timeout: 30_000,
+        maxRetries: 0,
+        fetch,
+      });
+      const queued = Array.from({ length: 3 }, () => client.get('/raw'));
+      let error: unknown;
+      client.post('/raw', { since: new Date(0) }).catch((e: unknown) => {
+        error = e;
+      });
+
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(error).toBeInstanceOf(OktopostError);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await Promise.all(queued);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejects a parameters object that is not a plain object', async () => {
+    const { client, fetch } = createClientWithFetch();
+
+    await expect(client.post('/raw', new Map([['name', 'Launch']]))).rejects.toThrow(
+      `Cannot send params of POST /raw, which is an instance of Map: ${sendable}`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('still sends bigints, and plain objects without a prototype or from another realm', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const bare = Object.assign(Object.create(null) as object, { k: 'v' });
+    const otherRealm: unknown = runInNewContext('({ k: "w", list: [1, 2] })');
+
+    await client.post('/raw', { big: 10n, bare, otherRealm });
+
+    expect(requestBody(fetch).toString()).toBe(
+      'big=10&bare%5Bk%5D=v&otherRealm%5Bk%5D=w&otherRealm%5Blist%5D%5B%5D=1&otherRealm%5Blist%5D%5B%5D=2',
+    );
   });
 });

@@ -23,6 +23,7 @@ import {
 import { SDK_VERSION } from '../version.js';
 
 const REQUEST_ID_HEADER = 'x-trace-id';
+const RETRY_AFTER_HEADER = 'retry-after';
 
 /** An HTTP method the Oktopost API accepts. */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -91,7 +92,8 @@ export class BaseHttpClient {
    * Sends `options.query` on the URL and `options.body` form-encoded. The API reads parameters
    * only from the query string and a POST form body; `/calendar/custom-events` is the one
    * endpoint that also parses a PUT body, which is what `request('PUT', path, { body })` is for.
-   * A GET with a body is rejected with an `OktopostError` before anything is sent.
+   * `path` starts with `/`, as in `/post`. A GET with a body, or a path without the leading `/`, is
+   * rejected with an `OktopostError` before anything is sent.
    */
   async request<T>(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<T> {
     return (await this.send<T>(method, path, options)).body;
@@ -104,14 +106,20 @@ export class BaseHttpClient {
     options: RequestOptions = {},
   ): Promise<ApiResponse<B>> {
     const { query, body } = options;
+    if (!path.startsWith('/')) {
+      throw new OktopostError(
+        `Cannot send ${method} ${path}: the path must start with /, since it is appended to baseUrl`,
+      );
+    }
     if (body && method === 'GET') {
       throw new OktopostError(
         `A GET cannot carry a body: send the parameters of GET ${path} as query`,
       );
     }
     const fetch = this.fetchFn ?? globalFetch();
-    const url = this.buildUrl(path, query);
     const request = `${method} ${path}`;
+    const url = this.buildUrl(path, query, request);
+    const encodedBody = body ? encodeForm(body, request) : undefined;
     const { timeout, maxRetries, retryBaseDelayMs, maxRateLimitWaitMs, retryWritesOnServerError } =
       this.config;
 
@@ -120,7 +128,6 @@ export class BaseHttpClient {
         await this.rateLimiter.acquire();
 
         const controller = new AbortController();
-        const encodedBody = body ? this.encodeFormBody(body) : undefined;
         const init = requestInit(method, this.authHeader, encodedBody, controller.signal);
         runRequestHook(this.config.onRequest, request, url, init);
 
@@ -129,7 +136,7 @@ export class BaseHttpClient {
         try {
           let response: Response;
           try {
-            response = await fetch(url, init);
+            response = await settleBeforeAbort(fetch(url, init), controller.signal);
           } catch (error) {
             throw controller.signal.aborted
               ? this.timeoutError(request, error)
@@ -164,11 +171,11 @@ export class BaseHttpClient {
     const origin: ResponseOrigin = {
       request,
       statusCode: response.status,
-      requestId: readRequestId(response),
+      requestId: readHeader(response, REQUEST_ID_HEADER),
     };
     let text = '';
     try {
-      text = await response.text();
+      text = await settleBeforeAbort(response.text(), signal);
     } catch (error) {
       if (!hasOwnErrorClass(origin.statusCode)) {
         throw signal.aborted
@@ -183,7 +190,7 @@ export class BaseHttpClient {
         statusCode: origin.statusCode,
         body,
         text,
-        retryAfter: origin.statusCode === 429 ? response.headers.get('retry-after') : undefined,
+        retryAfter: readHeader(response, RETRY_AFTER_HEADER),
         requestId: origin.requestId,
       });
     }
@@ -207,49 +214,137 @@ export class BaseHttpClient {
     );
   }
 
-  private buildUrl(path: string, query?: object): string {
+  private buildUrl(path: string, query: object | undefined, request: string): string {
     const url = new URL(`${this.config.baseUrl}${path}`);
     if (query) {
-      for (const [key, value] of Object.entries(query)) {
-        this.appendEncoded(url.searchParams, key, value);
-      }
+      appendParams(url.searchParams, query, request);
     }
     return url.toString();
   }
+}
 
-  private encodeFormBody(data: object): string {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(data)) {
-      this.appendEncoded(params, key, value);
-    }
-    return params.toString();
-  }
+function encodeForm(body: object, request: string): string {
+  const form = new URLSearchParams();
+  appendParams(form, body, request);
+  return form.toString();
+}
 
-  private appendEncoded(params: URLSearchParams, key: string, value: unknown): void {
+/**
+ * Appends `params` in the API's bracket notation (`ids[]=a`, `users[0][email]=b`), skipping `null`
+ * and `undefined`. Throws an `OktopostError` naming the parameter for a value it cannot send.
+ */
+function appendParams(target: URLSearchParams, params: object, request: string): void {
+  const append = (key: string, value: unknown, path: string): void => {
     if (value === undefined || value === null) {
       return;
     }
-
     if (Array.isArray(value)) {
       for (const [index, item] of value.entries()) {
-        if (item !== null && typeof item === 'object') {
-          this.appendEncoded(params, `${key}[${index}]`, item);
-        } else {
-          this.appendEncoded(params, `${key}[]`, item);
-        }
+        const itemKey = item !== null && typeof item === 'object' ? `${key}[${index}]` : `${key}[]`;
+        append(itemKey, item, `${path}[${index}]`);
       }
       return;
     }
-
     if (typeof value === 'object') {
+      if (!isPlainObject(value)) {
+        throw unsendableError(path, request, value);
+      }
       for (const [childKey, childValue] of Object.entries(value)) {
-        this.appendEncoded(params, `${key}[${childKey}]`, childValue);
+        append(`${key}[${childKey}]`, childValue, `${path}.${childKey}`);
       }
       return;
     }
+    if (!isSendableScalar(value)) {
+      throw unsendableError(path, request, value);
+    }
+    target.append(key, String(value));
+  };
 
-    params.append(key, String(value));
+  if (!Array.isArray(params) && !isPlainObject(params)) {
+    throw unsendableError('params', request, params);
   }
+  for (const [key, value] of Object.entries(params)) {
+    append(key, value, `params.${key}`);
+  }
+}
+
+function isPlainObject(value: object): boolean {
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return (
+    prototype === null ||
+    prototype === Object.prototype ||
+    Object.getPrototypeOf(prototype as object) === null
+  );
+}
+
+function isSendableScalar(value: unknown): boolean {
+  return (
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    typeof value === 'bigint' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  );
+}
+
+function unsendableError(path: string, request: string, value: unknown): OktopostError {
+  if (Object.prototype.toString.call(value) === '[object Date]') {
+    return new OktopostError(
+      `Cannot send ${path} of ${request}, which is a Date: pass the date string or Unix time ` +
+        "the parameter's type names",
+    );
+  }
+  if (typeof value === 'number') {
+    return new OktopostError(
+      `Cannot send ${path} of ${request}, which is ${value}: pass a finite number`,
+    );
+  }
+  return new OktopostError(
+    `Cannot send ${path} of ${request}, which is ${describeUnsendable(value)}: pass a string, ` +
+      'a finite number, a bigint, a boolean, or an array or plain object of those',
+  );
+}
+
+function describeUnsendable(value: unknown): string {
+  if (typeof value !== 'object' || value === null) {
+    return `a ${typeof value}`;
+  }
+  const name: unknown = (value as { constructor?: { name?: unknown } }).constructor?.name;
+  return typeof name === 'string' && name !== ''
+    ? `an instance of ${name}`
+    : 'an object that is not a plain object';
+}
+
+/**
+ * Settles as `pending` does, unless `signal` aborts and `pending` has not settled by the next
+ * macrotask: then it rejects with `signal.reason`, and `pending` settles unobserved. A fetch that
+ * honors the signal rejects within that time, so its own error is kept.
+ */
+function settleBeforeAbort<T>(pending: T | PromiseLike<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
+    const giveUp = () => {
+      giveUpTimer = setTimeout(() => reject(signal.reason), 0);
+    };
+    const stopWatching = () => {
+      signal.removeEventListener('abort', giveUp);
+      clearTimeout(giveUpTimer);
+    };
+    Promise.resolve(pending).then(
+      (value) => {
+        stopWatching();
+        resolve(value);
+      },
+      (error: unknown) => {
+        stopWatching();
+        reject(error);
+      },
+    );
+    if (signal.aborted) {
+      giveUp();
+    } else {
+      signal.addEventListener('abort', giveUp, { once: true });
+    }
+  });
 }
 
 interface FormRequestInit {
@@ -358,6 +453,7 @@ function checkEnvelope(response: Response, body: object, origin: ResponseOrigin)
     throw errorFromResponse({
       statusCode: origin.statusCode,
       body,
+      retryAfter: readHeader(response, RETRY_AFTER_HEADER),
       requestId: origin.requestId,
     });
   }
@@ -372,9 +468,9 @@ function parseJson(text: string): object | undefined {
   }
 }
 
-function readRequestId(response: Response): string | undefined {
+function readHeader(response: Response, name: string): string | undefined {
   try {
-    return response.headers.get(REQUEST_ID_HEADER) || undefined;
+    return response.headers.get(name) || undefined;
   } catch {
     return undefined;
   }

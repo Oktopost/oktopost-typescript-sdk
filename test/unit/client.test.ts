@@ -217,6 +217,18 @@ describe('Oktopost', () => {
     expect(url).toContain('https://custom.api.com/v2/me');
   });
 
+  it.each([
+    ['https://proxy.example.com/v2/', 'https://proxy.example.com/v2/me'],
+    ['https://proxy.example.com/v2//', 'https://proxy.example.com/v2/me'],
+    ['https://proxy.example.com/', 'https://proxy.example.com/me'],
+  ])('strips the trailing slashes of the baseUrl %s and adds no /v2', async (baseUrl, url) => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
+
+    await new Oktopost({ accountId: 'id', apiKey: 'key', baseUrl, fetch }).me();
+
+    expect(String(fetch.mock.calls[0][0])).toBe(url);
+  });
+
   it('me() calls GET /me', async () => {
     const fetch = vi.fn().mockResolvedValue(
       Response.json({

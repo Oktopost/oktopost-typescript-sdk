@@ -152,8 +152,6 @@ export declare class BaseHttpClient {
   private handleResponse;
   private timeoutError;
   private buildUrl;
-  private encodeFormBody;
-  private appendEncoded;
 }
 export declare abstract class BaseResource {
   protected readonly httpClient: BaseHttpClient;

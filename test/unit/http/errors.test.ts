@@ -78,6 +78,16 @@ describe('OktopostApiError', () => {
       expect(error).toMatchObject({ message: 'Unknown API error', errors: undefined });
     });
 
+    it('creates a plan OktopostRateLimitError for a body carrying Errors.API.RateLimit', () => {
+      // OktoRestController::validateApiLimit (OktoRestController.php:180-192) answers 400.
+      const error = OktopostApiError.fromResponse(400, {
+        Result: false,
+        Errors: { API: { RateLimit: 'Rate limit exceeded' } },
+      });
+      expect(error).toBeInstanceOf(OktopostRateLimitError);
+      expect(error).toMatchObject({ statusCode: 400, limit: 'plan', retryAfter: undefined });
+    });
+
     it('uses the first message the API sent', () => {
       const error = OktopostApiError.fromResponse(400, {
         Errors: { Name: { Required: 'Name is required' } },

@@ -26,10 +26,11 @@ function createClientFull(
     onResponse?: (info: any) => void;
     timeout?: number;
     maxRetries?: number;
+    baseUrl?: string;
   } = {},
 ) {
   return new BaseHttpClient({
-    baseUrl: 'https://api.oktopost.com/v2',
+    baseUrl: overrides.baseUrl ?? 'https://api.oktopost.com/v2',
     accountId: 'testAccount',
     apiKey: 'testKey',
     timeout: overrides.timeout ?? 30_000,
@@ -223,6 +224,35 @@ describe('BaseHttpClient', () => {
   });
 
   it.each([
+    ['get', 'GET me', (client: BaseHttpClient) => client.get('me')],
+    ['post', 'POST tag', (client: BaseHttpClient) => client.post('tag', { tag: 'Launch' })],
+    ['put', 'PUT tag/x', (client: BaseHttpClient) => client.put('tag/x', { tag: 'Launch' })],
+    ['delete', 'DELETE tag/x', (client: BaseHttpClient) => client.delete('tag/x')],
+    ['request', 'GET me', (client: BaseHttpClient) => client.request('GET', 'me')],
+  ])(
+    '%s rejects a path without the leading slash before calling onRequest or fetch',
+    async (_method, request, call) => {
+      const fetch = mockFetch(200, { Result: true });
+      const onRequest = vi.fn();
+      const client = createClient({
+        baseUrl: 'https://proxy.example.com',
+        fetch,
+        onRequest,
+        maxRetries: 3,
+      });
+
+      const sent = call(client);
+
+      await expect(sent).rejects.toThrow(OktopostError);
+      await expect(sent).rejects.toThrow(
+        `Cannot send ${request}: the path must start with /, since it is appended to baseUrl`,
+      );
+      expect(onRequest).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
     [401, OktopostAuthError],
     [403, OktopostPermissionError],
     [404, OktopostNotFoundError],
@@ -362,19 +392,6 @@ describe('BaseHttpClient', () => {
       statusCode: 429,
       limit: 'burst',
     });
-  });
-
-  it('keeps a non-429 Errors.API.RateLimit an OktopostApiError, not a rate limit', async () => {
-    const errors = { API: { RateLimit: 'Rate limit exceeded' } };
-    const fetch = mockFetch(400, { Result: false, Errors: errors });
-    const client = createClient({ fetch, maxRetries: 3 });
-
-    const error = await client.get('/campaign').catch((e: unknown) => e);
-
-    expect(error).toBeInstanceOf(OktopostApiError);
-    expect(error).not.toBeInstanceOf(OktopostRateLimitError);
-    expect(error).toMatchObject({ message: 'Rate limit exceeded', statusCode: 400, errors });
-    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('retries a rate limit after its Retry-After', async () => {
