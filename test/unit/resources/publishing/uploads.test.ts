@@ -1,72 +1,83 @@
 import { describe, it, expect } from 'vitest';
 import { OktopostError } from '../../../../src/http/errors.js';
-import { UploadsResource } from '../../../../src/resources/publishing/uploads.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
+import { upload } from '../../../fixtures/media/uploads.js';
 
-describe('UploadsResource', () => {
-  it('get calls GET /upload/{id}', async () => {
-    const http = createMockHttpClient();
-    const uploads = new UploadsResource(http);
-    const mockUpload = { Id: 'up1', Status: 'complete', Name: 'video.mp4' };
-    (http.get as any).mockResolvedValue({ Result: true, Upload: mockUpload });
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await uploads.get('up1');
+describe('media.uploads', () => {
+  it('get reads the upload at its path', async () => {
+    // UploadController.php:175-192 loads the upload by id.
+    const api = createFakeApi([{ Result: true, Upload: upload }]);
 
-    expect(http.get).toHaveBeenCalledWith('/upload/up1');
-    expect(result).toEqual(mockUpload);
+    const result = await api.client.media.uploads.get(upload.Id);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/upload/0up000000000001`, body: undefined },
+    ]);
+    expect(result).toEqual(upload);
   });
 
-  it('list calls GET /upload with params', async () => {
-    const http = createMockHttpClient();
-    const uploads = new UploadsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'up1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it('list sends its status and paging, and returns the page', async () => {
+    // UploadController.php:147-173 reads status, _page and _count (1 to 100).
+    const failed = {
+      ...upload,
+      Id: '0up000000000002',
+      Status: 'failed' as const,
+      Downloaded: 0,
+      LastError: 'The file could not be downloaded',
+      Attempts: 3,
+      MediaId: null,
+    };
+    const api = createFakeApi([{ Result: true, Items: [failed], Total: 101 }]);
 
-    const result = await uploads.list({ status: 'complete' });
+    const page = await api.client.media.uploads.list({ status: 'failed', _page: 1, _count: 100 });
 
-    expect(http.get).toHaveBeenCalledWith('/upload', { status: 'complete' });
-    expect(result).toEqual({ Items: [{ Id: 'up1' }], Total: 1 });
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/upload?status=failed&_page=1&_count=100`, body: undefined },
+    ]);
+    expect(page).toEqual({ Items: [failed], Total: 101 });
   });
 
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const uploads = new UploadsResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: '1' }],
-      Total: 1,
+  it('create posts the source once encoded, since the API reads it without decoding again', async () => {
+    // UploadController.php:194-218 reads source, name and mimeType as they are and answers the
+    // pending upload, whose size MediaUploader::createUpload sets to -1 until the download starts
+    // (MediaUploader.php:255-258; RemoteUpload.php:76-93 for the other defaults).
+    const pending = {
+      ...upload,
+      Modified: upload.Created,
+      Status: 'pending' as const,
+      TotalSize: -1,
+      Downloaded: 0,
+      MediaId: null,
+    };
+    const api = createFakeApi([{ Result: true, Upload: pending }]);
+
+    const result = await api.client.media.uploads.create({
+      source: upload.Source,
+      name: 'launch day final.mp4',
+      mimeType: 'video/mp4',
     });
 
-    const items = [];
-    for await (const item of uploads.listAll()) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(1);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/upload`,
+        body:
+          'source=https%3A%2F%2Fcdn.example.com%2Fvideos%2Flaunch%2520day%2Bfinal.mp4' +
+          '&name=launch+day+final.mp4&mimeType=video%2Fmp4',
+      },
+    ]);
+    expect(result).toEqual(pending);
   });
-
-  it('create calls POST /upload', async () => {
-    const http = createMockHttpClient();
-    const uploads = new UploadsResource(http);
-    const mockUpload = { Id: 'up2', Status: 'pending' };
-    (http.post as any).mockResolvedValue({ Result: true, Upload: mockUpload });
-
-    const result = await uploads.create({ source: 'https://example.com/video.mp4', name: 'video.mp4' });
-
-    expect(http.post).toHaveBeenCalledWith('/upload', { source: 'https://example.com/video.mp4', name: 'video.mp4' });
-    expect(result).toEqual(mockUpload);
-  });
-
 });
 
-describe('media.uploads.validateVideo at the fetch boundary', () => {
-  const API = 'https://api.oktopost.com/v2';
-
+describe('media.uploads.validateVideo', () => {
   it('returns each network rule a video breaks, and an empty object where it breaks none', async () => {
     // VideoProcessor::validateForAllNetworks (VideoProcessor.php:282-297) starts every network at
     // errors [] and replaces it with Error::errors()[$network], keyed by the rule
-    // (VideoValidator.php:43-54; the message from Duration.php:44-46).
+    // (VideoValidator.php:43-54; the message from Duration.php:44-46). The id is the media's
+    // (VideoValidateController.php:18-23, IMediaModule::resolve).
     const tooLong = { duration: 'Video duration cannot exceed 2 minutes 20 seconds' };
     const api = createFakeApi([
       {
@@ -78,10 +89,10 @@ describe('media.uploads.validateVideo at the fetch boundary', () => {
       },
     ]);
 
-    const result = await api.client.media.uploads.validateVideo('00M000000000001');
+    const result = await api.client.media.uploads.validateVideo('026000000000002');
 
     expect(api.requests).toMatchObject([
-      { method: 'GET', url: `${API}/video-validate/00M000000000001` },
+      { method: 'GET', url: `${API}/video-validate/026000000000002`, body: undefined },
     ]);
     expect(result).toEqual({
       Facebook: { isValid: true, errors: {} },
@@ -96,7 +107,7 @@ describe('media.uploads.validateVideo at the fetch boundary', () => {
       Response.json({ Result: false, Errors: ['Please try again later'] }, { status: 400 }),
     ]);
 
-    await expect(api.client.media.uploads.validateVideo('00M000000000001')).resolves.toBeNull();
+    await expect(api.client.media.uploads.validateVideo('026000000000002')).resolves.toBeNull();
   });
 
   it('still throws any other 400', async () => {
@@ -105,7 +116,7 @@ describe('media.uploads.validateVideo at the fetch boundary', () => {
       Response.json({ Result: false, Errors: { API: { Error: 'Bad request' } } }, { status: 400 }),
     ]);
 
-    await expect(api.client.media.uploads.validateVideo('00M000000000001')).rejects.toMatchObject({
+    await expect(api.client.media.uploads.validateVideo('026000000000002')).rejects.toMatchObject({
       name: 'OktopostApiError',
       statusCode: 400,
       message: 'Bad request',
@@ -113,25 +124,8 @@ describe('media.uploads.validateVideo at the fetch boundary', () => {
   });
 });
 
-describe('media.uploads.list at the fetch boundary', () => {
-  const API = 'https://api.oktopost.com/v2';
-  const source = 'https://cdn.example.com/videos/launch%20day+final.mp4';
-  // UploadController.php:106-123 formats each upload; Source is the URL as it was created.
-  const upload = {
-    Id: '0up000000000001',
-    Created: '2026-12-01 09:00:00',
-    Modified: '2026-12-01 09:01:20',
-    CreatedBy: '00A000000000001',
-    Status: 'complete',
-    Name: 'launch day final.mp4',
-    MimeType: 'video/mp4',
-    TotalSize: 17839845,
-    Downloaded: 17839845,
-    Source: source,
-    LastError: null,
-    Attempts: 0,
-    MediaId: '026000000000001',
-  };
+describe('media.uploads.list source', () => {
+  const source = upload.Source;
   // UploadController.php:150 runs urldecode() on the value PHP has already decoded into $_GET.
   // PHP's urldecode() turns `+` into a space and `%` with two hex digits into that byte, and keeps
   // every other byte (ext/standard/url.c, php_url_decode).

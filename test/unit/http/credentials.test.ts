@@ -3,6 +3,7 @@ import { Writable } from 'node:stream';
 import { format, inspect } from 'node:util';
 import { Oktopost, type OktopostConfig } from '../../../src/client.js';
 import type { OktopostRequestInfo, OktopostResponseInfo } from '../../../src/http/config.js';
+import { version } from '../../../package.json';
 
 const API_KEY = 'k3y-that-stays-in-the-client';
 
@@ -20,6 +21,7 @@ function clientWith(config: Partial<OktopostConfig> = {}) {
     accountId,
     apiKey: API_KEY,
     maxRetries: 0,
+    shareThrottle: false,
     fetch: async (_input, init) => {
       sent.push(init ?? {});
       return Response.json(ME);
@@ -131,7 +133,7 @@ it('gives onRequest every header but Authorization, which only fetch gets', asyn
   expect(requests).toHaveLength(1);
   expect(requests[0].headers).toEqual({
     Accept: 'application/json',
-    'User-Agent': expect.stringMatching(/^oktopost-node\//),
+    'User-Agent': `oktopost-node/${version}`,
     'Content-Type': 'application/x-www-form-urlencoded',
   });
   expect(sent[0].headers).toMatchObject({ ...requests[0].headers, Authorization: authorization });

@@ -1,79 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { MessagesResource } from '../../../../src/resources/publishing/messages.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
-
-describe('MessagesResource', () => {
-  it('get calls GET /message/{id}', async () => {
-    const http = createMockHttpClient();
-    const messages = new MessagesResource(http);
-    const mockMessage = { Id: 'msg1', Message: 'Hello' };
-    (http.get as any).mockResolvedValue({ Result: true, Message: mockMessage });
-
-    const result = await messages.get('msg1');
-
-    expect(http.get).toHaveBeenCalledWith('/message/msg1', undefined);
-    expect(result).toEqual(mockMessage);
-  });
-
-  it('get passes withTags param', async () => {
-    const http = createMockHttpClient();
-    const messages = new MessagesResource(http);
-    (http.get as any).mockResolvedValue({ Result: true, Message: { Id: 'msg1' } });
-
-    await messages.get('msg1', { withTags: 1 });
-
-    expect(http.get).toHaveBeenCalledWith('/message/msg1', { withTags: 1 });
-  });
-
-  it('list calls GET /message with params', async () => {
-    const http = createMockHttpClient();
-    const messages = new MessagesResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'msg1', AltTexts: null }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
-
-    const result = await messages.list({ campaignId: '002abc' });
-
-    expect(http.get).toHaveBeenCalledWith('/message', { campaignId: '002abc' });
-    expect(result).toEqual({ Items: [{ Id: 'msg1', AltTexts: [] }], Total: 1 });
-  });
-
-  it('create calls POST /message', async () => {
-    const http = createMockHttpClient();
-    const messages = new MessagesResource(http);
-    const mockMessage = { Id: 'msg2', Message: 'New' };
-    (http.post as any).mockResolvedValue({ Result: true, Message: mockMessage });
-
-    const params = { network: 'Twitter' as const, campaignId: '002abc', message: 'New' };
-    const result = await messages.create(params);
-
-    expect(http.post).toHaveBeenCalledWith('/message', params);
-    expect(result).toEqual(mockMessage);
-  });
-
-  it('update calls POST /message/{id}', async () => {
-    const http = createMockHttpClient();
-    const messages = new MessagesResource(http);
-    const mockMessage = { Id: 'msg1', Message: 'Updated' };
-    (http.post as any).mockResolvedValue({ Result: true, Message: mockMessage });
-
-    const result = await messages.update('msg1', { message: 'Updated' });
-
-    expect(http.post).toHaveBeenCalledWith('/message/msg1', { message: 'Updated' });
-    expect(result).toEqual(mockMessage);
-  });
-
-  it('delete calls DELETE /message/{id}', async () => {
-    const http = createMockHttpClient();
-    const messages = new MessagesResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await messages.delete('msg1');
-
-    expect(http.delete).toHaveBeenCalledWith('/message/msg1');
-    expect(result).toBeUndefined();
-  });
-});
+import { mediaItem } from '../../../fixtures/media/media.js';
 
 describe('publishing.messages at the fetch boundary', () => {
   const API = 'https://api.oktopost.com/v2';
@@ -138,7 +65,10 @@ describe('publishing.messages at the fetch boundary', () => {
 
     const page = await api.client.publishing.messages.list({ campaignId: columns.CampaignId });
 
-    expect(api.requests[0].url).toBe(`${API}/message?campaignId=002000000000001`);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/message?campaignId=002000000000001`, body: undefined },
+    ]);
+    expect(page.Total).toBe(3);
     expect(page.Items.map((message) => message.AltTexts)).toEqual([['A cat', 'A dog'], [], []]);
     expect(page.Items[0]).toEqual({ ...columns, AltTexts: ['A cat', 'A dog'] });
   });
@@ -182,13 +112,34 @@ describe('publishing.messages at the fetch boundary', () => {
     );
   });
 
-  it('get keeps the list Message::getData sends', async () => {
-    // Message::getData replaces AltTexts with getAltTexts() and adds IsNative (Message.php:570-584).
-    const sent = { ...columns, AltTexts: ['A cat'], IsNative: false, Media: [] };
+  it('get reads the message at its path, and keeps the list Message::getData sends', async () => {
+    // MessageController.php:533-540 answers getMessageData() (:238-265): Message::getData, which
+    // replaces AltTexts with getAltTexts() and adds IsNative (Message.php:570-584), without Extra,
+    // and with Media, each media item without VideoPreview.
+    const media = Object.fromEntries(
+      Object.entries(mediaItem).filter(([key]) => key !== 'VideoPreview'),
+    );
+    const sent = { ...columns, AltTexts: ['A cat'], IsNative: false, Media: [media] };
     const api = createFakeApi([{ Result: true, Message: sent }]);
 
     const message = await api.client.publishing.messages.get(columns.Id);
 
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/message/005000000000001`, body: undefined },
+    ]);
+    expect(message).toEqual(sent);
+  });
+
+  it('get sends withTags and keeps the tag names', async () => {
+    // MessageController.php:537-539, 253-262: Tags with withTags.
+    const sent = { ...columns, AltTexts: [], IsNative: false, Media: [], Tags: ['Launch'] };
+    const api = createFakeApi([{ Result: true, Message: sent }]);
+
+    const message = await api.client.publishing.messages.get(columns.Id, { withTags: 1 });
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/message/005000000000001?withTags=1`, body: undefined },
+    ]);
     expect(message).toEqual(sent);
   });
 

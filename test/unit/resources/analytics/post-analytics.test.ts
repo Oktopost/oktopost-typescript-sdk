@@ -1,17 +1,29 @@
 import { describe, it, expect } from 'vitest';
-import { PostAnalyticsResource } from '../../../../src/resources/analytics/post-analytics.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('PostAnalyticsResource', () => {
-  it('get calls GET /analytics/{postId} and returns Stats', async () => {
-    const http = createMockHttpClient();
-    const analytics = new PostAnalyticsResource(http);
-    const mockStats = { LinkClicks: 10, Conversions: 2, Comments: 5, Likes: 20, Shares: 3, ImpressionsAdded: 100 };
-    (http.get as any).mockResolvedValue({ Result: true, Stats: mockStats });
+describe('analytics.postAnalytics at the fetch boundary', () => {
+  it('get reads the Stats of a post', async () => {
+    // AnalyticsController answers Stats (AnalyticsController.php:16-43), which FilterPostEngagementData
+    // narrows to these six metrics (FilterPostEngagementData.php:17-30).
+    const stats = {
+      ImpressionsAdded: 1520,
+      Conversions: 1,
+      LinkClicks: 12,
+      Likes: 40,
+      Comments: 3,
+      Shares: 2,
+    };
+    const api = createFakeApi([{ Result: true, Stats: stats }]);
 
-    const result = await analytics.get('004001');
+    const result = await api.client.analytics.postAnalytics.get('004000000000001');
 
-    expect(http.get).toHaveBeenCalledWith('/analytics/004001');
-    expect(result).toEqual(mockStats);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: 'https://api.oktopost.com/v2/analytics/004000000000001',
+        body: undefined,
+      },
+    ]);
+    expect(result).toStrictEqual(stats);
   });
 });

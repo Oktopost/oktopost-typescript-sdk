@@ -1,42 +1,54 @@
 import { describe, it, expect } from 'vitest';
-import { ClicksResource } from '../../../../src/resources/analytics/clicks.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { click } from '../../../fixtures/analytics/rows.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('ClicksResource', () => {
-  it('list calls GET /click with params', async () => {
-    const http = createMockHttpClient();
-    const clicks = new ClicksResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'click1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+const API = 'https://api.oktopost.com/v2/click';
 
-    const result = await clicks.list({ campaignId: '002abc', _count: 200 });
+describe('analytics.clicks at the fetch boundary', () => {
+  it('list sends the filters, order and paging it is given and resolves to the page', async () => {
+    // ClickController::indexAction answers through JsonResponse::query() (ClickController.php:62-76).
+    const api = createFakeApi([{ Result: true, Items: [click(1), click(2)], Total: 52 }]);
 
-    expect(http.get).toHaveBeenCalledWith('/click', { campaignId: '002abc', _count: 200 });
-    expect(result).toEqual({ Items: [{ Id: 'click1' }], Total: 1 });
-  });
-
-  it('listAll yields all items with pageSize 200', async () => {
-    const http = createMockHttpClient();
-    const clicks = new ClicksResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: Array.from({ length: 200 }, (_, i) => ({ Id: `click${i}` })),
-      Total: 250,
-    }).mockResolvedValueOnce({
-      Result: true,
-      Items: Array.from({ length: 50 }, (_, i) => ({ Id: `click${200 + i}` })),
-      Total: 250,
+    const page = await api.client.analytics.clicks.list({
+      campaignId: '002000000000001',
+      convertsOnly: 1,
+      after: '2026-11-01 00:00:00',
+      _order: 'convertedDate,0',
+      _page: 1,
+      _count: 50,
     });
 
-    const items = [];
-    for await (const item of clicks.listAll({ campaignId: '002abc' })) {
-      items.push(item);
-    }
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}?campaignId=002000000000001&convertsOnly=1&after=2026-11-01+00%3A00%3A00&_order=convertedDate%2C0&_page=1&_count=50`,
+        body: undefined,
+      },
+    ]);
+    expect(page).toStrictEqual({ Items: [click(1), click(2)], Total: 52 });
+  });
 
-    expect(items).toHaveLength(250);
-    expect(http.get).toHaveBeenCalledTimes(2);
-    expect((http.get as any).mock.calls[0][1]).toEqual(
-      expect.objectContaining({ _count: 200 }),
-    );
+  it('list sends the message, lead and visitor filters, and nothing when given none', async () => {
+    const api = createFakeApi([
+      { Result: true, Items: [click(1)], Total: 1 },
+      { Result: true, Items: [], Total: 0 },
+    ]);
+
+    const filtered = await api.client.analytics.clicks.list({
+      messageId: '005000000000001',
+      leadId: '00D000000000001',
+      visitorId: 'v-8f2c1d',
+      before: '2026-12-02 00:00:00',
+    });
+    const all = await api.client.analytics.clicks.list();
+
+    expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      `GET ${API}?messageId=005000000000001&leadId=00D000000000001&visitorId=v-8f2c1d&before=2026-12-02+00%3A00%3A00`,
+      `GET ${API}`,
+    ]);
+    expect([filtered, all]).toStrictEqual([
+      { Items: [click(1)], Total: 1 },
+      { Items: [], Total: 0 },
+    ]);
   });
 });

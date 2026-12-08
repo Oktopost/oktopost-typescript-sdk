@@ -1,106 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { DashboardsResource } from '../../../../src/resources/analytics/dashboards.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { dashboardListItem } from '../../../fixtures/analytics/rows.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
-
-describe('DashboardsResource', () => {
-  it('list calls GET /dashboard with params and returns envelope with TotalUnfiltered', async () => {
-    const http = createMockHttpClient();
-    const dashboards = new DashboardsResource(http);
-    const mockResponse = {
-      Result: true,
-      Items: [{ Id: 'a1b2c3d4e5', Name: 'Monthly Overview' }],
-      Total: 12,
-      TotalUnfiltered: 24,
-    };
-    (http.get as any).mockResolvedValue(mockResponse);
-
-    const result = await dashboards.list({ search: 'monthly', visibility: 'shared', _count: 50 });
-
-    expect(http.get).toHaveBeenCalledWith('/dashboard', {
-      search: 'monthly',
-      visibility: 'shared',
-      _count: 50,
-    });
-    expect(result).toEqual({ Items: mockResponse.Items, Total: 12, TotalUnfiltered: 24 });
-  });
-
-  it('listAll yields all items across pages', async () => {
-    const http = createMockHttpClient();
-    const dashboards = new DashboardsResource(http);
-    (http.get as any)
-      .mockResolvedValueOnce({
-        Result: true,
-        Items: Array.from({ length: 100 }, (_, i) => ({ Id: `d${i}` })),
-        Total: 150,
-      })
-      .mockResolvedValueOnce({
-        Result: true,
-        Items: Array.from({ length: 50 }, (_, i) => ({ Id: `d${100 + i}` })),
-        Total: 150,
-      });
-
-    const items = [];
-    for await (const item of dashboards.listAll({ visibility: 'shared' })) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(150);
-    expect(http.get).toHaveBeenCalledTimes(2);
-    expect((http.get as any).mock.calls[0][1]).toEqual(
-      expect.objectContaining({ _count: 100 }),
-    );
-  });
-
-  it('get calls GET /dashboard/:id and unwraps Dashboard', async () => {
-    const http = createMockHttpClient();
-    const dashboards = new DashboardsResource(http);
-    const dashboard = {
-      Id: 'a1b2c3d4e5',
-      Name: 'Monthly Overview',
-      Visibility: 'shared',
-      Widgets: [{ Id: 'w1x2y3z4', Type: 'report', Name: 'Post Engagement' }],
-    };
-    (http.get as any).mockResolvedValue({ Result: true, Dashboard: dashboard });
-
-    const result = await dashboards.get('a1b2c3d4e5');
-
-    expect(http.get).toHaveBeenCalledWith('/dashboard/a1b2c3d4e5');
-    expect(result).toEqual(dashboard);
-  });
-
-  it('getReportData calls GET /dashboard/:id/report with widget id query', async () => {
-    const http = createMockHttpClient();
-    const dashboards = new DashboardsResource(http);
-    const mockResponse = {
-      Result: true,
-      Data: [{ Network: 'LinkedIn', Impressions: 15200 }],
-      Entities: {},
-    };
-    (http.get as any).mockResolvedValue(mockResponse);
-
-    const result = await dashboards.getReportData('a1b2c3d4e5', { id: 'w1x2y3z4' });
-
-    expect(http.get).toHaveBeenCalledWith('/dashboard/a1b2c3d4e5/report', { id: 'w1x2y3z4' });
-    expect(result).toEqual({ Data: mockResponse.Data, Entities: {} });
-  });
-
-  it('getReportData passes optional filter param', async () => {
-    const http = createMockHttpClient();
-    const dashboards = new DashboardsResource(http);
-    (http.get as any).mockResolvedValue({ Result: true, Data: [], Entities: {} });
-
-    await dashboards.getReportData('a1b2c3d4e5', {
-      id: 'w1x2y3z4',
-      filter: { network: 'LinkedIn' },
-    });
-
-    expect(http.get).toHaveBeenCalledWith('/dashboard/a1b2c3d4e5/report', {
-      id: 'w1x2y3z4',
-      filter: { network: 'LinkedIn' },
-    });
-  });
-});
 
 describe('analytics.dashboards at the fetch boundary', () => {
   const API = 'https://api.oktopost.com/v2';
@@ -118,6 +18,86 @@ describe('analytics.dashboards at the fetch boundary', () => {
     IsFavorite: false,
     Widgets: [],
   };
+
+  it('list sends the search, visibility, paging and order it is given and keeps TotalUnfiltered', async () => {
+    // DashboardController::indexAction answers DashboardQuery::query() (DashboardController.php:24-43,
+    // DashboardQuery.php:347-362).
+    const api = createFakeApi([
+      { Result: true, Items: [dashboardListItem(3)], Total: 3, TotalUnfiltered: 8 },
+    ]);
+
+    const page = await api.client.analytics.dashboards.list({
+      search: 'Weekly',
+      visibility: 'shared',
+      _page: 2,
+      _count: 1,
+      _order: 'name,1',
+    });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}/dashboard?search=Weekly&visibility=shared&_page=2&_count=1&_order=name%2C1`,
+        body: undefined,
+      },
+    ]);
+    expect(page).toStrictEqual({ Items: [dashboardListItem(3)], Total: 3, TotalUnfiltered: 8 });
+  });
+
+  it('get resolves to the Dashboard with its widgets as the API sends them', async () => {
+    // AbstractWidget::toApiArray drops the account, user, status and visibility fields and sends
+    // Metadata decoded (AbstractWidget.php:221-242); a text widget adds Content (TextWidget.php:14-19).
+    const textWidget = {
+      Id: '0WG000000000001',
+      Created: '2026-11-01 09:00:00',
+      Modified: '2026-11-01 09:00:00',
+      CreatedBy: '00A000000000001',
+      ModifiedBy: '00A000000000001',
+      Type: 'text',
+      Name: 'Notes',
+      Description: '',
+      Metadata: '{"showHeadline":"0"}',
+      Content: 'Numbers exclude paid posts.',
+    };
+    const clicksFilter = {
+      Metrics: [],
+      Dimensions: [],
+      Tags: [],
+      DateRange: null,
+      CustomFields: [],
+    };
+    const sent = { ...dashboard, Widgets: [textWidget], Filters: { clicks: clicksFilter } };
+    const api = createFakeApi([{ Result: true, Dashboard: sent }]);
+
+    const result = await api.client.analytics.dashboards.get(dashboard.Id);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/dashboard/0DB000000000001`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(sent);
+  });
+
+  it('getReportData sends the widget id and the filter as bracketed keys', async () => {
+    // DashboardReportController reads filter as an array (DashboardReportController.php:81-92): an empty
+    // tags clears the widget's tags, and FilterBuilder reads advocacyCountPerBoard (FilterBuilder.php:16-22).
+    const api = createFakeApi([
+      { Result: true, Data: [{ Network: 'LinkedIn', Clicks: 12 }], Entities: [] },
+    ]);
+
+    const report = await api.client.analytics.dashboards.getReportData(dashboard.Id, {
+      id: '0WG000000000002',
+      filter: { advocacyCountPerBoard: 1, tags: '' },
+    });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}/dashboard/0DB000000000001/report?id=0WG000000000002&filter%5BadvocacyCountPerBoard%5D=1&filter%5Btags%5D=`,
+        body: undefined,
+      },
+    ]);
+    expect(report).toStrictEqual({ Data: [{ Network: 'LinkedIn', Clicks: 12 }], Entities: {} });
+  });
 
   it('get turns the empty filters PHP sends as [] into an empty map, and keeps others', async () => {
     // Filters::flatArray keys each filter by its source and is [] without any (Filters.php:83-93).

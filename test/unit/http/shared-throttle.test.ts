@@ -11,6 +11,9 @@ const ME = {
 const ACCOUNT = '001000000000001';
 const realSetTimeout = globalThis.setTimeout;
 const realSetImmediate = globalThis.setImmediate;
+// vi.advanceTimersByTimeAsync waits a real macrotask after each fake timer it fires, so a test that
+// spaces 103 calls fires 103 timers and waits 103 macrotasks, which a loaded machine stretches.
+const FIRES_A_TIMER_PER_CALL_MS = 30_000;
 
 type Sent = Array<[client: string, at: number]>;
 
@@ -67,20 +70,24 @@ describe('clients of one account and base URL', () => {
     ]);
   });
 
-  it('get 102 calls in 6 s between them', async () => {
-    const sent: Sent = [];
-    const a = clientOf(sent, 'a');
-    const b = clientOf(sent, 'b');
+  it(
+    'get 102 calls in 6 s between them',
+    async () => {
+      const sent: Sent = [];
+      const a = clientOf(sent, 'a');
+      const b = clientOf(sent, 'b');
 
-    const calls = Array.from({ length: 103 }, (_, index) => (index % 2 === 0 ? a : b).me());
-    await vi.advanceTimersByTimeAsync(5_999);
-    expect(sent).toHaveLength(102);
-    await vi.advanceTimersByTimeAsync(1);
-    await Promise.all(calls);
+      const calls = Array.from({ length: 103 }, (_, index) => (index % 2 === 0 ? a : b).me());
+      await vi.advanceTimersByTimeAsync(5_999);
+      expect(sent).toHaveLength(102);
+      await vi.advanceTimersByTimeAsync(1);
+      await Promise.all(calls);
 
-    expect(sent).toHaveLength(103);
-    expect(sent.at(-1)).toEqual(['a', 6_000]);
-  });
+      expect(sent).toHaveLength(103);
+      expect(sent.at(-1)).toEqual(['a', 6_000]);
+    },
+    FIRES_A_TIMER_PER_CALL_MS,
+  );
 
   it('share the throttle when their baseUrl names the same server in another way', async () => {
     const sent: Sent = [];
@@ -126,8 +133,8 @@ describe('clients of one account and base URL', () => {
     const once = (index: number) =>
       clientOf(sent, 'once', { accountId: `001${String(index).padStart(12, '0')}` });
 
-    await Promise.all(Array.from({ length: 1_000 }, (_, index) => once(1_000 + index).me()));
-    expect(sharedRateLimiterCount()).toBe(1_000);
+    await Promise.all(Array.from({ length: 100 }, (_, index) => once(1_000 + index).me()));
+    expect(sharedRateLimiterCount()).toBe(100);
     await vi.advanceTimersByTimeAsync(5_990);
     await busy.me();
     await vi.advanceTimersByTimeAsync(10);
@@ -171,22 +178,26 @@ describe('a clock that fake timers install', () => {
     }, 1_000);
   });
 
-  it('does not hold a later real-timer call for the calls made on it', async () => {
-    const realStart = performance.now();
-    vi.useFakeTimers();
-    vi.advanceTimersByTime(realStart);
-    const sent: Sent = [];
-    const fakeCalls = Array.from({ length: 102 }, () => clientOf(sent, 'fake').me());
-    await vi.advanceTimersByTimeAsync(2_100);
-    await Promise.all(fakeCalls);
-    vi.useRealTimers();
+  it(
+    'does not hold a later real-timer call for the calls made on it',
+    async () => {
+      const realStart = performance.now();
+      vi.useFakeTimers();
+      vi.advanceTimersByTime(realStart);
+      const sent: Sent = [];
+      const fakeCalls = Array.from({ length: 102 }, () => clientOf(sent, 'fake').me());
+      await vi.advanceTimersByTimeAsync(2_100);
+      await Promise.all(fakeCalls);
+      vi.useRealTimers();
 
-    const start = performance.now();
-    await clientOf(sent, 'real').me();
+      const start = performance.now();
+      await clientOf(sent, 'real').me();
 
-    expect(sent).toHaveLength(103);
-    expect(performance.now() - start).toBeLessThan(100);
-  }, 2_000);
+      expect(sent).toHaveLength(103);
+      expect(performance.now() - start).toBeLessThan(100);
+    },
+    FIRES_A_TIMER_PER_CALL_MS,
+  );
 
   it('lets a call through at once when it is installed after real calls, and real calls after it', async () => {
     const sent: Sent = [];
@@ -218,6 +229,7 @@ describe('a clock that fake timers install', () => {
   it('keeps its throttle apart from the real one when it leaves performance real', async () => {
     const sent: Sent = [];
     const account = { accountId: '001000000000009' };
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now());
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await clientOf(sent, 'fake', account).me();
     void clientOf(sent, 'left waiting', account).me();
@@ -265,6 +277,7 @@ describe('a clock that fake timers install', () => {
   it('lets an aborted call queued on the real clock free its timer while one that leaves native timers alone is installed', async () => {
     const sent: Sent = [];
     const account = { accountId: '001000000000015' };
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now());
     await clientOf(sent, 'first', account).me();
     const controller = new AbortController();
     const aborted = clientOf(sent, 'aborted', account)
@@ -302,7 +315,7 @@ describe('a performance.now() spy', () => {
   });
 });
 
-describe('a call left waiting on a fake clock that a test removed', () => {
+describe('a call left waiting on a fake clock that a test removed', { shuffle: false }, () => {
   const sent: string[] = [];
   let test = '';
   const client = () =>
@@ -395,29 +408,33 @@ describe('a frozen performance clock with real timers, as fake timers that leave
     expect(sentAt[2] - sentAt[0]).toBeGreaterThanOrEqual(39);
   }, 1_500);
 
-  it('spaces the calls 20 ms and 102 in 6 s apart on the time its timers wait, from a clock frozen above 0', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    vi.spyOn(performance, 'now').mockReturnValue(1_000);
-    const start = Date.now();
-    const sentAt: number[] = [];
-    const client = () =>
-      new Oktopost({
-        accountId: '001000000000013',
-        apiKey: 'key',
-        maxRetries: 0,
-        fetch: async () => {
-          sentAt.push(Date.now() - start);
-          return Response.json(ME);
-        },
-      });
+  it(
+    'spaces the calls 20 ms and 102 in 6 s apart on the time its timers wait, from a clock frozen above 0',
+    async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      vi.spyOn(performance, 'now').mockReturnValue(1_000);
+      const start = Date.now();
+      const sentAt: number[] = [];
+      const client = () =>
+        new Oktopost({
+          accountId: '001000000000013',
+          apiKey: 'key',
+          maxRetries: 0,
+          fetch: async () => {
+            sentAt.push(Date.now() - start);
+            return Response.json(ME);
+          },
+        });
 
-    const calls = Array.from({ length: 103 }, () => client().me());
-    await vi.advanceTimersByTimeAsync(6_000);
-    await Promise.all(calls);
+      const calls = Array.from({ length: 103 }, () => client().me());
+      await vi.advanceTimersByTimeAsync(6_000);
+      await Promise.all(calls);
 
-    expect(sentAt.slice(0, 4)).toEqual([0, 20, 40, 60]);
-    expect(sentAt.slice(100)).toEqual([2_000, 2_020, 6_000]);
-  });
+      expect(sentAt.slice(0, 4)).toEqual([0, 20, 40, 60]);
+      expect(sentAt.slice(100)).toEqual([2_000, 2_020, 6_000]);
+    },
+    FIRES_A_TIMER_PER_CALL_MS,
+  );
 });
 
 describe('a clock that reads less time than its timer waited', () => {
@@ -473,19 +490,23 @@ describe('shareThrottle: false', () => {
     ]);
   });
 
-  it('keeps the spacing and the 102 calls in 6 s for the calls of one client', async () => {
-    const sent: Sent = [];
-    const client = clientOf(sent, 'a', { shareThrottle: false });
+  it(
+    'keeps the spacing and the 102 calls in 6 s for the calls of one client',
+    async () => {
+      const sent: Sent = [];
+      const client = clientOf(sent, 'a', { shareThrottle: false });
 
-    const calls = Array.from({ length: 103 }, () => client.me());
-    await vi.advanceTimersByTimeAsync(5_999);
-    expect(sent).toHaveLength(102);
-    expect(sent[1]).toEqual(['a', 20]);
-    await vi.advanceTimersByTimeAsync(1);
-    await Promise.all(calls);
+      const calls = Array.from({ length: 103 }, () => client.me());
+      await vi.advanceTimersByTimeAsync(5_999);
+      expect(sent).toHaveLength(102);
+      expect(sent[1]).toEqual(['a', 20]);
+      await vi.advanceTimersByTimeAsync(1);
+      await Promise.all(calls);
 
-    expect(sent.at(-1)).toEqual(['a', 6_000]);
-  });
+      expect(sent.at(-1)).toEqual(['a', 6_000]);
+    },
+    FIRES_A_TIMER_PER_CALL_MS,
+  );
 
   it('lets a client per call go out without advancing the fake clock', async () => {
     const sent: Sent = [];

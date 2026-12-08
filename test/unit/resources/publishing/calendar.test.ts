@@ -1,152 +1,23 @@
 import { describe, it, expect } from 'vitest';
-import {
-  CalendarResource,
-  CalendarCustomEventsResource,
-} from '../../../../src/resources/publishing/calendar.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('CalendarResource', () => {
-  it('get calls POST /calendar with params', async () => {
-    const http = createMockHttpClient();
-    const calendar = new CalendarResource(http);
-    const calendarData = {
-      Campaigns: { '002abc': { Color: '#ff0000', Id: '002abc', Name: 'Test', Status: 'active' } },
-      Credentials: {},
-      Media: [],
-      Messages: {},
-      Posts: {},
-      CustomEvents: [],
-    };
-    (http.post as any).mockResolvedValue({ Result: true, ...calendarData });
+const API = 'https://api.oktopost.com/v2';
 
-    const params = { fromDate: '2024-01-01', toDate: '2024-01-31' };
-    const result = await calendar.get(params);
-
-    expect(http.post).toHaveBeenCalledWith('/calendar', {
-      fromDate: '2024-01-01',
-      toDate: '2024-01-31',
-    });
-    const callArg = (http.post as any).mock.calls[0][1];
-    expect('filters' in callArg).toBe(false);
-    expect(result).toEqual(calendarData);
-  });
-
-  it('get passes filters', async () => {
-    const http = createMockHttpClient();
-    const calendar = new CalendarResource(http);
-    (http.post as any).mockResolvedValue({ Result: true, Campaigns: {}, Credentials: {}, Media: [], Messages: {}, Posts: {}, CustomEvents: [] });
-
-    const filters = { campaigns: ['002abc'], networks: ['Twitter'] };
-    const params = {
-      fromDate: '2024-01-01',
-      toDate: '2024-01-31',
-      filters,
-    };
-    await calendar.get(params);
-
-    const callArg = (http.post as any).mock.calls[0][1];
-    expect(callArg.fromDate).toBe('2024-01-01');
-    expect(callArg.toDate).toBe('2024-01-31');
-    expect(typeof callArg.filters).toBe('string');
-    expect(JSON.parse(callArg.filters)).toEqual(filters);
-  });
-
-  it('exposes a customEvents sub-resource', () => {
-    const http = createMockHttpClient();
-    const calendar = new CalendarResource(http);
-    expect(calendar.customEvents).toBeInstanceOf(CalendarCustomEventsResource);
-  });
-});
-
-describe('CalendarCustomEventsResource', () => {
-  it('get calls GET /calendar/custom-events?id= and returns Item', async () => {
-    const http = createMockHttpClient();
-    const events = new CalendarCustomEventsResource(http);
-    const mockEvent = { ID: '0CE1', Title: 'Launch' };
-    (http.get as any).mockResolvedValue({ Result: true, Item: mockEvent });
-
-    const result = await events.get('0CE1');
-
-    expect(http.get).toHaveBeenCalledWith('/calendar/custom-events', { id: '0CE1' });
-    expect(result).toEqual({ ...mockEvent, Description: '', Campaigns: [] });
-  });
-
-  it('create calls POST /calendar/custom-events and returns Item', async () => {
-    const http = createMockHttpClient();
-    const events = new CalendarCustomEventsResource(http);
-    const mockEvent = { ID: '0CE2', Title: 'Launch' };
-    (http.post as any).mockResolvedValue({ Result: true, Item: mockEvent });
-
-    const params = { title: 'Launch', startDate: 1786352400 };
-    const result = await events.create(params);
-
-    expect(http.post).toHaveBeenCalledWith('/calendar/custom-events', params);
-    expect(result).toEqual({ ...mockEvent, Description: '', Campaigns: [] });
-  });
-
-  it('update calls PUT /calendar/custom-events with id in body and returns Item', async () => {
-    const http = createMockHttpClient();
-    const events = new CalendarCustomEventsResource(http);
-    const mockEvent = { ID: '0CE1', Title: 'Updated' };
-    (http.request as any).mockResolvedValue({ Result: true, Item: mockEvent });
-
-    const params = { id: '0CE1', title: 'Updated' };
-    const result = await events.update(params);
-
-    expect(http.request).toHaveBeenCalledWith('PUT', '/calendar/custom-events', { body: params });
-    expect(result).toEqual({ ...mockEvent, Description: '', Campaigns: [] });
-  });
-
-  it('update forwards an empty string for campaignIds: [] to clear campaigns', async () => {
-    const http = createMockHttpClient();
-    const events = new CalendarCustomEventsResource(http);
-    (http.request as any).mockResolvedValue({ Result: true, Item: { ID: '0CE1' } });
-
-    await events.update({ id: '0CE1', campaignIds: [] });
-
-    expect(http.request).toHaveBeenCalledWith('PUT', '/calendar/custom-events', {
-      body: { id: '0CE1', campaignIds: '' },
-    });
-  });
-
-  it('update omits campaignIds entirely when undefined', async () => {
-    const http = createMockHttpClient();
-    const events = new CalendarCustomEventsResource(http);
-    (http.request as any).mockResolvedValue({ Result: true, Item: { ID: '0CE1' } });
-
-    await events.update({ id: '0CE1', title: 'Updated' });
-
-    const { body } = (http.request as any).mock.calls[0][2];
-    expect('campaignIds' in body).toBe(false);
-  });
-
-  it('delete calls DELETE /calendar/custom-events with id', async () => {
-    const http = createMockHttpClient();
-    const events = new CalendarCustomEventsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await events.delete('0CE1');
-
-    expect(http.delete).toHaveBeenCalledWith('/calendar/custom-events', { id: '0CE1' });
-    expect(result).toBeUndefined();
-  });
-});
-
-describe('calendar.customEvents.list at the fetch boundary', () => {
+describe('calendar.customEvents.list', () => {
   // CustomCalendarEventsController.php:248 answers Items => Narrow::toArray($events): the events keyed
   // by ID in the query's order (CustomEventsModule.php:303-313), with empty fields such as
   // Description '' and Campaigns [] dropped. Each campaign is Campaign::getRelevantFields()
-  // (library/Oktopost/Campaign.php:837-846); CustomEventsModule::save stores whole days.
+  // (library/Oktopost/Campaign.php:837-846); CustomEventsModule::save stores whole days. Event ids
+  // carry 0ce (AppIds.php:100).
   const retro = {
-    ID: '0CE000000000003',
+    ID: '0ce000000000003',
     Title: 'Quarter retro',
     Color: '#9b59b6',
     StartDateTime: '2026-09-28 00:00:00',
     EndDateTime: '2026-09-28 23:59:59',
   };
   const launch = {
-    ID: '0CE000000000001',
+    ID: '0ce000000000001',
     Title: 'Product launch',
     Description: 'Launch the new product website',
     Color: '#3492bf',
@@ -163,7 +34,7 @@ describe('calendar.customEvents.list at the fetch boundary', () => {
     ],
   };
   const review = {
-    ID: '0CE000000000002',
+    ID: '0ce000000000002',
     Title: 'Campaign review',
     Description: 'First week of campaign performance',
     Color: '#19d1a3',
@@ -185,10 +56,13 @@ describe('calendar.customEvents.list at the fetch boundary', () => {
       _count: 25,
     });
 
-    expect(api.requests[0]).toMatchObject({
-      method: 'GET',
-      url: 'https://api.oktopost.com/v2/calendar/custom-events?campaignIds%5B%5D=002000000000001&_count=25',
-    });
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}/calendar/custom-events?campaignIds%5B%5D=002000000000001&_count=25`,
+        body: undefined,
+      },
+    ]);
     expect(page).toEqual({
       Items: [{ ...retro, Description: '', Campaigns: [] }, launch, { ...review, Campaigns: [] }],
       Total: 3,
@@ -205,13 +79,13 @@ describe('calendar.customEvents.list at the fetch boundary', () => {
   });
 });
 
-describe('calendar.customEvents single events at the fetch boundary', () => {
+describe('calendar.customEvents single events', () => {
   // get, create and update answer Item => Narrow::toArray($event) (CustomCalendarEventsController.php
   // :216,310,364), which drops empty values at every depth: an event without a description or
   // campaigns has neither key, and a campaign without a URL or a color (Campaign::getRelevantFields,
   // Campaign.php:837-846; Color defaults to '', 01_Stracture.sql:1059) has no Url or Color.
   const bare = {
-    ID: '0CE000000000004',
+    ID: '0ce000000000004',
     Title: 'Office closed',
     Color: '#e74c3c',
     StartDateTime: '2026-12-25 00:00:00',
@@ -222,21 +96,39 @@ describe('calendar.customEvents single events at the fetch boundary', () => {
     Description: 'Holiday',
     Campaigns: [
       { Id: '002000000000002', Name: 'Holidays', Color: '#e74c3c', Status: 'active' },
-      { Id: '002000000000003', Name: 'Legacy', Url: 'https://example.com/legacy', Status: 'active' },
+      {
+        Id: '002000000000003',
+        Name: 'Legacy',
+        Url: 'https://example.com/legacy',
+        Status: 'active',
+      },
     ],
   };
   const filled = { ...bare, Description: '', Campaigns: [] };
+  const withCampaignFilled = {
+    ...withCampaign,
+    Campaigns: [
+      { ...withCampaign.Campaigns[0], Url: '' },
+      { ...withCampaign.Campaigns[1], Color: '' },
+    ],
+  };
 
-  it('get fills the description and campaigns an event without them comes without', async () => {
+  it('get reads the event its id names, and fills the description and campaigns it comes without', async () => {
+    // GET /calendar/custom-events with id reaches getEvent (CustomCalendarEventsController.php
+    // :284-290, 200-217).
     const api = createFakeApi([{ Result: true, Item: bare }]);
 
     const event = await api.client.publishing.calendar.customEvents.get(bare.ID);
 
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/calendar/custom-events?id=0ce000000000004`, body: undefined },
+    ]);
     expect(event).toEqual(filled);
-    expect(event.Campaigns.map((campaign) => campaign.Id)).toEqual([]);
   });
 
-  it('create fills the URL or color a campaign without one comes without', async () => {
+  it('create posts the event with its campaigns as the list the API reads, and fills the URL or color a campaign comes without', async () => {
+    // CustomCalendarEventsController.php:169-181 reads title, description, startDate and
+    // campaignIds with getArray.
     const api = createFakeApi([{ Result: true, Item: withCampaign }]);
 
     const event = await api.client.publishing.calendar.customEvents.create({
@@ -246,29 +138,59 @@ describe('calendar.customEvents single events at the fetch boundary', () => {
       campaignIds: ['002000000000002', '002000000000003'],
     });
 
-    expect(event).toEqual({
-      ...withCampaign,
-      Campaigns: [
-        { ...withCampaign.Campaigns[0], Url: '' },
-        { ...withCampaign.Campaigns[1], Color: '' },
-      ],
-    });
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/calendar/custom-events`,
+        body:
+          'title=Office+closed&description=Holiday&startDate=1798156800' +
+          '&campaignIds%5B%5D=002000000000002&campaignIds%5B%5D=002000000000003',
+      },
+    ]);
+    expect(event).toEqual(withCampaignFilled);
   });
 
-  it('update fills the campaigns of an event whose campaigns were cleared', async () => {
-    const api = createFakeApi([{ Result: true, Item: bare }]);
+  // PUT /calendar/custom-events reaches putAction (CustomCalendarEventsController.php:257-282,
+  // 313-365), which keeps the stored campaigns only when campaignIds is absent (:355) and reads an
+  // empty campaignIds as no campaigns.
+  it.each([
+    {
+      change: 'sends the campaigns as a list',
+      campaignIds: ['002000000000002'],
+      body: 'id=0ce000000000004&campaignIds%5B%5D=002000000000002',
+      reply: withCampaign,
+      result: withCampaignFilled,
+    },
+    {
+      change: 'sends an empty campaignIds to clear the campaigns',
+      campaignIds: [],
+      body: 'id=0ce000000000004&campaignIds=',
+      reply: bare,
+      result: filled,
+    },
+    {
+      change: 'leaves campaignIds out to keep the stored campaigns',
+      campaignIds: undefined,
+      body: 'id=0ce000000000004',
+      reply: withCampaign,
+      result: withCampaignFilled,
+    },
+  ])('update $change', async ({ campaignIds, body, reply, result }) => {
+    const api = createFakeApi([{ Result: true, Item: reply }]);
 
     const event = await api.client.publishing.calendar.customEvents.update({
       id: bare.ID,
-      campaignIds: [],
+      campaignIds,
     });
 
-    expect(event).toEqual(filled);
+    expect(api.requests).toMatchObject([
+      { method: 'PUT', url: `${API}/calendar/custom-events`, body },
+    ]);
+    expect(event).toEqual(result);
   });
 });
 
-describe('calendar.get at the fetch boundary', () => {
-  const API = 'https://api.oktopost.com/v2';
+describe('calendar.get', () => {
   // CalendarController.php:83-85 answers ObjectsCollection::toArray(): every collection, empty when
   // no post matches (ObjectsCollection.php:25-38).
   const nothing = {
@@ -282,6 +204,21 @@ describe('calendar.get at the fetch boundary', () => {
     CommentLogs: [],
     CustomEvents: [],
   };
+
+  it('posts only the dates when there are no filters', async () => {
+    // CalendarController.php:51-54 reads fromDate, toDate and filters, which defaults to '{}'.
+    const api = createFakeApi([{ Result: true, ...nothing }]);
+
+    const result = await api.client.publishing.calendar.get({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+    });
+
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/calendar`, body: 'fromDate=2026-12-01&toDate=2026-12-31' },
+    ]);
+    expect(result).toEqual(nothing);
+  });
 
   it('sends the filters as the JSON text the docs example posts', async () => {
     const api = createFakeApi([{ Result: true, ...nothing }]);

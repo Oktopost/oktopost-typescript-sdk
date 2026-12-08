@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { BaseHttpClient } from '../../../src/http/base-client.js';
+import { version } from '../../../package.json';
 import {
   OktopostError,
   OktopostAuthError,
@@ -14,6 +15,8 @@ import {
   OktopostHookError,
   OktopostConnectionError,
 } from '../../../src/http/errors.js';
+import type { OktopostRequestInfo, OktopostResponseInfo } from '../../../src/http/config.js';
+import { onRealTime, settledOnFakeClock } from '../../helpers/fake-clock.js';
 
 function createClient(overrides: Partial<Parameters<typeof createClientFull>[0]> = {}) {
   return createClientFull(overrides);
@@ -22,8 +25,8 @@ function createClient(overrides: Partial<Parameters<typeof createClientFull>[0]>
 function createClientFull(
   overrides: {
     fetch?: typeof globalThis.fetch;
-    onRequest?: (info: any) => void;
-    onResponse?: (info: any) => void;
+    onRequest?: (info: OktopostRequestInfo) => void;
+    onResponse?: (info: OktopostResponseInfo) => void;
     timeout?: number;
     maxRetries?: number;
     baseUrl?: string;
@@ -37,6 +40,7 @@ function createClientFull(
     apiKey: overrides.apiKey ?? 'testKey',
     timeout: overrides.timeout ?? 30_000,
     maxRetries: overrides.maxRetries ?? 0,
+    shareThrottle: false,
     fetch: overrides.fetch,
     onRequest: overrides.onRequest,
     onResponse: overrides.onResponse,
@@ -51,6 +55,11 @@ function response(status: number, body: unknown, headers: Record<string, string>
   return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers });
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
 describe('BaseHttpClient', () => {
   it('sends the credentials as UTF-8 in a Basic Authorization header', async () => {
     const fetch = mockFetch(200, { Result: true });
@@ -61,18 +70,21 @@ describe('BaseHttpClient', () => {
     await client.get('/me');
 
     const [, options] = fetch.mock.calls[0];
-    const expectedAuth = `Basic ${Buffer.from(`${accountId}:${apiKey}`, 'utf8').toString('base64')}`;
-    expect(options.headers.Authorization).toBe(expectedAuth);
+    expect(options.headers.Authorization).toBe('Basic dGVzdEFjY291bnQ6a8OpeS3QutC70Y7Rhy3wn5SR');
   });
 
-  it('sends User-Agent header', async () => {
+  it('sends Accept, a User-Agent naming the package version and Authorization, and nothing else, on a GET', async () => {
     const fetch = mockFetch(200, { Result: true });
     const client = createClient({ fetch });
 
     await client.get('/me');
 
     const [, options] = fetch.mock.calls[0];
-    expect(options.headers['User-Agent']).toMatch(/^oktopost-node\//);
+    expect(options.headers).toEqual({
+      Accept: 'application/json',
+      'User-Agent': `oktopost-node/${version}`,
+      Authorization: 'Basic dGVzdEFjY291bnQ6dGVzdEtleQ==',
+    });
   });
 
   it('builds correct URL with query params', async () => {
@@ -272,8 +284,13 @@ describe('BaseHttpClient', () => {
         return new Response(body, { status });
       });
       const client = createClient({ fetch, timeout: 50, maxRetries: 1 });
+      vi.useFakeTimers();
+      const start = Date.now();
 
-      await expect(client.get('/campaign/999')).rejects.toThrow(ErrorClass);
+      const error = await settledOnFakeClock(client.get('/campaign/999'));
+
+      expect(error).toBeInstanceOf(ErrorClass);
+      expect(Date.now() - start).toBe(50);
       expect(fetch).toHaveBeenCalledTimes(1);
     },
   );
@@ -499,10 +516,14 @@ describe('BaseHttpClient', () => {
   it('resends a GET whose body fails to read', async () => {
     const fetch = resetBodyFetch(new Error('socket hang up'));
     const client = createClient({ fetch, maxRetries: 1 });
+    vi.useFakeTimers();
 
-    await expect(client.get('/campaign')).rejects.toThrow(
-      'Failed to read the response body of GET /campaign (status 200)',
-    );
+    const error = await settledOnFakeClock(client.get('/campaign'));
+
+    expect(error).toBeInstanceOf(OktopostResponseBodyError);
+    expect(error).toMatchObject({
+      message: 'Failed to read the response body of GET /campaign (status 200)',
+    });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
@@ -627,11 +648,19 @@ describe('BaseHttpClient', () => {
     const onRequest = vi.fn();
     const client = createClient({ fetch, onRequest });
 
-    await client.get('/me');
+    await client.get('/me', { fields: 'Id' });
 
-    expect(onRequest).toHaveBeenCalledTimes(1);
-    expect(onRequest.mock.calls[0][0].method).toBe('GET');
-    expect(onRequest.mock.calls[0][0].url).toContain('/me');
+    expect(onRequest.mock.calls).toEqual([
+      [
+        {
+          method: 'GET',
+          url: 'https://api.oktopost.com/v2/me?fields=Id',
+          headers: { Accept: 'application/json', 'User-Agent': `oktopost-node/${version}` },
+          body: undefined,
+          attempt: 1,
+        },
+      ],
+    ]);
   });
 
   it('calls onResponse hook', async () => {
@@ -641,10 +670,17 @@ describe('BaseHttpClient', () => {
 
     await client.get('/me');
 
-    expect(onResponse).toHaveBeenCalledTimes(1);
-    expect(onResponse.mock.calls[0][0].status).toBe(200);
-    expect(onResponse.mock.calls[0][0].body).toEqual({ Result: true });
-    expect(typeof onResponse.mock.calls[0][0].durationMs).toBe('number');
+    expect(onResponse.mock.calls).toEqual([
+      [
+        {
+          status: 200,
+          headers: { 'content-type': 'text/plain;charset=UTF-8' },
+          body: { Result: true },
+          durationMs: expect.any(Number),
+          attempt: 1,
+        },
+      ],
+    ]);
   });
 
   function fetchRejectingOnAbort(abortError: () => unknown) {
@@ -668,8 +704,9 @@ describe('BaseHttpClient', () => {
     async (_c, make) => {
       const fetchError = make();
       const client = createClient({ fetch: fetchRejectingOnAbort(() => fetchError), timeout: 20 });
+      vi.useFakeTimers();
 
-      const error = await client.get('/slow').catch((e: unknown) => e);
+      const error = await settledOnFakeClock(client.get('/slow'));
 
       expect(error).toBeInstanceOf(OktopostTimeoutError);
       expect(error).toMatchObject({ statusCode: undefined, cause: fetchError });
@@ -679,10 +716,11 @@ describe('BaseHttpClient', () => {
   it('does not resend a POST that timed out before the headers', async () => {
     const fetch = fetchRejectingOnAbort(() => new DOMException('aborted', 'AbortError'));
     const client = createClient({ fetch, timeout: 20, maxRetries: 1 });
+    vi.useFakeTimers();
 
-    await expect(client.post('/campaign', { name: 'Campaign' })).rejects.toThrow(
-      OktopostTimeoutError,
-    );
+    const error = await settledOnFakeClock(client.post('/campaign', { name: 'Campaign' }));
+
+    expect(error).toBeInstanceOf(OktopostTimeoutError);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -762,7 +800,8 @@ describe('BaseHttpClient', () => {
     expect(error).toMatchObject({ cause: thrown, statusCode: undefined, code: undefined });
   });
 
-  describe('a body that stalls after the headers', () => {
+  describe('a body that stalls after the headers on a real socket', () => {
+    const TIMEOUT = 50;
     let server: Server;
     let baseUrl: string;
     let requests = 0;
@@ -778,50 +817,77 @@ describe('BaseHttpClient', () => {
       baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     });
 
+    beforeEach(() => {
+      requests = 0;
+      vi.useFakeTimers();
+    });
+
     afterAll(async () => {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
     });
 
-    function clientWithShortTimeout(maxRetries: number) {
-      return new BaseHttpClient({
+    function realFetchClient(maxRetries: number) {
+      let started = 0;
+      let headers = 0;
+      const client = new BaseHttpClient({
         baseUrl,
         accountId: 'testAccount',
         apiKey: 'testKey',
-        timeout: 3_000,
+        timeout: TIMEOUT,
         maxRetries,
+        shareThrottle: false,
+        fetch: async (input, init) => {
+          started++;
+          const answer = await globalThis.fetch(input, init);
+          headers++;
+          return answer;
+        },
       });
+      return { client, sent: () => started, answered: () => headers };
     }
 
     it('times out instead of waiting for the body forever, and does not resend a POST', async () => {
-      requests = 0;
+      const { client, answered } = realFetchClient(1);
 
-      await expect(
-        clientWithShortTimeout(1).post('/campaign', { name: 'Campaign' }),
-      ).rejects.toMatchObject({
+      const outcome = client.post('/campaign', { name: 'Campaign' }).catch((e: unknown) => e);
+      await onRealTime(() => answered() === 1);
+      const error = await settledOnFakeClock(outcome);
+
+      expect(error).toMatchObject({
         name: 'OktopostTimeoutError',
         statusCode: 200,
         cause: expect.objectContaining({ name: 'AbortError' }),
       });
       expect(requests).toBe(1);
-    }, 15_000);
+    });
 
     it('resends a GET whose body timed out', async () => {
-      requests = 0;
+      const { client, sent, answered } = realFetchClient(1);
 
-      await expect(clientWithShortTimeout(1).get('/campaign')).rejects.toMatchObject({
-        name: 'OktopostTimeoutError',
-        statusCode: 200,
-      });
+      const outcome = client.get('/campaign').catch((e: unknown) => e);
+      await onRealTime(() => answered() === 1);
+      while (sent() < 2) {
+        await vi.advanceTimersToNextTimerAsync();
+      }
+      await onRealTime(() => answered() === 2);
+      const error = await settledOnFakeClock(outcome);
+
+      expect(error).toMatchObject({ name: 'OktopostTimeoutError', statusCode: 200 });
       expect(requests).toBe(2);
-    }, 15_000);
+    });
 
     it('still throws the rate limit of a 429 whose body stalls', async () => {
-      await expect(clientWithShortTimeout(0).get('/rate-limited')).rejects.toMatchObject({
+      const { client, answered } = realFetchClient(0);
+
+      const outcome = client.get('/rate-limited').catch((e: unknown) => e);
+      await onRealTime(() => answered() === 1);
+
+      expect(await settledOnFakeClock(outcome)).toMatchObject({
         name: 'OktopostRateLimitError',
         message: 'Too Many Requests',
         retryAfter: 5,
       });
-    }, 15_000);
+    });
   });
 });

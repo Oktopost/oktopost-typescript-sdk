@@ -1,39 +1,56 @@
 import { describe, it, expect } from 'vitest';
-import { WorkflowsResource } from '../../../../src/resources/approvals/workflows.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+import { WORKFLOW, workflow, workflowStep } from '../../../fixtures/approvals/workflows.js';
 
-describe('WorkflowsResource', () => {
-  it('get calls GET /workflow/{id}', async () => {
-    const http = createMockHttpClient();
-    const workflows = new WorkflowsResource(http);
-    const mockWorkflow = { Id: 'w1', Name: 'Review', Status: 'active' };
-    (http.get as any).mockResolvedValue({ Result: true, ...mockWorkflow });
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await workflows.get('w1');
+describe('approvals.workflows', () => {
+  it('get reads the workflow and resolves to its fields without Result', async () => {
+    // WorkflowController::getAction answers response(WorkflowMapper::map()) at the top level
+    // (WorkflowController.php:28-44).
+    const api = createFakeApi([{ Result: true, ...workflow }]);
 
-    expect(http.get).toHaveBeenCalledWith('/workflow/w1', undefined);
-    expect(result.Id).toBe('w1');
+    const result = await api.client.approvals.workflows.get(WORKFLOW);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/workflow/${WORKFLOW}`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(workflow);
   });
 
-  it('get passes withSteps param', async () => {
-    const http = createMockHttpClient();
-    const workflows = new WorkflowsResource(http);
-    (http.get as any).mockResolvedValue({ Result: true, Id: 'w1', Steps: [] });
+  it('get sends withSteps and resolves with the steps', async () => {
+    // WorkflowController.php:30 reads withSteps with getBoolean; WorkflowMapper.php:20-23 adds Steps.
+    const steps = [workflowStep(1), workflowStep(2)];
+    const api = createFakeApi([{ Result: true, ...workflow, Steps: steps }]);
 
-    await workflows.get('w1', { withSteps: 1 });
+    const result = await api.client.approvals.workflows.get(WORKFLOW, { withSteps: 1 });
 
-    expect(http.get).toHaveBeenCalledWith('/workflow/w1', { withSteps: 1 });
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/workflow/${WORKFLOW}?withSteps=1`, body: undefined },
+    ]);
+    expect(result).toStrictEqual({ ...workflow, Steps: steps });
   });
 
-  it('list calls GET /workflow and returns Items', async () => {
-    const http = createMockHttpClient();
-    const workflows = new WorkflowsResource(http);
-    const mockItems = [{ Id: 'w1' }, { Id: 'w2' }];
-    (http.get as any).mockResolvedValue({ Result: true, Items: mockItems });
+  it('list sends withSteps and resolves to the Items', async () => {
+    // WorkflowController::indexAction answers ['Items' => WorkflowMapper::mapAll()]
+    // (WorkflowController.php:18-26, WorkflowMapper.php:33-43).
+    const items = [
+      { ...workflow, Steps: [workflowStep(1), workflowStep(2)] },
+      {
+        Id: 'cwf000000000002',
+        Created: '2026-11-02 09:00:00',
+        Name: 'Paused',
+        Status: 'inactive',
+        Steps: [],
+      },
+    ];
+    const api = createFakeApi([{ Result: true, Items: items }]);
 
-    const result = await workflows.list({ withSteps: 1 });
+    const result = await api.client.approvals.workflows.list({ withSteps: 1 });
 
-    expect(http.get).toHaveBeenCalledWith('/workflow', { withSteps: 1 });
-    expect(result).toEqual(mockItems);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/workflow?withSteps=1`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(items);
   });
 });

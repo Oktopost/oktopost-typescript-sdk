@@ -1,49 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { TopicsResource } from '../../../../src/resources/advocacy/topics.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
+import { BOARD, topicRow } from '../../../fixtures/advocacy/rows.js';
 
-describe('TopicsResource', () => {
-  it('list calls GET /board-topic', async () => {
-    const http = createMockHttpClient();
-    const topics = new TopicsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 't1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
-
-    const result = await topics.list({ boardId: 'b1' });
-
-    expect(http.get).toHaveBeenCalledWith('/board-topic', { boardId: 'b1' });
-    expect(result).toEqual({ Items: [{ Id: 't1' }], Total: 1 });
-  });
-
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const topics = new TopicsResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: 't1' }, { Id: 't2' }],
-      Total: 2,
-    });
-
-    const items = [];
-    for await (const item of topics.listAll()) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(2);
-  });
-
-  it('delete calls DELETE /board-topic/{id}', async () => {
-    const http = createMockHttpClient();
-    const topics = new TopicsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await topics.delete('t1');
-
-    expect(http.delete).toHaveBeenCalledWith('/board-topic/t1');
-    expect(result).toBeUndefined();
-  });
-});
+const API = 'https://api.oktopost.com/v2';
 
 // BoardTopicController.php:78,106 answer jsonResponse('BoardTopic', ...) with Topic::getData():
 // BaseObject's Id, Created, Modified, then Topic::_initData (library/Oktopost/Objects/Topic.php:29-40).
@@ -52,7 +11,7 @@ const boardTopic = {
   Created: '2026-11-02 08:15:00',
   Modified: '2026-11-02 08:15:00',
   AccountId: '001000000000001',
-  BoardId: 'BRD000000000001',
+  BoardId: BOARD,
   CreatedBy: '00A000000000001',
   Name: 'Product news',
   Color: '008fd4',
@@ -61,20 +20,33 @@ const boardTopic = {
   LastUsedDate: '2026-11-02 08:15:00',
 };
 
-describe('topics at the fetch boundary', () => {
+describe('advocacy.topics', () => {
+  it('list sends the board and the search, and resolves to the page of topics', async () => {
+    // BoardTopicController::indexAction reads boardId and q and answers JsonResponse::query()
+    // (BoardTopicController.php:21-24,43-57).
+    const topics = [topicRow(1), { ...topicRow(2), CustomFields: [] }];
+    const api = createFakeApi([{ Result: true, Items: topics, Total: 2 }]);
+
+    const page = await api.client.advocacy.topics.list({ boardId: BOARD, q: 'Product' });
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/board-topic?boardId=${BOARD}&q=Product`, body: undefined },
+    ]);
+    expect(page).toEqual({ Items: topics, Total: 2 });
+  });
+
   it('create posts the board and name and returns the BoardTopic', async () => {
     const api = createFakeApi([{ Result: true, BoardTopic: boardTopic }]);
 
-    const topic = await api.client.advocacy.topics.create({
-      boardId: 'BRD000000000001',
-      name: 'Product news',
-    });
+    const topic = await api.client.advocacy.topics.create({ boardId: BOARD, name: 'Product news' });
 
-    expect(api.requests[0]).toMatchObject({
-      method: 'POST',
-      url: 'https://api.oktopost.com/v2/board-topic',
-      body: 'boardId=BRD000000000001&name=Product+news',
-    });
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/board-topic`,
+        body: `boardId=${BOARD}&name=Product+news`,
+      },
+    ]);
     expect(topic).toEqual(boardTopic);
   });
 
@@ -83,11 +55,15 @@ describe('topics at the fetch boundary', () => {
     // controller answers Arrays::first([]), which is null.
     const api = createFakeApi([{ Result: true, BoardTopic: null }]);
 
-    const topic = await api.client.advocacy.topics.create({
-      boardId: 'BRD000000000001',
-      name: 'Product news',
-    });
+    const topic = await api.client.advocacy.topics.create({ boardId: BOARD, name: 'Product news' });
 
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/board-topic`,
+        body: `boardId=${BOARD}&name=Product+news`,
+      },
+    ]);
     expect(topic).toBeNull();
   });
 
@@ -100,11 +76,9 @@ describe('topics at the fetch boundary', () => {
       name: 'Launches',
     });
 
-    expect(api.requests[0]).toMatchObject({
-      method: 'POST',
-      url: 'https://api.oktopost.com/v2/board-topic/TPC000000000001',
-      body: 'name=Launches',
-    });
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/board-topic/TPC000000000001`, body: 'name=Launches' },
+    ]);
     expect(topic).toEqual({ ...boardTopic, Name: 'Launches' });
   });
 });

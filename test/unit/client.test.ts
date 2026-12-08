@@ -1,13 +1,9 @@
 import { Oktopost, type OktopostConfig } from '../../src/client.js';
 import {
-  OktopostApiError,
   OktopostConfigError,
   OktopostRateLimitError,
   OktopostTimeoutError,
 } from '../../src/http/errors.js';
-import { AccountNamespace } from '../../src/resources/account/index.js';
-import { PublishingNamespace } from '../../src/resources/publishing/index.js';
-import { AnalyticsNamespace } from '../../src/resources/analytics/index.js';
 
 function thrownBy(make: () => unknown): unknown {
   try {
@@ -39,7 +35,12 @@ describe('Oktopost', () => {
 
   describe('options', () => {
     const construct = (options: Record<string, unknown>) => () =>
-      new Oktopost({ accountId: 'id', apiKey: 'key', ...options } as OktopostConfig);
+      new Oktopost({
+        accountId: 'id',
+        apiKey: 'key',
+        shareThrottle: false,
+        ...options,
+      } as OktopostConfig);
 
     const timeoutRange = 'timeout must be a number of milliseconds from 1 to 2147483647';
     const retriesRange = 'maxRetries must be a whole number, 0 or more';
@@ -196,7 +197,12 @@ describe('Oktopost', () => {
       .mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
     vi.stubGlobal('fetch', atConstruction);
     try {
-      const client = new Oktopost({ accountId: 'id', apiKey: 'key', maxRetries: 0 });
+      const client = new Oktopost({
+        accountId: 'id',
+        apiKey: 'key',
+        maxRetries: 0,
+        shareThrottle: false,
+      });
       vi.stubGlobal('fetch', atRequest);
       await client.me();
     } finally {
@@ -229,21 +235,27 @@ describe('Oktopost', () => {
   it('uses US base URL by default', async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
 
-    const client = new Oktopost({ accountId: 'id', apiKey: 'key', fetch });
+    const client = new Oktopost({ accountId: 'id', apiKey: 'key', shareThrottle: false, fetch });
     await client.me();
 
     const [url] = fetch.mock.calls[0];
-    expect(url).toContain('https://api.oktopost.com/v2/me');
+    expect(url).toBe('https://api.oktopost.com/v2/me');
   });
 
   it('uses EU base URL when region is eu', async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
 
-    const client = new Oktopost({ accountId: 'id', apiKey: 'key', region: 'eu', fetch });
+    const client = new Oktopost({
+      accountId: 'id',
+      apiKey: 'key',
+      region: 'eu',
+      shareThrottle: false,
+      fetch,
+    });
     await client.me();
 
     const [url] = fetch.mock.calls[0];
-    expect(url).toContain('https://eu-api.oktopost.com/v2/me');
+    expect(url).toBe('https://eu-api.oktopost.com/v2/me');
   });
 
   it('uses custom baseUrl when provided', async () => {
@@ -253,12 +265,13 @@ describe('Oktopost', () => {
       accountId: 'id',
       apiKey: 'key',
       baseUrl: 'https://custom.api.com/v2',
+      shareThrottle: false,
       fetch,
     });
     await client.me();
 
     const [url] = fetch.mock.calls[0];
-    expect(url).toContain('https://custom.api.com/v2/me');
+    expect(url).toBe('https://custom.api.com/v2/me');
   });
 
   it.each([
@@ -268,7 +281,13 @@ describe('Oktopost', () => {
   ])('strips the trailing slashes of the baseUrl %s and adds no /v2', async (baseUrl, url) => {
     const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
 
-    await new Oktopost({ accountId: 'id', apiKey: 'key', baseUrl, fetch }).me();
+    await new Oktopost({
+      accountId: 'id',
+      apiKey: 'key',
+      baseUrl,
+      shareThrottle: false,
+      fetch,
+    }).me();
 
     expect(String(fetch.mock.calls[0][0])).toBe(url);
   });
@@ -282,9 +301,12 @@ describe('Oktopost', () => {
       }),
     );
 
-    const client = new Oktopost({ accountId: 'id', apiKey: 'key', fetch });
+    const client = new Oktopost({ accountId: 'id', apiKey: 'key', shareThrottle: false, fetch });
     const result = await client.me();
 
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe('https://api.oktopost.com/v2/me');
+    expect(init).toMatchObject({ method: 'GET' });
     expect(result.User.Name).toBe('John');
     expect(result.Account.Name).toBe('Acme');
   });
@@ -294,7 +316,13 @@ describe('Oktopost', () => {
       Response.json({ Result: true, Item: { Id: 'x1' } }),
     );
     const onRequest = vi.fn();
-    const client = new Oktopost({ accountId: 'id', apiKey: 'key', fetch, onRequest });
+    const client = new Oktopost({
+      accountId: 'id',
+      apiKey: 'key',
+      shareThrottle: false,
+      fetch,
+      onRequest,
+    });
 
     const body = await client
       .getHttpClient()
@@ -306,7 +334,7 @@ describe('Oktopost', () => {
     expect(init).toMatchObject({
       method: 'POST',
       body: 'name=a+b',
-      headers: { Authorization: `Basic ${Buffer.from('id:key').toString('base64')}` },
+      headers: { Authorization: 'Basic aWQ6a2V5' },
     });
     expect(onRequest).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'POST', url: 'https://api.oktopost.com/v2/uncovered' }),
@@ -321,6 +349,7 @@ describe('Oktopost', () => {
     const client = new Oktopost({
       accountId: 'id',
       apiKey: 'key',
+      shareThrottle: false,
       fetch,
       onRequest,
       onResponse,
@@ -345,6 +374,7 @@ describe('Oktopost', () => {
       fetch,
       maxRetries: 1,
       maxRateLimitWaitMs: 90_000,
+      shareThrottle: false,
     });
 
     vi.useFakeTimers();
@@ -358,11 +388,16 @@ describe('Oktopost', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  describe('defaults', () => {
+  describe('timeout and maxRetries', () => {
     const me = () => Response.json({ Result: true, User: {}, Account: {} });
     // ErrorController (api/modules/default/controllers/ErrorController.php:24-25,40-43) answers an
     // exception in an action with a 500 and the errors added so far.
     const serverError = () => Response.json({ Result: false, Errors: [] }, { status: 500 });
+    // A load balancer in front of the API answers an unavailable backend with its own page.
+    const unavailable = () =>
+      new Response('<html><body><h1>503 Service Temporarily Unavailable</h1></body></html>', {
+        status: 503,
+      });
     // The account block of OktoRestController::init (OktoRestController.php:410-419) answers plain
     // text. origin/master sends no Retry-After yet; the header here is the one the client waits on.
     const accountBlocked = (retryAfter: string) =>
@@ -380,7 +415,10 @@ describe('Oktopost', () => {
       vi.restoreAllMocks();
     });
 
-    it('gives an attempt 30000 ms before it times out', async () => {
+    it.each([
+      ['30000 ms by default', {}, 30_000],
+      ['the timeout the client was given', { timeout: 10_000 }, 10_000],
+    ])('gives an attempt %s before it times out', async (_case, options, timeout) => {
       const fetch = vi.fn<typeof globalThis.fetch>(
         (_input, init) =>
           new Promise((_resolve, reject) => {
@@ -388,33 +426,38 @@ describe('Oktopost', () => {
           }),
       );
       let settled = false;
-      const outcome = clientWith(fetch, { maxRetries: 0 })
+      const outcome = clientWith(fetch, { maxRetries: 0, ...options })
         .me()
         .catch((e: unknown) => e)
         .finally(() => {
           settled = true;
         });
 
-      await vi.advanceTimersByTimeAsync(29_999);
+      await vi.advanceTimersByTimeAsync(timeout - 1);
       expect(settled).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
       expect(settled).toBe(true);
 
       const error = await outcome;
       expect(error).toBeInstanceOf(OktopostTimeoutError);
-      expect(error).toMatchObject({ message: 'Request to GET /me timed out after 30000ms' });
+      expect(error).toMatchObject({ message: `Request to GET /me timed out after ${timeout}ms` });
+      expect(fetch).toHaveBeenCalledTimes(1);
     });
 
-    it('sends a GET answered with a 5xx 4 times: once, then 3 resends', async () => {
-      const fetch = vi.fn<typeof globalThis.fetch>(async () => serverError());
+    it.each([
+      ['4 times by default: once, then 3 resends', {}, 4],
+      ['once with maxRetries 0', { maxRetries: 0 }, 1],
+      ['3 times with maxRetries 2', { maxRetries: 2 }, 3],
+    ])('sends a GET answered with a 503 %s', async (_case, options, sends) => {
+      const fetch = vi.fn<typeof globalThis.fetch>(async () => unavailable());
 
-      const outcome = clientWith(fetch)
+      const outcome = clientWith(fetch, options)
         .me()
         .catch((e: unknown) => e);
       await vi.advanceTimersByTimeAsync(60_000);
 
-      expect(await outcome).toBeInstanceOf(OktopostApiError);
-      expect(fetch).toHaveBeenCalledTimes(4);
+      expect(await outcome).toMatchObject({ name: 'OktopostError', statusCode: 503 });
+      expect(fetch).toHaveBeenCalledTimes(sends);
     });
 
     it('resends a failed GET after 1 s, 2 s and 4 s, each plus up to 1 s of jitter', async () => {
@@ -465,20 +508,5 @@ describe('Oktopost', () => {
       expect(error).toMatchObject({ retryAfter: 61 });
       expect(fetch).toHaveBeenCalledTimes(1);
     });
-  });
-
-  it('exposes account namespace', () => {
-    const client = new Oktopost({ accountId: 'id', apiKey: 'key', fetch: vi.fn() });
-    expect(client.account).toBeInstanceOf(AccountNamespace);
-  });
-
-  it('exposes publishing namespace', () => {
-    const client = new Oktopost({ accountId: 'id', apiKey: 'key', fetch: vi.fn() });
-    expect(client.publishing).toBeInstanceOf(PublishingNamespace);
-  });
-
-  it('exposes analytics namespace', () => {
-    const client = new Oktopost({ accountId: 'id', apiKey: 'key', fetch: vi.fn() });
-    expect(client.analytics).toBeInstanceOf(AnalyticsNamespace);
   });
 });

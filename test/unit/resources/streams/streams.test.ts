@@ -1,33 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { CreateStreamParams } from '../../../../src/types/streams.js';
-import { StreamsResource } from '../../../../src/resources/streams/streams.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('StreamsResource', () => {
-  it('updatePosition calls POST /stream/{id}', async () => {
-    const http = createMockHttpClient();
-    const streams = new StreamsResource(http);
-    const mockStream = { Id: 's1', Position: 2 };
-    (http.post as any).mockResolvedValue({ Result: true, Stream: mockStream });
-
-    const result = await streams.updatePosition('s1', { position: 2 });
-
-    expect(http.post).toHaveBeenCalledWith('/stream/s1', { position: 2 });
-    expect(result).toEqual(mockStream);
-  });
-
-  it('delete calls DELETE /stream/{id}', async () => {
-    const http = createMockHttpClient();
-    const streams = new StreamsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await streams.delete('s1');
-
-    expect(http.delete).toHaveBeenCalledWith('/stream/s1');
-    expect(result).toBeUndefined();
-  });
-});
+const API = 'https://api.oktopost.com/v2';
 
 // StreamController.php:302-312: postAction answers json('Stream', [...]) with these eight keys; Type is
 // the system type MonitorType::mapToValidSystemMonitorType returns (MonitorType.php:36-72).
@@ -62,7 +37,12 @@ describe('streams.create at the fetch boundary', () => {
     ],
     [
       'feed',
-      { streamTabId: '018000000000001', credential: '003000000000001', type: 'feed', user: 'oktopost' },
+      {
+        streamTabId: '018000000000001',
+        credential: '003000000000001',
+        type: 'feed',
+        user: 'oktopost',
+      },
       'streamTabId=018000000000001&credential=003000000000001&type=feed&user=oktopost',
     ],
   ])('posts the profile as credential (%s)', async (_type, params, body) => {
@@ -70,20 +50,19 @@ describe('streams.create at the fetch boundary', () => {
 
     const result = await api.client.streams.streams.create(params);
 
-    expect(api.requests).toHaveLength(1);
-    expect(api.requests[0]).toMatchObject({
-      method: 'POST',
-      url: 'https://api.oktopost.com/v2/stream',
-      body,
-    });
-    expect(result).toEqual(stream);
+    expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/stream`, body }]);
+    expect(result).toStrictEqual(stream);
   });
 
   it('rejects the parameters the API refuses', () => {
     const base = { streamTabId: '018000000000001', credential: '003000000000001' };
 
-    // @ts-expect-error - the API reads credential (StreamController.php:64), not credentialId
-    const credentialId: CreateStreamParams = { streamTabId: 's', credentialId: 'c', type: 'mention' };
+    const credentialId: CreateStreamParams = {
+      streamTabId: 's',
+      // @ts-expect-error - the API reads credential (StreamController.php:64), not credentialId
+      credentialId: 'c',
+      type: 'mention',
+    };
     // @ts-expect-error - a keyword stream fails without keyword (StreamController.php:102-109)
     const noKeyword: CreateStreamParams = { ...base, type: 'keyword' };
     // @ts-expect-error - a feed stream needs the X handle it follows (StreamController.php:285-289)
@@ -94,5 +73,45 @@ describe('streams.create at the fetch boundary', () => {
     const unknownType: CreateStreamParams = { ...base, type: 'list' };
 
     void [credentialId, noKeyword, noUser, userOnMention, unknownType];
+  });
+});
+
+describe('streams.list at the fetch boundary', () => {
+  it('sends the tab and the order and resolves to the page of streams', async () => {
+    // StreamController::indexAction answers JsonResponse::query() over QueryStream, whose rows are
+    // the same eight keys with Position cast to int (StreamController.php:200-213,
+    // QueryStream.php:13-36).
+    const streams = [stream, { ...stream, Id: '00F000000000002', Name: 'oktopost', Position: 1 }];
+    const api = createFakeApi([{ Result: true, Items: streams, Total: 2 }]);
+
+    const page = await api.client.streams.streams.list({
+      streamTabId: '018000000000001',
+      _order: 'position,1',
+    });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}/stream?streamTabId=018000000000001&_order=position%2C1`,
+        body: undefined,
+      },
+    ]);
+    expect(page).toStrictEqual({ Items: streams, Total: 2 });
+  });
+});
+
+describe('streams.updatePosition at the fetch boundary', () => {
+  it('posts the position to the stream and resolves to the Stream', async () => {
+    // A POST to /stream/:id reaches StreamController::putAction, which reads position and answers
+    // the same eight keys as postAction (StreamController.php:230-262).
+    const moved = { ...stream, Position: 2 };
+    const api = createFakeApi([{ Result: true, Stream: moved }]);
+
+    const result = await api.client.streams.streams.updatePosition(stream.Id, { position: 2 });
+
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/stream/${stream.Id}`, body: 'position=2' },
+    ]);
+    expect(result).toStrictEqual(moved);
   });
 });

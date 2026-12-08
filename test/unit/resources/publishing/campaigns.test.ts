@@ -1,126 +1,121 @@
 import { describe, it, expect } from 'vitest';
-import { CampaignsResource } from '../../../../src/resources/publishing/campaigns.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
+import { campaign, campaignRow, createdCampaign } from '../../../fixtures/publishing/campaigns.js';
 
-describe('CampaignsResource', () => {
-  it('get calls GET /campaign/{id}', async () => {
-    const http = createMockHttpClient();
-    const campaigns = new CampaignsResource(http);
-    const mockCampaign = { Id: '002abc', Name: 'Test Campaign' };
-    (http.get as any).mockResolvedValue({ Result: true, Campaign: mockCampaign });
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await campaigns.get('002abc');
+describe('publishing.campaigns', () => {
+  it('get reads the campaign at its path', async () => {
+    const api = createFakeApi([{ Result: true, Campaign: campaign }]);
 
-    expect(http.get).toHaveBeenCalledWith('/campaign/002abc', undefined);
-    expect(result).toEqual(mockCampaign);
+    const result = await api.client.publishing.campaigns.get(campaign.Id);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/campaign/002000000000001`, body: undefined },
+    ]);
+    expect(result).toEqual(campaign);
   });
 
-  it('get passes withTags param', async () => {
-    const http = createMockHttpClient();
-    const campaigns = new CampaignsResource(http);
-    (http.get as any).mockResolvedValue({ Result: true, Campaign: { Id: '002abc', Tags: ['tag1'] } });
+  it('get sends withTags, and keeps the tag names and the teams of a campaign in a team', async () => {
+    // CampaignController.php:65-82: Teams for a campaign in a team (OktoRestController::getTeams,
+    // :334-353), and the tag names with withTags.
+    const tagged = {
+      ...campaign,
+      Teams: [{ Id: '025000000000001', Name: 'EMEA' }],
+      Tags: ['Launch', 'Q4'],
+    };
+    const api = createFakeApi([{ Result: true, Campaign: tagged }]);
 
-    await campaigns.get('002abc', { withTags: 1 });
+    const result = await api.client.publishing.campaigns.get(campaign.Id, { withTags: 1 });
 
-    expect(http.get).toHaveBeenCalledWith('/campaign/002abc', { withTags: 1 });
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/campaign/002000000000001?withTags=1`, body: undefined },
+    ]);
+    expect(result).toEqual(tagged);
   });
 
-  it('list calls GET /campaign with params', async () => {
-    const http = createMockHttpClient();
-    const campaigns = new CampaignsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: '002abc' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it('list sends its search, filters, paging and order', async () => {
+    // CampaignController.php:87-106 reads withTags and status and hands every other parameter to
+    // QueryCampaignIndex, which adds the tag names with withTags (QueryCampaignIndex.php:71-80).
+    const row = { ...campaignRow, Tags: ['Launch'] };
+    const api = createFakeApi([{ Result: true, Items: [row], Total: 61 }]);
 
-    const result = await campaigns.list({ status: 'active', q: 'test' });
-
-    expect(http.get).toHaveBeenCalledWith('/campaign', { status: 'active', q: 'test' });
-    expect(result).toEqual({ Items: [{ Id: '002abc' }], Total: 1 });
-  });
-
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const campaigns = new CampaignsResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: '1' }, { Id: '2' }],
-      Total: 2,
+    const page = await api.client.publishing.campaigns.list({
+      q: 'launch',
+      status: 'active',
+      withTags: 1,
+      _page: 1,
+      _count: 50,
+      _order: 'name,1',
     });
 
-    const items = [];
-    for await (const item of campaigns.listAll({ status: 'active' })) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(2);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}/campaign?q=launch&status=active&withTags=1&_page=1&_count=50&_order=name%2C1`,
+        body: undefined,
+      },
+    ]);
+    expect(page).toEqual({ Items: [row], Total: 61 });
   });
 
-  it('create calls POST /campaign', async () => {
-    const http = createMockHttpClient();
-    const campaigns = new CampaignsResource(http);
-    const mockCampaign = { Id: '002new', Name: 'New Campaign' };
-    (http.post as any).mockResolvedValue({ Result: true, Campaign: mockCampaign });
-
-    const result = await campaigns.create({ name: 'New Campaign', url: 'https://example.com' });
-
-    expect(http.post).toHaveBeenCalledWith('/campaign', { name: 'New Campaign', url: 'https://example.com' });
-    expect(result).toEqual(mockCampaign);
-  });
-
-  it('update calls POST /campaign/{id}', async () => {
-    const http = createMockHttpClient();
-    const campaigns = new CampaignsResource(http);
-    const mockCampaign = { Id: '002abc', Status: 'paused' };
-    (http.post as any).mockResolvedValue({ Result: true, Campaign: mockCampaign });
-
-    const result = await campaigns.update('002abc', { status: 'paused' });
-
-    expect(http.post).toHaveBeenCalledWith('/campaign/002abc', { status: 'paused' });
-    expect(result).toEqual(mockCampaign);
-  });
-
-  it('delete calls DELETE /campaign/{id}', async () => {
-    const http = createMockHttpClient();
-    const campaigns = new CampaignsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await campaigns.delete('002abc');
-
-    expect(http.delete).toHaveBeenCalledWith('/campaign/002abc');
-    expect(result).toBeUndefined();
-  });
-});
-
-describe('publishing.campaigns.list at the fetch boundary', () => {
-  const API = 'https://api.oktopost.com/v2';
-  // QueryCampaignIndex.php:118-132 selects these columns and :85-86 adds PostsSent; no campaign has
-  // pending posts, so neither pending counter is added (:39-52).
-  const archived = {
-    Id: '002000000000001',
-    Name: 'Product launch',
-    Color: '#3492bf',
-    TotalPosts: 2,
-    TotalPendingPosts: 0,
-    TotalDraftPosts: 0,
-    Clicks: 4,
-    Converts: 0,
-    Created: '2026-11-01 09:00:00',
-    Status: 'archived',
-    Comments: 1,
-    EndDate: '0000-00-00 00:00:00',
-    IsAutoGenerated: 0,
-    PostsSent: 2,
-  };
-
-  it('sends several statuses as the comma list the docs show', async () => {
+  it('list sends several statuses as the comma list the docs show', async () => {
     // CampaignController.php:90-98 splits status on commas and keeps the known statuses.
-    const paused = { ...archived, Id: '002000000000002', Name: 'Webinar', Status: 'paused' };
+    const archived = { ...campaignRow, Status: 'archived' as const };
+    const paused = {
+      ...campaignRow,
+      Id: '002000000000002',
+      Name: 'Webinar',
+      Status: 'paused' as const,
+    };
     const api = createFakeApi([{ Result: true, Items: [archived, paused], Total: 2 }]);
 
     const page = await api.client.publishing.campaigns.list({ status: 'archived,paused' });
 
-    expect(api.requests[0].method).toBe('GET');
-    expect(api.requests[0].url).toBe(`${API}/campaign?status=archived%2Cpaused`);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/campaign?status=archived%2Cpaused`, body: undefined },
+    ]);
     expect(page).toEqual({ Items: [archived, paused], Total: 2 });
+  });
+
+  it('create posts the name, URL and tag ids, and returns the campaign as the API built it', async () => {
+    // CampaignController.php:108-117 reads name and url; :41-48 reads tagIds as a comma list.
+    const api = createFakeApi([{ Result: true, Campaign: createdCampaign }]);
+
+    const result = await api.client.publishing.campaigns.create({
+      name: 'Webinar',
+      url: 'https://www.oktopost.com/webinar',
+      tagIds: '0AF000000000001,0AF000000000002',
+    });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/campaign`,
+        body: 'name=Webinar&url=https%3A%2F%2Fwww.oktopost.com%2Fwebinar&tagIds=0AF000000000001%2C0AF000000000002',
+      },
+    ]);
+    expect(result).toEqual(createdCampaign);
+  });
+
+  it('update posts what changes to the campaign, and returns the stored campaign', async () => {
+    // POST /campaign/:id reaches putAction (CampaignController.php:119-133), which reads name, url
+    // and status and answers the campaign it loaded and saved.
+    const paused = { ...campaign, Status: 'paused' as const, Name: 'Product launch 2026' };
+    const api = createFakeApi([{ Result: true, Campaign: paused }]);
+
+    const result = await api.client.publishing.campaigns.update(campaign.Id, {
+      name: 'Product launch 2026',
+      status: 'paused',
+    });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/campaign/002000000000001`,
+        body: 'name=Product+launch+2026&status=paused',
+      },
+    ]);
+    expect(result).toEqual(paused);
   });
 });

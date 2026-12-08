@@ -8,6 +8,7 @@ import {
   OktopostRateLimitError,
 } from '../../../src/http/errors.js';
 import type { OktopostRequestInfo, OktopostResponseInfo } from '../../../src/http/config.js';
+import { version } from '../../../package.json';
 
 const TRACE_ID = 'r7Kq2xPa';
 const TAG_ID = '00T000000000001';
@@ -77,6 +78,7 @@ function clientWith(replies: Array<Response | Error>, maxRetries = 0) {
     accountId: '001000000000001',
     apiKey: 'test-api-key',
     maxRetries,
+    shareThrottle: false,
     fetch,
     onRequest: (info) => requests.push(info),
     onResponse: (info) => responses.push(info),
@@ -153,6 +155,46 @@ describe('onResponse', () => {
     ]);
   });
 
+  it('reports durationMs from sending the request to its response headers', async () => {
+    const encoder = new TextEncoder();
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            const body = new ReadableStream<Uint8Array>({
+              start(controller) {
+                setTimeout(() => {
+                  controller.enqueue(encoder.encode(JSON.stringify(TAG)));
+                  controller.close();
+                }, 100);
+              },
+            });
+            resolve(new Response(body, { status: 200 }));
+          }, 250);
+        }),
+    );
+    const responses: OktopostResponseInfo[] = [];
+    const client = new Oktopost({
+      accountId: '001000000000001',
+      apiKey: 'test-api-key',
+      maxRetries: 0,
+      shareThrottle: false,
+      fetch,
+      onResponse: (info) => responses.push(info),
+    });
+    vi.useFakeTimers();
+    try {
+      const call = client.publishing.tags.get(TAG_ID);
+      await vi.advanceTimersByTimeAsync(350);
+
+      await expect(call).resolves.toEqual(TAG.Tag);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(responses).toMatchObject([{ status: 200, durationMs: 250 }]);
+  });
+
   it('receives a success with its attempt number', async () => {
     const { client, requests, responses } = clientWith([apiResponse(200, TAG)]);
 
@@ -194,6 +236,7 @@ it('a 403 that onResponse rejects fails the call with OktopostHookError', async 
     accountId: '001000000000001',
     apiKey: 'test-api-key',
     maxRetries: 0,
+    shareThrottle: false,
     fetch: async () => apiResponse(403, license),
     onResponse: () => {
       throw failure;
@@ -214,6 +257,7 @@ describe('onResponse gets its own copy of the body', () => {
       accountId: '001000000000001',
       apiKey: 'test-api-key',
       maxRetries: 0,
+      shareThrottle: false,
       fetch: async () => reply,
       onResponse: (info) => edit(info.body as Record<string, unknown>),
     });
@@ -265,5 +309,34 @@ describe('onResponse gets its own copy of the body', () => {
 
     expect(error).toBeInstanceOf(OktopostApiError);
     expect(error).toMatchObject({ statusCode: 200, message: 'Unknown API error' });
+  });
+});
+
+describe('onRequest gets its own copy of the headers', () => {
+  it('so editing them changes nothing the request sends', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => apiResponse(200, TAG));
+    const client = new Oktopost({
+      accountId: '001000000000001',
+      apiKey: 'test-api-key',
+      maxRetries: 0,
+      shareThrottle: false,
+      fetch,
+      onRequest: (info) => {
+        info.headers['User-Agent'] = 'edited by the hook';
+        info.headers.Authorization = 'Basic ZWRpdGVkOmJ5LXRoZS1ob29r';
+        info.headers['X-Debug'] = '1';
+        delete info.headers.Accept;
+      },
+    });
+
+    await client.publishing.tags.get(TAG_ID);
+
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(`https://api.oktopost.com/v2/tag/${TAG_ID}`);
+    expect(init?.headers).toEqual({
+      Accept: 'application/json',
+      'User-Agent': `oktopost-node/${version}`,
+      Authorization: 'Basic MDAxMDAwMDAwMDAwMDAxOnRlc3QtYXBpLWtleQ==',
+    });
   });
 });

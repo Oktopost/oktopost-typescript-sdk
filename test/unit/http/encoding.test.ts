@@ -20,6 +20,7 @@ function createClientWithFetch() {
     apiKey: 'testKey',
     timeout: 30_000,
     maxRetries: 0,
+    shareThrottle: false,
     fetch,
   });
   return { client, fetch };

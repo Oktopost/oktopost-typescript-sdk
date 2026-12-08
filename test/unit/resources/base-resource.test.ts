@@ -1,19 +1,12 @@
 import { BaseResource } from '../../../src/resources/base-resource.js';
-import { createMockHttpClient } from '../../helpers/mock-http-client.js';
 import { OktopostError } from '../../../src/http/errors.js';
 import { createFakeApi } from '../../helpers/fake-api.js';
 
+const API = 'https://api.oktopost.com/v2';
+
 class TestResource extends BaseResource {
-  listAll(params?: Record<string, unknown>) {
-    return this.autoPaginate<{ Id: string }>('/test', params);
-  }
-
-  listAllCustomSize(params?: Record<string, unknown>) {
-    return this.autoPaginate<{ Id: string }>('/test', params, undefined, 2);
-  }
-
-  listAllOf(path: string, pageSize: number) {
-    return this.autoPaginate<{ Id: string }>(path, undefined, undefined, pageSize);
+  listAllOf(path: string, pageSize?: number, params?: Record<string, unknown>) {
+    return this.autoPaginate<{ Id: string }>(path, params, undefined, pageSize);
   }
 }
 
@@ -21,90 +14,54 @@ function rows(count: number, from = 0): Array<{ Id: string }> {
   return Array.from({ length: count }, (_, index) => ({ Id: `row${from + index}` }));
 }
 
-describe('BaseResource autoPaginate', () => {
-  it('fetches multiple pages and yields all items', async () => {
-    const httpClient = createMockHttpClient();
-    const resource = new TestResource(httpClient);
+describe('autoPaginate at the fetch boundary', () => {
+  // CampaignController::indexAction answers through JsonResponse::query()
+  // (api/modules/v2/controllers/CampaignController.php:105, library/Oktopost/Web/JsonResponse.php:240-256).
+  it('sends the caller params, then _page and the page size it is given as _count, page by page', async () => {
+    const api = createFakeApi([
+      { Result: true, Items: rows(2), Total: 4 },
+      { Result: true, Items: rows(2, 2), Total: 4 },
+    ]);
+    const resource = new TestResource(api.client.getHttpClient());
 
-    vi.mocked(httpClient.get)
-      .mockResolvedValueOnce({
-        Result: true,
-        Items: [{ Id: '1' }, { Id: '2' }],
-        Total: 4,
-      })
-      .mockResolvedValueOnce({
-        Result: true,
-        Items: [{ Id: '3' }, { Id: '4' }],
-        Total: 4,
-      });
+    const items = await Array.fromAsync(resource.listAllOf('/campaign', 2, { status: 'active' }));
 
-    const items = await Array.fromAsync(resource.listAllCustomSize());
-    expect(items).toEqual([{ Id: '1' }, { Id: '2' }, { Id: '3' }, { Id: '4' }]);
-    expect(httpClient.get).toHaveBeenCalledTimes(2);
-    expect(httpClient.get).toHaveBeenCalledWith('/test', { _page: 0, _count: 2 });
-    expect(httpClient.get).toHaveBeenCalledWith('/test', { _page: 1, _count: 2 });
+    expect(items).toEqual(rows(4));
+    expect(api.requests.map((r) => `${r.method} ${r.url} ${r.body}`)).toEqual([
+      `GET ${API}/campaign?status=active&_page=0&_count=2 undefined`,
+      `GET ${API}/campaign?status=active&_page=1&_count=2 undefined`,
+    ]);
   });
 
-  it('handles single page', async () => {
-    const httpClient = createMockHttpClient();
-    const resource = new TestResource(httpClient);
+  it('asks for 100 a page by default and stops after the page that holds Total', async () => {
+    const api = createFakeApi([{ Result: true, Items: rows(1), Total: 1 }]);
+    const resource = new TestResource(api.client.getHttpClient());
 
-    vi.mocked(httpClient.get).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: '1' }],
-      Total: 1,
-    });
+    const items = await Array.fromAsync(resource.listAllOf('/campaign'));
 
-    const items = await Array.fromAsync(resource.listAll());
-    expect(items).toEqual([{ Id: '1' }]);
-    expect(httpClient.get).toHaveBeenCalledTimes(1);
+    expect(items).toEqual(rows(1));
+    expect(api.requests.map((r) => r.url)).toEqual([`${API}/campaign?_page=0&_count=100`]);
   });
 
-  it('handles empty response', async () => {
-    const httpClient = createMockHttpClient();
-    const resource = new TestResource(httpClient);
+  it('reads one page of an empty list', async () => {
+    const api = createFakeApi([{ Result: true, Items: [], Total: 0 }]);
+    const resource = new TestResource(api.client.getHttpClient());
 
-    vi.mocked(httpClient.get).mockResolvedValueOnce({
-      Result: true,
-      Items: [],
-      Total: 0,
-    });
+    const items = await Array.fromAsync(resource.listAllOf('/campaign'));
 
-    const items = await Array.fromAsync(resource.listAll());
     expect(items).toEqual([]);
-    expect(httpClient.get).toHaveBeenCalledTimes(1);
+    expect(api.requests.map((r) => r.url)).toEqual([`${API}/campaign?_page=0&_count=100`]);
   });
 
-  it('passes additional params alongside pagination params', async () => {
-    const httpClient = createMockHttpClient();
-    const resource = new TestResource(httpClient);
+  it('stops after the first page when the page has no Total', async () => {
+    // WorkflowController::indexAction answers Items without a Total (WorkflowController.php:18-26).
+    const api = createFakeApi([{ Result: true, Items: rows(2) }]);
+    const resource = new TestResource(api.client.getHttpClient());
 
-    vi.mocked(httpClient.get).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: '1' }],
-      Total: 1,
-    });
+    const items = await Array.fromAsync(resource.listAllOf('/workflow'));
 
-    await Array.fromAsync(resource.listAll({ status: 'active' }));
-    expect(httpClient.get).toHaveBeenCalledWith('/test', {
-      status: 'active',
-      _page: 0,
-      _count: 100,
-    });
-  });
-
-  it('stops when Total is undefined', async () => {
-    const httpClient = createMockHttpClient();
-    const resource = new TestResource(httpClient);
-
-    vi.mocked(httpClient.get).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: '1' }],
-    });
-
-    const items = await Array.fromAsync(resource.listAll());
-    expect(items).toEqual([{ Id: '1' }]);
-    expect(httpClient.get).toHaveBeenCalledTimes(1);
+    expect(items).toEqual(rows(2));
+    expect(api.requests.map((r) => r.url)).toEqual([`${API}/workflow?_page=0&_count=100`]);
   });
 });
 

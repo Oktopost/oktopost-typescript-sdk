@@ -14,6 +14,7 @@ function clientWith(
     apiKey: 'test-api-key',
     timeout: options.timeout ?? TIMEOUT,
     maxRetries: options.maxRetries ?? 0,
+    shareThrottle: false,
     fetch,
   });
 }
@@ -28,6 +29,7 @@ function track(call: Promise<unknown>): { settled: boolean; outcome?: unknown } 
 }
 
 const neverSettles = () => new Promise<Response>(() => {});
+const realSetImmediate = globalThis.setImmediate;
 
 describe('a custom fetch that ignores the abort signal', () => {
   beforeEach(() => {
@@ -150,13 +152,17 @@ describe('a fetch the client gave up on at its timeout', () => {
   ])('leaves no unhandled rejection when %s fails later', async (_case, answer) => {
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);
+    vi.useFakeTimers();
     let error: unknown;
     try {
-      error = await clientWith(vi.fn<typeof globalThis.fetch>(answer), { timeout: 20 })
+      const call = clientWith(vi.fn<typeof globalThis.fetch>(answer), { timeout: 20 })
         .me()
         .catch((e: unknown) => e);
-      await new Promise((resolve) => setTimeout(resolve, FAILS_AFTER_MS + 40));
+      await vi.runAllTimersAsync();
+      error = await call;
+      await new Promise((resolve) => realSetImmediate(resolve));
     } finally {
+      vi.useRealTimers();
       process.off('unhandledRejection', unhandled);
     }
 

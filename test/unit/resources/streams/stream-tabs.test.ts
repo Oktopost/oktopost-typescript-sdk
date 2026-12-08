@@ -1,52 +1,66 @@
 import { describe, it, expect } from 'vitest';
-import { StreamTabsResource } from '../../../../src/resources/streams/stream-tabs.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('StreamTabsResource', () => {
-  it('get calls GET /stream-tab/{id}', async () => {
-    const http = createMockHttpClient();
-    const tabs = new StreamTabsResource(http);
-    const mockTab = { Id: 'st1', Name: 'My Tab' };
-    (http.get as any).mockResolvedValue({ Result: true, StreamTab: mockTab });
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await tabs.get('st1');
+// StreamTabController.php:53-59 answers json('StreamTab', [Id, Name, Status, Created]); a new
+// Monitorlist starts active (library/Oktopost/Objects/Monitorlist.php:31).
+const tab = {
+  Id: '018000000000001',
+  Name: 'Campaign news',
+  Status: 'active',
+  Created: '2026-12-01 09:00:00',
+};
 
-    expect(http.get).toHaveBeenCalledWith('/stream-tab/st1');
-    expect(result).toEqual(mockTab);
+describe('streams.tabs', () => {
+  it('get reads the tab and resolves to the StreamTab', async () => {
+    const api = createFakeApi([{ Result: true, StreamTab: tab }]);
+
+    const result = await api.client.streams.tabs.get(tab.Id);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/stream-tab/${tab.Id}`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(tab);
   });
 
-  it('create calls POST /stream-tab', async () => {
-    const http = createMockHttpClient();
-    const tabs = new StreamTabsResource(http);
-    const mockTab = { Id: 'st1', Name: 'New Tab' };
-    (http.post as any).mockResolvedValue({ Result: true, StreamTab: mockTab });
+  it('list sends the order and resolves to the page of tabs', async () => {
+    // StreamTabController::indexAction answers JsonResponse::query() over QueryStreamTabs, whose rows
+    // are the same four columns (StreamTabController.php:40-46, QueryStreamTabs.php:19-24).
+    const tabs = [tab, { ...tab, Id: '018000000000002', Name: 'Competitors' }];
+    const api = createFakeApi([{ Result: true, Items: tabs, Total: 2 }]);
 
-    const result = await tabs.create({ name: 'New Tab' });
+    const page = await api.client.streams.tabs.list({ _order: 'created,0' });
 
-    expect(http.post).toHaveBeenCalledWith('/stream-tab', { name: 'New Tab' });
-    expect(result).toEqual(mockTab);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/stream-tab?_order=created%2C0`, body: undefined },
+    ]);
+    expect(page).toStrictEqual({ Items: tabs, Total: 2 });
   });
 
-  it('update calls POST /stream-tab/{id}', async () => {
-    const http = createMockHttpClient();
-    const tabs = new StreamTabsResource(http);
-    const mockTab = { Id: 'st1', Name: 'Updated' };
-    (http.post as any).mockResolvedValue({ Result: true, StreamTab: mockTab });
+  it('create posts the name and resolves to the StreamTab', async () => {
+    // StreamTabController::postAction reads name (StreamTabController.php:62-85).
+    const api = createFakeApi([{ Result: true, StreamTab: tab }]);
 
-    const result = await tabs.update('st1', { name: 'Updated' });
+    const result = await api.client.streams.tabs.create({ name: 'Campaign news' });
 
-    expect(http.post).toHaveBeenCalledWith('/stream-tab/st1', { name: 'Updated' });
-    expect(result).toEqual(mockTab);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/stream-tab`, body: 'name=Campaign+news' },
+    ]);
+    expect(result).toStrictEqual(tab);
   });
 
-  it('delete calls DELETE /stream-tab/{id}', async () => {
-    const http = createMockHttpClient();
-    const tabs = new StreamTabsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
+  it('update posts the name to the tab and resolves to the StreamTab', async () => {
+    // A POST to /stream-tab/:id reaches StreamTabController::putAction, which reads name and answers
+    // the renamed tab (StreamTabController.php:87-102).
+    const renamed = { ...tab, Name: 'Launches' };
+    const api = createFakeApi([{ Result: true, StreamTab: renamed }]);
 
-    const result = await tabs.delete('st1');
+    const result = await api.client.streams.tabs.update(tab.Id, { name: 'Launches' });
 
-    expect(http.delete).toHaveBeenCalledWith('/stream-tab/st1');
-    expect(result).toBeUndefined();
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/stream-tab/${tab.Id}`, body: 'name=Launches' },
+    ]);
+    expect(result).toStrictEqual(renamed);
   });
 });

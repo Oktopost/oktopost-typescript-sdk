@@ -51,7 +51,7 @@ expectTypeOf<
     delete(): Promise<void>;
     ids(): Promise<string[]>;
     find(): Promise<{ Id: string } | undefined>;
-    anything(): Promise<any>;
+    anything(): Promise<ReturnType<typeof JSON.parse>>;
     opaque(): Promise<unknown>;
     rows(): Promise<{ Codes: number[] }[]>;
     nested: {

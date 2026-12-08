@@ -1,50 +1,43 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
 import type { WorkflowItemNote } from '../../../../src/types/approvals.js';
-import { WorkflowItemNotesResource } from '../../../../src/resources/approvals/workflow-item-notes.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('WorkflowItemNotesResource', () => {
-  it('list calls GET /workflow-item-note with id param', async () => {
-    const http = createMockHttpClient();
-    const notes = new WorkflowItemNotesResource(http);
-    const mockResponse = { Authors: {}, Notes: [{ Id: 'n1', Text: 'hello' }] };
-    (http.get as any).mockResolvedValue(mockResponse);
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await notes.list('wi1');
-
-    expect(http.get).toHaveBeenCalledWith('/workflow-item-note', { id: 'wi1' });
-    expect(result).toEqual(mockResponse);
-  });
-});
+// Mapper::getArrayFor($note) of a workflow note (WorkflowItemNoteController.php:93,121).
+function note(n: number) {
+  return {
+    Id: `0nt${String(n).padStart(12, '0')}`,
+    Created: '2026-12-07 09:30:00',
+    Modified: '2026-12-07 09:30:00',
+    AccountId: '001000000000001',
+    UserId: '00A000000000001',
+    Status: 'active',
+    EntityId: '004000000000001',
+    Text: 'My note',
+    AdditionalData: null,
+  };
+}
 
 describe('approvals.workflowItemNotes.create at the fetch boundary', () => {
   it('resolves to the note the API created', async () => {
-    // WorkflowItemNoteController.php:121 answers ['Notes' => [Mapper::getArrayFor($note)]].
-    const note = {
-      Id: '0nt000000000002',
-      Created: '2026-12-07 09:30:00',
-      Modified: '2026-12-07 09:30:00',
-      AccountId: '001000000000001',
-      UserId: '00A000000000001',
-      Status: 'active',
-      EntityId: '004000000000001',
-      Text: 'My note',
-      AdditionalData: null,
-    };
-    const api = createFakeApi([{ Result: true, Notes: [note] }]);
+    // WorkflowItemNoteController.php:100-122 answers ['Notes' => [Mapper::getArrayFor($note)]].
+    const created = note(2);
+    const api = createFakeApi([{ Result: true, Notes: [created] }]);
 
     const result = await api.client.approvals.workflowItemNotes.create(
       '004000000000001',
       'My note',
     );
 
-    expect(api.requests[0]).toMatchObject({
-      method: 'POST',
-      url: 'https://api.oktopost.com/v2/workflow-item-note/004000000000001',
-      body: 'note=My+note',
-    });
-    expect(result).toEqual(note);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/workflow-item-note/004000000000001`,
+        body: 'note=My+note',
+      },
+    ]);
+    expect(result).toEqual(created);
     expectTypeOf(result).toEqualTypeOf<WorkflowItemNote>();
   });
 });
@@ -57,9 +50,9 @@ describe('approvals.workflowItemNotes.list at the fetch boundary', () => {
 
     const result = await api.client.approvals.workflowItemNotes.list('004000000000001');
 
-    expect(api.requests[0].url).toBe(
-      'https://api.oktopost.com/v2/workflow-item-note?id=004000000000001',
-    );
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/workflow-item-note?id=004000000000001`, body: undefined },
+    ]);
     expect(result).toEqual({ Authors: {}, Notes: [] });
   });
 
@@ -71,22 +64,14 @@ describe('approvals.workflowItemNotes.list at the fetch boundary', () => {
       Email: 'ann@example.com',
       LastLogin: '2026-12-07 08:00:00',
     };
-    const note = {
-      Id: '0nt000000000001',
-      Created: '2026-12-07 09:30:00',
-      Modified: '2026-12-07 09:30:00',
-      AccountId: '001000000000001',
-      UserId: author.Id,
-      Status: 'active',
-      EntityId: '004000000000001',
-      Text: 'My note',
-      AdditionalData: null,
-    };
-    const sent = { Result: true, Authors: { [author.Id]: author }, Notes: [note] };
-    const api = createFakeApi([sent]);
+    const notes = [note(1), note(2)];
+    const api = createFakeApi([{ Result: true, Authors: { [author.Id]: author }, Notes: notes }]);
 
     const result = await api.client.approvals.workflowItemNotes.list('004000000000001');
 
-    expect(result).toEqual({ Authors: { [author.Id]: author }, Notes: [note] });
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/workflow-item-note?id=004000000000001`, body: undefined },
+    ]);
+    expect(result).toEqual({ Authors: { [author.Id]: author }, Notes: notes });
   });
 });

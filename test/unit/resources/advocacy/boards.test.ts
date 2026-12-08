@@ -1,46 +1,57 @@
 import { describe, it, expect } from 'vitest';
-import { BoardsResource } from '../../../../src/resources/advocacy/boards.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+import { BOARD, boardRow } from '../../../fixtures/advocacy/rows.js';
 
-describe('BoardsResource', () => {
-  it('get calls GET /board/{id}', async () => {
-    const http = createMockHttpClient();
-    const boards = new BoardsResource(http);
-    const mockBoard = { Id: 'b1', Name: 'Test Board' };
-    (http.get as any).mockResolvedValue({ Result: true, Board: mockBoard });
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await boards.get('b1');
+describe('advocacy.boards', () => {
+  it('get reads the board and resolves to it, Config included', async () => {
+    // BoardController::getAction answers ['Board' => the QueryBoards row] (BoardController.php:24-43).
+    const board = boardRow(1);
+    const api = createFakeApi([{ Result: true, Board: board }]);
 
-    expect(http.get).toHaveBeenCalledWith('/board/b1');
-    expect(result).toEqual(mockBoard);
+    const result = await api.client.advocacy.boards.get(BOARD);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/board/${BOARD}`, body: undefined },
+    ]);
+    expect(result).toEqual(board);
   });
 
-  it('list calls GET /board', async () => {
-    const http = createMockHttpClient();
-    const boards = new BoardsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'b1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it('get keeps the custom fields of the board and the teams the API adds', async () => {
+    // QueryBoards.php:186-198 adds CustomFields from CustomField::getData (CustomField.php:58-78);
+    // BoardController.php:32-40 adds the teams of an account that has teams.
+    const board = {
+      ...boardRow(1),
+      CustomFields: [
+        {
+          ID: '0CF000000000001',
+          FieldName: 'Region',
+          Description: '',
+          IsRequired: true,
+          IsShownInSelfSignUp: true,
+          Options: [{ ID: '0CO000000000001', Value: 'EMEA' }],
+        },
+      ],
+      Teams: [{ Id: '025000000000001', Name: 'EMEA' }],
+    };
+    const api = createFakeApi([{ Result: true, Board: board }]);
 
-    const result = await boards.list();
+    const result = await api.client.advocacy.boards.get(BOARD);
 
-    expect(http.get).toHaveBeenCalledWith('/board');
-    expect(result).toEqual({ Items: [{ Id: 'b1' }], Total: 1 });
+    expect(api.requests).toMatchObject([{ method: 'GET', url: `${API}/board/${BOARD}` }]);
+    expect(result).toEqual(board);
   });
 
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const boards = new BoardsResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: 'b1' }, { Id: 'b2' }],
-      Total: 2,
-    });
+  it('list sends no parameters and resolves to the page of boards', async () => {
+    // BoardController::indexAction answers JsonResponse::query() over QueryBoards
+    // (BoardController.php:45-53, JsonResponse.php:240-256).
+    const boards = [boardRow(1), boardRow(2)];
+    const api = createFakeApi([{ Result: true, Items: boards, Total: 2 }]);
 
-    const items = [];
-    for await (const item of boards.listAll()) {
-      items.push(item);
-    }
+    const page = await api.client.advocacy.boards.list();
 
-    expect(items).toHaveLength(2);
+    expect(api.requests).toMatchObject([{ method: 'GET', url: `${API}/board`, body: undefined }]);
+    expect(page).toEqual({ Items: boards, Total: 2 });
   });
 });

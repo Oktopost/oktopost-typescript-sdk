@@ -1,179 +1,211 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
-import { ConversationsResource } from '../../../../src/resources/inbox/conversations.js';
 import type { ConversationTimeline } from '../../../../src/types/inbox.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { conversation } from '../../../fixtures/inbox/rows.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('ConversationsResource', () => {
-  it('list calls GET /conversation and unwraps the nested envelope', async () => {
-    const http = createMockHttpClient();
-    const conversations = new ConversationsResource(http);
-    const items = [{ Id: 'eit1', Status: 'open', ItemType: 'Post' }];
-    (http.get as any).mockResolvedValue({
-      Result: true,
-      Conversations: { Total: 42, Items: items },
-    });
+const API = 'https://api.oktopost.com/v2/conversation';
 
-    const result = await conversations.list({ status: 'open', type: 'Post,Mention', _count: 50 });
+// The tags of a conversation: engagement Tag objects (engagement/src/Engagement/Tag.php:21-29).
+function itemTags(...values: string[]) {
+  return values.map((Value, index) => ({
+    Id: `etg${String(index + 1).padStart(12, '0')}`,
+    Created: '2026-11-01 09:00:00',
+    Modified: '2026-11-01 09:00:00',
+    InboxId: 'ein000000000001',
+    Value,
+  }));
+}
 
-    expect(http.get).toHaveBeenCalledWith('/conversation', {
-      status: 'open',
+describe('conversations at the fetch boundary', () => {
+  it('list sends the filters and page size it is given and resolves to the Conversations page', async () => {
+    // ConversationController::indexAction reads each filter as a comma list and _count, and answers
+    // Conversations with Total and the mapped Items (ConversationController.php:37-137, 166-174).
+    const api = createFakeApi([
+      { Result: true, Conversations: { Total: 42, Items: [conversation(1), conversation(2)] } },
+    ]);
+
+    const page = await api.client.inbox.conversations.list({
       type: 'Post,Mention',
+      status: 'open',
+      network: 'Twitter',
+      assignee_id: '00A000000000001,00A000000000002',
+      tag: 'Support',
+      q: 'webinar',
       _count: 50,
     });
-    expect(result).toEqual({ Items: items, Total: 42 });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}?type=Post%2CMention&status=open&network=Twitter&assignee_id=00A000000000001%2C00A000000000002&tag=Support&q=webinar&_count=50`,
+        body: undefined,
+      },
+    ]);
+    expect(page).toStrictEqual({ Items: [conversation(1), conversation(2)], Total: 42 });
   });
 
-  it('list works without params', async () => {
-    const http = createMockHttpClient();
-    const conversations = new ConversationsResource(http);
-    (http.get as any).mockResolvedValue({
-      Result: true,
-      Conversations: { Total: 0, Items: [] },
-    });
+  it('list sends no query when given no params', async () => {
+    const api = createFakeApi([{ Result: true, Conversations: { Total: 0, Items: [] } }]);
 
-    const result = await conversations.list();
+    const page = await api.client.inbox.conversations.list();
 
-    expect(http.get).toHaveBeenCalledWith('/conversation', undefined);
-    expect(result).toEqual({ Items: [], Total: 0 });
+    expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual([`GET ${API}`]);
+    expect(page).toStrictEqual({ Items: [], Total: 0 });
   });
 
-  it('get calls GET /conversation/:id and returns Conversation', async () => {
-    const http = createMockHttpClient();
-    const conversations = new ConversationsResource(http);
-    // ConversationController.php:160-161 sets Tags to engagement Tag objects (Tag.php:24-28).
-    const conversation = {
-      Id: 'eit1',
-      Tags: [
-        {
-          Id: 'etg1',
-          Created: '2026-11-01 09:00:00',
-          Modified: '2026-11-01 09:00:00',
-          InboxId: 'ein1',
-          Value: 'Support',
-        },
-      ],
-    };
-    (http.get as any).mockResolvedValue({ Result: true, Conversation: conversation });
+  it('get resolves to the Conversation with its tags', async () => {
+    // ConversationController::getAction replaces Tags with the item's tags (ConversationController.php:145-164).
+    const sent = { ...conversation(1), Tags: itemTags('Support') };
+    const api = createFakeApi([{ Result: true, Conversation: sent }]);
 
-    const result = await conversations.get('eit1');
+    const result = await api.client.inbox.conversations.get('eit000000000001');
 
-    expect(http.get).toHaveBeenCalledWith('/conversation/eit1');
-    expect(result).toEqual(conversation);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/eit000000000001`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(sent);
   });
 
-  it('updateStatus calls POST /conversation/:id with status', async () => {
-    const http = createMockHttpClient();
-    const conversations = new ConversationsResource(http);
-    (http.post as any).mockResolvedValue({ Result: true });
+  it('updateStatus posts the status to the conversation and resolves to undefined', async () => {
+    // A POST to /conversation/:id reaches putAction, which reads status and answers success()
+    // (ConversationController.php:176-201).
+    const api = createFakeApi([{ Result: true }]);
 
-    const result = await conversations.updateStatus('eit1', 'closed');
+    const result = await api.client.inbox.conversations.updateStatus('eit000000000001', 'closed');
 
-    expect(http.post).toHaveBeenCalledWith('/conversation/eit1', { status: 'closed' });
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/eit000000000001`, body: 'status=closed' },
+    ]);
     expect(result).toBeUndefined();
   });
 
-  it('assign calls POST /conversation/:id/assign and returns Assignment', async () => {
-    const http = createMockHttpClient();
-    const conversations = new ConversationsResource(http);
-    // ConversationAssignController.php:57-64 answers an AssignResult (AssignResult.php:20-23).
-    const assignment = { Ids: ['eit1'], AssigneeId: '00A2' };
-    (http.post as any).mockResolvedValue({ Result: true, Assignment: assignment });
+  it('assign posts the assignee and note and resolves to the Assignment', async () => {
+    // ConversationAssignController::postAction answers an AssignResult
+    // (ConversationAssignController.php:41-65, engagement/src/Engagement/AssignResult.php:18-23).
+    const assignment = { Ids: ['eit000000000001'], AssigneeId: '00A000000000002' };
+    const api = createFakeApi([{ Result: true, Assignment: assignment }]);
 
-    const result = await conversations.assign('eit1', {
-      assignee_id: '00A2',
-      note: 'VIP',
+    const result = await api.client.inbox.conversations.assign('eit000000000001', {
+      assignee_id: '00A000000000002',
+      note: 'VIP customer, answer today',
     });
 
-    expect(http.post).toHaveBeenCalledWith('/conversation/eit1/assign', {
-      assignee_id: '00A2',
-      note: 'VIP',
-    });
-    expect(result).toEqual(assignment);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/eit000000000001/assign`,
+        body: 'assignee_id=00A000000000002&note=VIP+customer%2C+answer+today',
+      },
+    ]);
+    expect(result).toStrictEqual(assignment);
   });
 
-  it('addNote calls POST /conversation/:id/note and returns Note', async () => {
-    const http = createMockHttpClient();
-    const conversations = new ConversationsResource(http);
-    // ConversationNoteController.php:59 answers the note's AuditTrail (AuditTrail.php:29-35,
-    // LogNote.php:23-26).
+  it('addNote posts the note and resolves to the Note', async () => {
+    // ConversationNoteController::postAction answers the note's AuditTrail (ConversationNoteController.php:40-60,
+    // AuditTrail.php:26-36) carrying a LogNote with its mentions (Log/LogNote.php:20-29,
+    // Log/AbstractLog.php:20-26, NoteModule.php:203-224).
     const note = {
-      Id: 'eat3',
-      Created: '2026-12-01 09:00:00',
-      CreatedBy: '00A1',
+      Id: 'eat000000000003',
+      Created: '2026-12-07 10:05:00',
+      CreatedBy: '00A000000000001',
       IsVisible: true,
-      ItemId: 'eit1',
+      ItemId: 'eit000000000001',
       ObjectType: 'Note',
       Data: {
-        Id: 'eln3',
-        Created: '2026-12-01 09:00:00',
-        Modified: '2026-12-01 09:00:00',
-        AuditTrailId: 'eat3',
-        Message: 'Escalated',
+        Id: 'ean000000000003',
+        Created: '2026-12-07 10:05:00',
+        AuditTrailId: 'eat000000000003',
+        Modified: '2026-12-07 10:05:00',
+        Message: 'Escalated to support',
         AdditionalData: { Mentions: [] },
         IsDeleted: false,
       },
     };
-    (http.post as any).mockResolvedValue({ Result: true, Note: note });
+    const api = createFakeApi([{ Result: true, Note: note }]);
 
-    const result = await conversations.addNote('eit1', 'Escalated');
+    const result = await api.client.inbox.conversations.addNote(
+      'eit000000000001',
+      'Escalated to support',
+    );
 
-    expect(http.post).toHaveBeenCalledWith('/conversation/eit1/note', { note: 'Escalated' });
-    expect(result).toEqual(note);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/eit000000000001/note`, body: 'note=Escalated+to+support' },
+    ]);
+    expect(result).toStrictEqual(note);
   });
 
-  it('updateTags calls POST /conversation/:id/tag and returns Tags', async () => {
-    const http = createMockHttpClient();
-    const conversations = new ConversationsResource(http);
-    // ConversationItemTagController.php:43-45: the item's tags after the update (Tag.php:24-28).
-    const tags = ['Support', 'VIP'].map((Value, index) => ({
-      Id: `etg${index + 1}`,
-      Created: '2026-11-01 09:00:00',
-      Modified: '2026-11-01 09:00:00',
-      InboxId: 'ein1',
-      Value,
-    }));
-    (http.post as any).mockResolvedValue({ Result: true, Tags: tags });
+  it('updateTags posts the tag names as a list and resolves to the Tags the conversation has now', async () => {
+    // A POST to /conversation/:id/tag reaches ConversationItemTagController::putAction, which reads
+    // tags as an array and answers the item's tags (ConversationItemTagController.php:32-46).
+    const api = createFakeApi([{ Result: true, Tags: itemTags('Support', 'VIP') }]);
 
-    const result = await conversations.updateTags('eit1', ['Support', 'VIP']);
+    const result = await api.client.inbox.conversations.updateTags('eit000000000001', [
+      'Support',
+      'VIP',
+    ]);
 
-    expect(http.post).toHaveBeenCalledWith('/conversation/eit1/tag', {
-      tags: ['Support', 'VIP'],
-    });
-    expect(result).toEqual(tags);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/eit000000000001/tag`,
+        body: 'tags%5B%5D=Support&tags%5B%5D=VIP',
+      },
+    ]);
+    expect(result).toStrictEqual(itemTags('Support', 'VIP'));
   });
 
-  it('reply calls POST /conversation/:id/reply', async () => {
-    const http = createMockHttpClient();
-    const conversations = new ConversationsResource(http);
-    (http.post as any).mockResolvedValue({ Result: true });
+  it('updateTags with no tags posts an empty form, which the API reads as no tags', async () => {
+    // getArray('tags', []) falls back to [] (ConversationItemTagController.php:35), so every tag is removed.
+    const api = createFakeApi([{ Result: true, Tags: [] }]);
 
-    const result = await conversations.reply('eit1', {
-      message: 'Thanks!',
-      parent_comment_id: 'eit3',
+    const result = await api.client.inbox.conversations.updateTags('eit000000000001', []);
+
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/eit000000000001/tag`, body: '' },
+    ]);
+    expect(result).toStrictEqual([]);
+  });
+
+  it('reply posts the message, profile and parent comment and resolves to undefined', async () => {
+    // ConversationReplyController::postAction reads these and answers returnIsSuccess(), Result alone
+    // (ConversationReplyController.php:131-187).
+    const api = createFakeApi([{ Result: true }]);
+
+    const result = await api.client.inbox.conversations.reply('eit000000000001', {
+      message: 'Thanks! The recording is on our blog.',
+      credential_id: '003000000000001',
+      parent_comment_id: 'eap000000000007',
     });
 
-    expect(http.post).toHaveBeenCalledWith('/conversation/eit1/reply', {
-      message: 'Thanks!',
-      parent_comment_id: 'eit3',
-    });
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/eit000000000001/reply`,
+        body: 'message=Thanks%21+The+recording+is+on+our+blog.&credential_id=003000000000001&parent_comment_id=eap000000000007',
+      },
+    ]);
     expect(result).toBeUndefined();
   });
 
-  it('createSalesforceCase calls POST /conversation/:id/create-case', async () => {
-    const http = createMockHttpClient();
-    const conversations = new ConversationsResource(http);
-    (http.post as any).mockResolvedValue({ Result: true });
+  it('createSalesforceCase posts the case fields and resolves to undefined', async () => {
+    // ConversationCaseController::postAction reads these and answers success()
+    // (ConversationCaseController.php:40-77).
+    const api = createFakeApi([{ Result: true }]);
 
-    const result = await conversations.createSalesforceCase('eit1', {
-      integration_id: 'sfint1',
-      case_owner: '005',
+    const result = await api.client.inbox.conversations.createSalesforceCase('eit000000000001', {
+      integration_id: '014000000000001',
+      case_owner: '005Hs00000A1b2C',
+      contact_id: '003Hs00000D4e5F',
+      case_description: 'Asked for the webinar recording',
     });
 
-    expect(http.post).toHaveBeenCalledWith('/conversation/eit1/create-case', {
-      integration_id: 'sfint1',
-      case_owner: '005',
-    });
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/eit000000000001/create-case`,
+        body: 'integration_id=014000000000001&case_owner=005Hs00000A1b2C&contact_id=003Hs00000D4e5F&case_description=Asked+for+the+webinar+recording',
+      },
+    ]);
     expect(result).toBeUndefined();
   });
 });
