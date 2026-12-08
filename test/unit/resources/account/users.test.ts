@@ -33,7 +33,7 @@ describe('UsersResource', () => {
     const mockResponse = { Result: true, Items: [{ Id: '00A001' }], Total: 1 };
     (http.get as any).mockResolvedValue(mockResponse);
 
-    const params = { q: 'okto', _order: 'name,1', _count: 50 as const, _page: 0 };
+    const params = { q: 'okto', _order: 'name,1' as const, _count: 50 as const, _page: 0 };
     const result = await users.list(params);
 
     expect(http.get).toHaveBeenCalledWith('/user', params);

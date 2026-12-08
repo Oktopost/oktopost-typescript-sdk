@@ -137,6 +137,7 @@ const cases: Case[] = [
     url: `${API}/workflow-item-note/005000000000001`,
     body: 'note=Please+shorten+the+headline',
     reply: { Result: true, Notes: [note] },
+    returns: note,
   },
   {
     name: 'approvals.workflowItems.delete',

@@ -38,6 +38,17 @@ export interface WebhookConfigListItem {
   Modified: string;
 }
 
+/**
+ * `name`, `description`, `lastExecutionDate`, `isEnabled`, `created` or `modified`, optionally
+ * followed by `,0` (descending) or `,1` (ascending). Keys joined by `|` sort by each in turn, for
+ * example `isEnabled,0|name,1`; the type takes up to three, the API any number. Defaults to
+ * `created,0`, newest first.
+ */
+export type WebhookOrder =
+  | `${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}`
+  | `${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}|${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}`
+  | `${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}|${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}|${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}`;
+
 export interface WebhookConfigListParams {
   event?: string;
   /** Webhooks whose name contains this text. Ignored when `url` is given. */
@@ -49,7 +60,7 @@ export interface WebhookConfigListParams {
    * `_order`. An unknown `event` fails with a 400.
    */
   url?: string;
-  _order?: string;
+  _order?: WebhookOrder;
   _page?: number;
   _count?: 20 | 25 | 50 | 100;
 }
@@ -90,12 +101,14 @@ export interface WebhookLogEntry {
 
 /**
  * `id` (the payload's id), `created`, `responseCode` or `executionTime`, optionally followed by
- * `,0` (descending) or `,1` (ascending); two of them may be joined by `|`, for example
- * `created,0|id,0`. Defaults to `created,0`, newest first.
+ * `,0` (descending) or `,1` (ascending). Keys joined by `|` sort by each in turn, for example
+ * `created,0|id,0`; the type takes up to three, the API any number. Defaults to `created,0`, newest
+ * first.
  */
 export type WebhookLogOrder =
   | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`
-  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`;
+  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`
+  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`;
 
 export interface WebhookLogListParams {
   _page?: number;

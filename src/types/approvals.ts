@@ -1,3 +1,5 @@
+import type { BaseApiResponse } from './common.js';
+
 export interface WorkflowApprover {
   Id: string;
   Created: string;
@@ -34,14 +36,32 @@ export interface WorkflowStepListParams {
   workflowId?: string;
 }
 
-export interface WorkflowItem {
+/** One approval or rejection in an item's history. */
+export interface WorkflowApprovalAction {
+  UserId: string;
+  Date: string;
+  StepId: string;
+  State: 'item-approved' | 'item-rejected';
+}
+
+/** An item in a workflow: a post, a message or a story, named by exactly one of the three ids. */
+export type WorkflowItem = {
   Id: string;
   CreatedBy: string;
   Status: string;
   StepId: string;
   WorkflowId: string;
-  MessageId: string;
-}
+  /** Only from `list()`, when the last action on the item was an approval. */
+  ApprovedBy?: string;
+  /** Only from `list()`, when the last action on the item was a rejection. */
+  RejectedBy?: string;
+  /** Only from `list()` with `withHistory: 1`, and only when the item has a history: by step id. */
+  History?: Record<string, WorkflowApprovalAction[]>;
+} & (
+  | { PostId: string; MessageId?: never; StoryId?: never }
+  | { MessageId: string; PostId?: never; StoryId?: never }
+  | { StoryId: string; PostId?: never; MessageId?: never }
+);
 
 export interface WorkflowItemAuthor {
   Id: string;
@@ -98,7 +118,8 @@ export interface WorkflowItemNote {
   AdditionalData: unknown | null;
 }
 
-export interface WorkflowItemNoteListResponse {
+export interface WorkflowItemNoteListResponse extends BaseApiResponse {
+  /** The notes' authors by user id; `{}` when there are no notes. */
   Authors: Record<string, WorkflowNoteAuthor>;
   Notes: WorkflowItemNote[];
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DashboardsResource } from '../../../../src/resources/analytics/dashboards.js';
 import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('DashboardsResource', () => {
   it('list calls GET /dashboard with params and returns envelope with TotalUnfiltered', async () => {
@@ -58,10 +59,8 @@ describe('DashboardsResource', () => {
     const dashboard = {
       Id: 'a1b2c3d4e5',
       Name: 'Monthly Overview',
-      Type: 'custom',
       Visibility: 'shared',
       Widgets: [{ Id: 'w1x2y3z4', Type: 'report', Name: 'Post Engagement' }],
-      Teams: [],
     };
     (http.get as any).mockResolvedValue({ Result: true, Dashboard: dashboard });
 
@@ -101,5 +100,70 @@ describe('DashboardsResource', () => {
       id: 'w1x2y3z4',
       filter: { network: 'LinkedIn' },
     });
+  });
+});
+
+describe('analytics.dashboards at the fetch boundary', () => {
+  const API = 'https://api.oktopost.com/v2';
+  // DashboardMapper::getApiResponseArray (DashboardMapper.php:96-123) without widgets.
+  const dashboard = {
+    Id: '0DB000000000001',
+    Created: '2026-11-01 09:00:00',
+    Modified: '2026-11-02 09:00:00',
+    CreatedBy: '00A000000000001',
+    ModifiedBy: '00A000000000001',
+    Name: 'Weekly',
+    Description: '',
+    Visibility: 'shared',
+    DatePeriod: { Type: 'last_30_days', From: null, To: null },
+    IsFavorite: false,
+    Widgets: [],
+  };
+
+  it('get turns the empty filters PHP sends as [] into an empty map, and keeps others', async () => {
+    // Filters::flatArray keys each filter by its source and is [] without any (Filters.php:83-93).
+    const postFilter = { Metrics: [], Dimensions: [], Tags: [], DateRange: null, CustomFields: [] };
+    const api = createFakeApi([
+      { Result: true, Dashboard: { ...dashboard, Filters: [] } },
+      { Result: true, Dashboard: { ...dashboard, Filters: { post: postFilter } } },
+    ]);
+
+    const unfiltered = await api.client.analytics.dashboards.get(dashboard.Id);
+    const filtered = await api.client.analytics.dashboards.get(dashboard.Id);
+
+    expect(api.requests[0].url).toBe(`${API}/dashboard/0DB000000000001`);
+    expect(unfiltered).toEqual({ ...dashboard, Filters: {} });
+    expect(filtered).toEqual({ ...dashboard, Filters: { post: postFilter } });
+  });
+
+  it('getReportData turns entities PHP sends as [] into an empty map, in the extended view too', async () => {
+    // EntitiesProcessor starts from [] and adds a map per column that names an entity
+    // (EntitiesProcessor.php:699); a KPI widget sends no Entities (Formatter.php:281-315).
+    const entities = { CampaignID: { '002000000000001': { Name: 'Product launch' } } };
+    const api = createFakeApi([
+      { Result: true, Data: [{ Network: 'LinkedIn', Clicks: 12 }], Entities: [] },
+      {
+        Result: true,
+        Data: [{ CampaignID: '002000000000001', Clicks: 12 }],
+        Entities: entities,
+        Extended: { Data: [{ Date: '2026-11-01', Clicks: 3 }], Entities: [] },
+      },
+      { Result: true, Data: { Clicks: 12 } },
+    ]);
+    const { dashboards } = api.client.analytics;
+
+    const byNetwork = await dashboards.getReportData(dashboard.Id, { id: '0WG000000000001' });
+    const byCampaign = await dashboards.getReportData(dashboard.Id, { id: '0WG000000000002' });
+    const kpi = await dashboards.getReportData(dashboard.Id, { id: '0WG000000000003' });
+
+    expect(api.requests[0].url).toBe(`${API}/dashboard/0DB000000000001/report?id=0WG000000000001`);
+    expect(byNetwork).toEqual({ Result: true, Data: [{ Network: 'LinkedIn', Clicks: 12 }], Entities: {} });
+    expect(byCampaign).toEqual({
+      Result: true,
+      Data: [{ CampaignID: '002000000000001', Clicks: 12 }],
+      Entities: entities,
+      Extended: { Data: [{ Date: '2026-11-01', Clicks: 3 }], Entities: {} },
+    });
+    expect(kpi).toStrictEqual({ Result: true, Data: { Clicks: 12 } });
   });
 });

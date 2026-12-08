@@ -3,6 +3,16 @@ export interface Folder {
   Name: string;
   FolderId: string | null;
   Created: string;
+  /** The folders and visible media directly in it. Only from `get()` and `list()`. */
+  FilesCount?: number;
+  /** Only from `create()` and `rename()`. */
+  AccountId?: string;
+  /** Only from `create()` and `rename()`. */
+  Status?: string;
+  /** Only from `create()` and `rename()`. */
+  Modified?: string;
+  /** Only from `create()` and `rename()`. */
+  ModifiedBy?: string;
 }
 
 export interface FolderListParams {

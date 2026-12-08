@@ -2,12 +2,13 @@ import type { BaseApiResponse } from './common.js';
 
 export interface LeadProfile {
   Network: string;
-  Url: string;
+  Url: string | null;
 }
 
 export interface LeadRemoteLink {
-  IntegrationID: string;
-  RemoteIdentifier: string;
+  /** `null` when the integration no longer exists. */
+  IntegrationID: string | null;
+  RemoteIdentifier: string | null;
   LinkedLeadId: string;
   IntegrationType: string;
 }
@@ -17,15 +18,26 @@ export interface Lead {
   ParentId: string | null;
   AccountId: string;
   Type: string;
+  /** `''` when the lead has no email. */
   Email: string;
-  Name: string;
-  FirstName: string;
-  LastName: string;
+  Name: string | null;
+  FirstName: string | null;
+  LastName: string | null;
   Photo: string | null;
   Phone: string | null;
   IsTracked: boolean;
+  IsOptOut: boolean;
+  Company: string | null;
+  Location: string | null;
+  Website: string | null;
+  /**
+   * Such as `new`, `saved`, `linked`, `ignored`, `dismissed`, `targeted`, `pending` or
+   * `anonymous`.
+   */
+  Status: string;
   Profiles: LeadProfile[];
-  RemoteLeads: LeadRemoteLink[];
+  /** Only when the lead is linked to a record in an integration. */
+  RemoteLeads?: LeadRemoteLink[];
 }
 
 export interface LeadListParams {
@@ -39,10 +51,11 @@ export interface LeadActivity {
   Id: string;
   ActivityDate: string;
   AccountId: string;
-  LeadId: string;
+  /** The lead's id. */
+  ContactId: string;
   Type: string;
   Network: string;
-  ProfileId: string;
+  ProfileId: string | null;
   PostlogId: string | null;
   Data: Record<string, unknown>;
 }

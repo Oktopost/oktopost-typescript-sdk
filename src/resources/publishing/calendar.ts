@@ -7,12 +7,36 @@ import type {
   CalendarParams,
   CalendarResponse,
   CustomCalendarEvent,
+  CustomCalendarEventCampaign,
   CustomCalendarEventListParams,
   CreateCustomCalendarEventParams,
   UpdateCustomCalendarEventParams,
 } from '../../types/publishing.js';
 
 const MAX_PAGE_SIZE = 100;
+
+type SentCampaign = Omit<CustomCalendarEventCampaign, 'Url' | 'Color'> &
+  Partial<Pick<CustomCalendarEventCampaign, 'Url' | 'Color'>>;
+
+type SentCustomEvent = Omit<CustomCalendarEvent, 'Description' | 'Campaigns'> & {
+  Description?: string;
+  Campaigns?: SentCampaign[];
+};
+
+// These endpoints answer with Narrow::toArray($event), which drops every empty value, so an event
+// without a description or campaigns, or a campaign without a URL, comes without the key.
+// calendar.get() keeps them (Narrow::toArray($event, true)).
+function withEmptyFields(event: SentCustomEvent): CustomCalendarEvent {
+  return {
+    ...event,
+    Description: event.Description ?? '',
+    Campaigns: (event.Campaigns ?? []).map((campaign) => ({
+      ...campaign,
+      Url: campaign.Url ?? '',
+      Color: campaign.Color ?? '',
+    })),
+  };
+}
 
 export class CalendarCustomEventsResource extends BaseResource {
   /** `Items` is in the API's order: descending by `_order`, which defaults to `created`. */
@@ -22,9 +46,12 @@ export class CalendarCustomEventsResource extends BaseResource {
   ): Promise<PaginatedApiResponse<CustomCalendarEvent>> {
     // The API keys Items by event ID, in the query's order, and sends [] when no event matches.
     const response = await this.send<
-      BaseApiResponse & { Items: Record<string, CustomCalendarEvent> | []; Total: number }
+      BaseApiResponse & { Items: Record<string, SentCustomEvent> | []; Total: number }
     >('GET', path`/calendar/custom-events`, { query: params }, options);
-    return { ...response.body, Items: Object.values(unwrap(response, 'Items')) };
+    return {
+      ...response.body,
+      Items: Object.values(unwrap(response, 'Items')).map(withEmptyFields),
+    };
   }
 
   async *listAll(
@@ -37,12 +64,14 @@ export class CalendarCustomEventsResource extends BaseResource {
   }
 
   async get(id: string, options?: CallOptions): Promise<CustomCalendarEvent> {
-    return this.field<{ Item: CustomCalendarEvent }>(
-      'GET',
-      path`/calendar/custom-events`,
-      'Item',
-      { query: { id: requireId(id, 'send id of GET /calendar/custom-events') } },
-      options,
+    return withEmptyFields(
+      await this.field<{ Item: SentCustomEvent }>(
+        'GET',
+        path`/calendar/custom-events`,
+        'Item',
+        { query: { id: requireId(id, 'send id of GET /calendar/custom-events') } },
+        options,
+      ),
     );
   }
 
@@ -50,12 +79,14 @@ export class CalendarCustomEventsResource extends BaseResource {
     params: CreateCustomCalendarEventParams,
     options?: CallOptions,
   ): Promise<CustomCalendarEvent> {
-    return this.field<{ Item: CustomCalendarEvent }>(
-      'POST',
-      path`/calendar/custom-events`,
-      'Item',
-      { body: params },
-      options,
+    return withEmptyFields(
+      await this.field<{ Item: SentCustomEvent }>(
+        'POST',
+        path`/calendar/custom-events`,
+        'Item',
+        { body: params },
+        options,
+      ),
     );
   }
 
@@ -71,12 +102,14 @@ export class CalendarCustomEventsResource extends BaseResource {
     // This endpoint picks its action from the HTTP method, so an update must be a PUT. Its
     // controller parses the raw body (mergeRawBodyParams), and a description of up to 3000
     // characters is too long for a URL.
-    return this.field<{ Item: CustomCalendarEvent }>(
-      'PUT',
-      path`/calendar/custom-events`,
-      'Item',
-      { body: payload },
-      options,
+    return withEmptyFields(
+      await this.field<{ Item: SentCustomEvent }>(
+        'PUT',
+        path`/calendar/custom-events`,
+        'Item',
+        { body: payload },
+        options,
+      ),
     );
   }
 

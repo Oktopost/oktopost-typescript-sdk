@@ -8,10 +8,10 @@ import type {
   ConversationAssignment,
   ConversationListParams,
   ConversationListResponse,
+  ConversationNote,
   ConversationStatus,
   ConversationTagRef,
   ConversationTimeline,
-  ConversationTimelineEntry,
   ConversationTimelineParams,
   CreateSalesforceCaseParams,
   ReplyConversationParams,
@@ -82,12 +82,8 @@ export class ConversationsResource extends BaseResource {
     );
   }
 
-  async addNote(
-    id: string,
-    note: string,
-    options?: CallOptions,
-  ): Promise<ConversationTimelineEntry> {
-    return this.field<{ Note: ConversationTimelineEntry }>(
+  async addNote(id: string, note: string, options?: CallOptions): Promise<ConversationNote> {
+    return this.field<{ Note: ConversationNote }>(
       'POST',
       path`/conversation/${id}/note`,
       'Note',

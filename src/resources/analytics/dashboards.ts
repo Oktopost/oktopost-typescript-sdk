@@ -10,6 +10,25 @@ import type {
   DashboardReportParams,
 } from '../../types/analytics.js';
 
+type SentDashboard = Omit<Dashboard, 'Filters'> & { Filters: Dashboard['Filters'] | [] };
+
+type SentReportData = Omit<DashboardReportData, 'Entities' | 'Extended'> & {
+  Entities?: DashboardReportData['Entities'] | [];
+  Extended?: SentReportData;
+};
+
+function toDashboard({ Filters, ...dashboard }: SentDashboard): Dashboard {
+  return { ...dashboard, Filters: Array.isArray(Filters) ? {} : Filters };
+}
+
+function toReportData({ Entities, Extended, ...data }: SentReportData): DashboardReportData {
+  return {
+    ...data,
+    ...(Entities !== undefined && { Entities: Array.isArray(Entities) ? {} : Entities }),
+    ...(Extended !== undefined && { Extended: toReportData(Extended) }),
+  };
+}
+
 export class DashboardsResource extends BaseResource {
   async list(params?: DashboardListParams, options?: CallOptions): Promise<DashboardListResponse> {
     return this.body<DashboardListResponse>('GET', path`/dashboard`, { query: params }, options);
@@ -23,12 +42,14 @@ export class DashboardsResource extends BaseResource {
   }
 
   async get(id: string, options?: CallOptions): Promise<Dashboard> {
-    return this.field<{ Dashboard: Dashboard }>(
-      'GET',
-      path`/dashboard/${id}`,
-      'Dashboard',
-      undefined,
-      options,
+    return toDashboard(
+      await this.field<{ Dashboard: SentDashboard }>(
+        'GET',
+        path`/dashboard/${id}`,
+        'Dashboard',
+        undefined,
+        options,
+      ),
     );
   }
 
@@ -37,11 +58,13 @@ export class DashboardsResource extends BaseResource {
     params: DashboardReportParams,
     options?: CallOptions,
   ): Promise<DashboardReportData> {
-    return this.body<DashboardReportData>(
-      'GET',
-      path`/dashboard/${dashboardId}/report`,
-      { query: params },
-      options,
+    return toReportData(
+      await this.body<SentReportData>(
+        'GET',
+        path`/dashboard/${dashboardId}/report`,
+        { query: params },
+        options,
+      ),
     );
   }
 }

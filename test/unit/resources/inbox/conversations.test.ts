@@ -41,7 +41,19 @@ describe('ConversationsResource', () => {
   it('get calls GET /conversation/:id and returns Conversation', async () => {
     const http = createMockHttpClient();
     const conversations = new ConversationsResource(http);
-    const conversation = { Id: 'eit1', Tags: [{ Id: 'etg1', Name: 'Support' }] };
+    // ConversationController.php:160-161 sets Tags to engagement Tag objects (Tag.php:24-28).
+    const conversation = {
+      Id: 'eit1',
+      Tags: [
+        {
+          Id: 'etg1',
+          Created: '2026-11-01 09:00:00',
+          Modified: '2026-11-01 09:00:00',
+          InboxId: 'ein1',
+          Value: 'Support',
+        },
+      ],
+    };
     (http.get as any).mockResolvedValue({ Result: true, Conversation: conversation });
 
     const result = await conversations.get('eit1');
@@ -64,7 +76,8 @@ describe('ConversationsResource', () => {
   it('assign calls POST /conversation/:id/assign and returns Assignment', async () => {
     const http = createMockHttpClient();
     const conversations = new ConversationsResource(http);
-    const assignment = { ItemId: 'eit1', AssigneeId: '00A2' };
+    // ConversationAssignController.php:57-64 answers an AssignResult (AssignResult.php:20-23).
+    const assignment = { Ids: ['eit1'], AssigneeId: '00A2' };
     (http.post as any).mockResolvedValue({ Result: true, Assignment: assignment });
 
     const result = await conversations.assign('eit1', {
@@ -82,7 +95,25 @@ describe('ConversationsResource', () => {
   it('addNote calls POST /conversation/:id/note and returns Note', async () => {
     const http = createMockHttpClient();
     const conversations = new ConversationsResource(http);
-    const note = { Id: 'eat3', Type: 'note', Content: 'Escalated' };
+    // ConversationNoteController.php:59 answers the note's AuditTrail (AuditTrail.php:29-35,
+    // LogNote.php:23-26).
+    const note = {
+      Id: 'eat3',
+      Created: '2026-12-01 09:00:00',
+      CreatedBy: '00A1',
+      IsVisible: true,
+      ItemId: 'eit1',
+      ObjectType: 'Note',
+      Data: {
+        Id: 'eln3',
+        Created: '2026-12-01 09:00:00',
+        Modified: '2026-12-01 09:00:00',
+        AuditTrailId: 'eat3',
+        Message: 'Escalated',
+        AdditionalData: { Mentions: [] },
+        IsDeleted: false,
+      },
+    };
     (http.post as any).mockResolvedValue({ Result: true, Note: note });
 
     const result = await conversations.addNote('eit1', 'Escalated');
@@ -94,10 +125,14 @@ describe('ConversationsResource', () => {
   it('updateTags calls POST /conversation/:id/tag and returns Tags', async () => {
     const http = createMockHttpClient();
     const conversations = new ConversationsResource(http);
-    const tags = [
-      { Id: 'etg1', Name: 'Support' },
-      { Id: 'etg2', Name: 'VIP' },
-    ];
+    // ConversationItemTagController.php:43-45: the item's tags after the update (Tag.php:24-28).
+    const tags = ['Support', 'VIP'].map((Value, index) => ({
+      Id: `etg${index + 1}`,
+      Created: '2026-11-01 09:00:00',
+      Modified: '2026-11-01 09:00:00',
+      InboxId: 'ein1',
+      Value,
+    }));
     (http.post as any).mockResolvedValue({ Result: true, Tags: tags });
 
     const result = await conversations.updateTags('eit1', ['Support', 'VIP']);

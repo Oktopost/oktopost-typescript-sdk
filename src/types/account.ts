@@ -9,9 +9,12 @@ export interface User {
   FirstName: string;
   LastName: string;
   Email: string;
+  Gender: string | null;
+  PictureUrl: string;
   LastLogin: string;
   LastBoardLogin: string;
-  HasBrowserExtension: number;
+  /** `''` on a user the call has just created. */
+  HasBrowserExtension: number | '';
   LinkedInId: string;
   LinkedInName: string;
   LinkedInImageUrl: string;
@@ -21,7 +24,12 @@ export interface User {
   FacebookId: string;
   FacebookName: string;
   FacebookImageUrl: string;
+  PrimaryAccountId: string | null;
   Timezone: string;
+  /** The user's app language, such as `en` or `de`. */
+  Language: string;
+  /** Only from `get()`, and only when the user belongs to a team. */
+  Teams?: Array<{ Id: string; Name: string }>;
 }
 
 export interface UserListItem {
@@ -29,12 +37,28 @@ export interface UserListItem {
   Name: string;
   Email: string;
   LastLogin: string;
-  Role: UserRole;
+  /**
+   * A built-in role's id, such as `owner`, `admin`, `publisher`, `contributor` or `read`, or the
+   * name of a custom role.
+   */
+  Role: string;
   Timezone: string;
+  Language: string;
 }
 
-export interface UserListParams extends PaginationParams {
+/**
+ * `name` or `email`, optionally followed by `,0` (descending) or `,1` (ascending). Keys joined by
+ * `|` sort by each in turn, for example `name,1|email,1`; the type takes up to three, the API any
+ * number. Without `_order` users come in no set order.
+ */
+export type UserOrder =
+  | `${'name' | 'email'}${'' | ',0' | ',1'}`
+  | `${'name' | 'email'}${'' | ',0' | ',1'}|${'name' | 'email'}${'' | ',0' | ',1'}`
+  | `${'name' | 'email'}${'' | ',0' | ',1'}|${'name' | 'email'}${'' | ',0' | ',1'}|${'name' | 'email'}${'' | ',0' | ',1'}`;
+
+export interface UserListParams extends Omit<PaginationParams, '_order'> {
   q?: string;
+  _order?: UserOrder;
 }
 
 export interface CreateUserParams {
@@ -82,11 +106,19 @@ export interface SocialProfile {
   Created: string;
   Name: string;
   DisplayName: string;
-  Status: 'valid' | 'invalid';
+  /** `list()` returns `valid` ones, and `invalid` ones with `includeInvalid: 1`. */
+  Status: 'valid' | 'invalid' | 'deleted';
   Network: string;
   ImageLink: string;
   NetworkUsername: string;
   NativePostsEnabled: number;
+  /** The profile's id on its network. Not on the items of `list()`. */
+  NetworkAccountId?: string;
+  /**
+   * Only from `get()` and `update()`, and only when the profile belongs to a team the API user can
+   * see.
+   */
+  Teams?: Array<{ Id: string; Name: string }>;
 }
 
 export interface SocialProfileListParams {
@@ -109,12 +141,21 @@ export interface TargetingPreset {
   CredentialId: string;
   AccountId: string;
   Name: string;
-  CompanySize: string[];
-  Industry: string[];
-  Function: string[];
-  Seniority: string[];
-  Geography: string[];
-  Language: string[];
+  /** Each list is `null` when the preset does not target by it. */
+  CompanySize: string[] | null;
+  Industry: string[] | null;
+  Function: string[] | null;
+  Seniority: string[] | null;
+  Geography: Array<{ value: string; name: string }> | null;
+  Language: string[] | null;
+  /** Always `null`: presets exist only for LinkedIn pages. */
+  Gender: string | null;
+  /** `0` when the preset does not target by age. */
+  MinAge: number;
+  MaxAge: number;
+  Education: number;
+  /** Always `null`: presets exist only for LinkedIn pages. */
+  Interests: Array<{ id: string; name: string }> | null;
 }
 
 export interface TargetingPresetListParams {
@@ -130,6 +171,14 @@ export interface Cname {
   Modified: string;
   AccountId: string;
   Name: string;
+  /** Not on the items of `list()`. */
+  IsSecure?: boolean;
+  /** Not on the items of `list()`. */
+  NextGenerateDate?: string;
+  /** Not on the items of `list()`. */
+  CertificateState?: 'pending' | 'valid' | 'error';
+  /** Not on the items of `list()`. */
+  CertificateId?: string | null;
 }
 
 export interface CreateCnameParams {
@@ -155,12 +204,14 @@ export interface ConversionTag {
 }
 
 /**
- * `tag`, `value` or `status`, optionally followed by `,0` (descending) or `,1` (ascending); two of
- * them may be joined by `|`, for example `status,1|tag,1`. Without `_order` they come in no set order.
+ * `tag`, `value` or `status`, optionally followed by `,0` (descending) or `,1` (ascending). Keys
+ * joined by `|` sort by each in turn, for example `status,1|tag,1`; the type takes up to three, the
+ * API any number. Without `_order` they come in no set order.
  */
 export type ConversionTagOrder =
   | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`
-  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`;
+  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`
+  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`;
 
 export interface ConversionTagListParams {
   _page?: number;
@@ -263,22 +314,64 @@ export interface UpdateIntegrationParams {
  */
 export type IntegrationActionResult = Record<string, unknown> | unknown[];
 
+/**
+ * The API user's email notifications. A notification the user cannot receive, such as an approval
+ * email on an account without workflows, is `false`.
+ */
 export interface NotificationSettings {
   EmailDaily: boolean;
   EmailWeekly: boolean;
   EmailCampaignComplete: boolean;
-  EmailOnNewAssignment: boolean;
-  EmailOnNoteAdded: boolean;
-  EmailOnNoteMention: boolean;
-  EmailOnStatusChange: boolean;
-  SendDailyEmailReport: boolean;
+  EmailPostFailed: boolean;
+  EmailFirstCommentPublishingFailed: boolean;
+  EmailNoteMention: boolean;
+  EmailSocialListeningWeekly: boolean;
+  EmailApprovalStepItemAdded: boolean;
+  EmailApprovalItemRejected: boolean;
+  EmailApprovalItemApproved: boolean;
+  EmailApprovalItemRemoved: boolean;
+  EmailApprovalItemDeleted: boolean;
+  EmailPostExpired: boolean;
+  EmailExpiredPostRemoved: boolean;
+  EmailPostExpirationReminder: boolean;
+  EmailStepApproversListChanged: boolean;
+  /** Only on an account with Inbox. */
+  EmailOnNewAssignment?: boolean;
+  /** Only on an account with Inbox. */
+  EmailOnAssignmentUpdated?: boolean;
+  /** Only on an account with Inbox. */
+  EmailOnNoteAdded?: boolean;
+  /** Only on an account with Inbox. */
+  EmailOnNoteMention?: boolean;
+  /** Only on an account with Inbox. */
+  EmailOnStatusChange?: boolean;
+  /** Only on an account with Inbox. */
+  SendDailyEmailReport?: boolean;
 }
 
+/**
+ * The API skips turning on a notification the user cannot receive, such as the Inbox ones on an
+ * account without Inbox; turning one off is saved.
+ */
 export interface UpdateNotificationParams {
   EmailDaily?: 0 | 1;
   EmailWeekly?: 0 | 1;
   EmailCampaignComplete?: 0 | 1;
+  EmailPostFailed?: 0 | 1;
+  EmailFirstCommentPublishingFailed?: 0 | 1;
+  EmailNoteMention?: 0 | 1;
+  EmailSocialListeningWeekly?: 0 | 1;
+  EmailApprovalStepItemAdded?: 0 | 1;
+  EmailApprovalItemRejected?: 0 | 1;
+  EmailApprovalItemApproved?: 0 | 1;
+  EmailApprovalItemRemoved?: 0 | 1;
+  EmailApprovalItemDeleted?: 0 | 1;
+  EmailPostExpired?: 0 | 1;
+  EmailExpiredPostRemoved?: 0 | 1;
+  EmailPostExpirationReminder?: 0 | 1;
+  EmailStepApproversListChanged?: 0 | 1;
   EmailOnNewAssignment?: 0 | 1;
+  EmailOnAssignmentUpdated?: 0 | 1;
   EmailOnNoteAdded?: 0 | 1;
   EmailOnNoteMention?: 0 | 1;
   EmailOnStatusChange?: 0 | 1;

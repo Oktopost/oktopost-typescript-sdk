@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { UploadsResource } from '../../../../src/resources/publishing/uploads.js';
 import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('UploadsResource', () => {
   it('get calls GET /upload/{id}', async () => {
@@ -56,18 +57,57 @@ describe('UploadsResource', () => {
     expect(result).toEqual(mockUpload);
   });
 
-  it('validateVideo calls GET /video-validate/{mediaId}', async () => {
-    const http = createMockHttpClient();
-    const uploads = new UploadsResource(http);
-    const mockValidations = {
-      Facebook: { isValid: true, errors: [] },
-      Twitter: { isValid: false, errors: ['Video too long'] },
-    };
-    (http.get as any).mockResolvedValue({ Result: true, Validations: mockValidations });
+});
 
-    const result = await uploads.validateVideo('med1');
+describe('media.uploads.validateVideo at the fetch boundary', () => {
+  const API = 'https://api.oktopost.com/v2';
 
-    expect(http.get).toHaveBeenCalledWith('/video-validate/med1');
-    expect(result).toEqual(mockValidations);
+  it('returns each network rule a video breaks, and an empty object where it breaks none', async () => {
+    // VideoProcessor::validateForAllNetworks (VideoProcessor.php:282-297) starts every network at
+    // errors [] and replaces it with Error::errors()[$network], keyed by the rule
+    // (VideoValidator.php:43-54; the message from Duration.php:44-46).
+    const tooLong = { duration: 'Video duration cannot exceed 2 minutes 20 seconds' };
+    const api = createFakeApi([
+      {
+        Result: true,
+        Validations: {
+          Facebook: { isValid: true, errors: [] },
+          Twitter: { isValid: false, errors: tooLong },
+        },
+      },
+    ]);
+
+    const result = await api.client.media.uploads.validateVideo('00M000000000001');
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/video-validate/00M000000000001` },
+    ]);
+    expect(result).toEqual({
+      Facebook: { isValid: true, errors: {} },
+      Twitter: { isValid: false, errors: tooLong },
+    });
+  });
+
+  it('resolves to null while the video is still being processed', async () => {
+    // VideoValidateController.php:65-68: fail(['Please try again later']), which JsonResponse turns
+    // into a 400 (JsonResponse.php:68-74,175-195).
+    const api = createFakeApi([
+      Response.json({ Result: false, Errors: ['Please try again later'] }, { status: 400 }),
+    ]);
+
+    await expect(api.client.media.uploads.validateVideo('00M000000000001')).resolves.toBeNull();
+  });
+
+  it('still throws any other 400', async () => {
+    // Only the message VideoValidateController.php:67 sends means "still processing".
+    const api = createFakeApi([
+      Response.json({ Result: false, Errors: { API: { Error: 'Bad request' } } }, { status: 400 }),
+    ]);
+
+    await expect(api.client.media.uploads.validateVideo('00M000000000001')).rejects.toMatchObject({
+      name: 'OktopostApiError',
+      statusCode: 400,
+      message: 'Bad request',
+    });
   });
 });

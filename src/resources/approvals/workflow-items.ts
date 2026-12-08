@@ -38,12 +38,19 @@ export class WorkflowItemsResource extends BaseResource {
     );
   }
 
+  /**
+   * Resolves to the item as it stands after the approval, or to `undefined` when the API sends no
+   * item. Only a post item can come back without one: when the approval completes it, or leaves it
+   * in a state you cannot approve (a middle step whose next step you do not approve, or the first
+   * approval of a step everyone must approve). An API bug looks the post's workflow row up by its
+   * message id (`ItemQuery.php:470`); a message or story item always comes back.
+   */
   async approve(
     id: string,
     params?: ApproveRejectParams,
     options?: CallOptions,
-  ): Promise<WorkflowItem> {
-    const response = await this.body<{ Data: WorkflowItem }>(
+  ): Promise<WorkflowItem | undefined> {
+    const response = await this.body<{ Data?: WorkflowItem }>(
       'POST',
       path`/workflow-item/${id}`,
       { body: { ...params, isApprove: 1 } },
@@ -52,12 +59,20 @@ export class WorkflowItemsResource extends BaseResource {
     return response.Data;
   }
 
+  /**
+   * Resolves to the item as it stands after the rejection, or to `undefined` when the API sends no
+   * item. Only a post item can come back without one: unless the rejection moves it back to a step
+   * you approve, the API looks the post's workflow row up by its message id and finds none
+   * (`ItemQuery.php:470`, reached through `Reject.php:132-142,183-217`). That covers a rejection at
+   * the first step, back to a step you do not approve, or of an item already on a step you do not
+   * approve.
+   */
   async reject(
     id: string,
     params?: ApproveRejectParams,
     options?: CallOptions,
-  ): Promise<WorkflowItem> {
-    const response = await this.body<{ Data: WorkflowItem }>(
+  ): Promise<WorkflowItem | undefined> {
+    const response = await this.body<{ Data?: WorkflowItem }>(
       'POST',
       path`/workflow-item/${id}`,
       { body: { ...params, isApprove: 0 } },

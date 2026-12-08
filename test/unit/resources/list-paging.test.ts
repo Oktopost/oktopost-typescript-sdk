@@ -22,6 +22,8 @@ interface PagedList {
   row: (index: number) => Row;
   /** How the endpoint wraps a page; JsonResponse::query() by default. */
   page?: (rows: Row[], total: number) => object;
+  /** The item the SDK yields for a row, when it is not the row as sent. */
+  item?: (row: Row) => Row;
 }
 
 const id = (prefix: string, index: number) => `${prefix}${String(index).padStart(12, '0')}`;
@@ -209,7 +211,10 @@ const LISTS: PagedList[] = [
       Network: 'LinkedIn',
       Message: `Read part ${i} of the guide`,
       LinkUrl: 'https://example.com/guide',
+      AltTexts: null,
     }),
+    // The SDK reads the stored alt texts as a list (Message::getAltTexts, Message.php:897-903).
+    item: (row) => ({ ...row, AltTexts: [] }),
   },
   {
     // MediaFolderController.php:33-62, MediaFoldersDAO.php:38-44, 218-260.
@@ -239,9 +244,19 @@ const LISTS: PagedList[] = [
     row: (i) => ({
       ID: id('0CE', i),
       Title: `Event ${i}`,
+      Description: 'Launch day',
       Color: '#3492bf',
       StartDateTime: '2026-08-10 00:00:00',
       EndDateTime: '2026-08-10 23:59:59',
+      Campaigns: [
+        {
+          Id: '002000000000001',
+          Name: 'Launch',
+          Url: 'https://example.com/launch',
+          Color: '#3492bf',
+          Status: 'active',
+        },
+      ],
     }),
     page: (rows, total) => ({
       Result: true,
@@ -254,7 +269,7 @@ const LISTS: PagedList[] = [
 describe('listAll of every list that pages', () => {
   it.each(LISTS.map((list) => [list.name, list] as const))(
     '%s reads past the first page and stops once it has Total items',
-    async (_, { urls, listAll, row, page }) => {
+    async (_, { urls, listAll, row, page, item = (sent) => sent }) => {
       const rows = Array.from({ length: 101 }, (_, index) => row(index));
       const wrap =
         page ?? ((items: Row[], total: number) => ({ Result: true, Items: items, Total: total }));
@@ -262,7 +277,7 @@ describe('listAll of every list that pages', () => {
 
       const items = await collectAll(listAll(api.client));
 
-      expect(items).toEqual(rows);
+      expect(items).toEqual(rows.map(item));
       expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual(
         urls.map((url) => `GET ${API}${url}`),
       );
@@ -278,6 +293,7 @@ describe('listAll of a list that pages in one request', () => {
       CampaignId: '002000000000001',
       Network: 'Twitter',
       Message: 'Hello',
+      AltTexts: null,
     }));
     const api = createFakeApi([{ Result: true, Items: rows, Total: 2 }]);
 
@@ -285,7 +301,7 @@ describe('listAll of a list that pages in one request', () => {
       api.client.publishing.messages.listAll({ ids: '004000000000001,004000000000002' }),
     );
 
-    expect(items).toEqual(rows);
+    expect(items).toEqual(rows.map((row) => ({ ...row, AltTexts: [] })));
     expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
       `GET ${API}/message?ids=004000000000001%2C004000000000002&_page=0&_count=100`,
     ]);

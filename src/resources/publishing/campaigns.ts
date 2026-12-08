@@ -5,6 +5,7 @@ import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.j
 import type {
   Campaign,
   CampaignListItem,
+  CreatedCampaign,
   CampaignListParams,
   CampaignGetParams,
   CreateCampaignParams,
@@ -41,8 +42,8 @@ export class CampaignsResource extends BaseResource {
     yield* this.autoPaginate<CampaignListItem>(path`/campaign`, params, options);
   }
 
-  async create(params: CreateCampaignParams, options?: CallOptions): Promise<Campaign> {
-    return this.field<{ Campaign: Campaign }>(
+  async create(params: CreateCampaignParams, options?: CallOptions): Promise<CreatedCampaign> {
+    return this.field<{ Campaign: CreatedCampaign }>(
       'POST',
       path`/campaign`,
       'Campaign',

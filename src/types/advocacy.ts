@@ -52,7 +52,9 @@ export interface Advocate {
 export interface AdvocateCustomField {
   FieldId: string;
   FieldName: string;
-  Option: Record<string, unknown>;
+  IsRequired: boolean;
+  /** The advocate's answer, or `{}` when there is none: check `Option.Value !== undefined`. */
+  Option: { ID: string; Value: string } | { ID?: undefined; Value?: undefined };
 }
 
 export interface AdvocateListItem {
@@ -61,25 +63,41 @@ export interface AdvocateListItem {
   LastBoardLogin: string;
   Name: string;
   PictureUrl: string | null;
-  /** Only present when `boardId` is provided. */
-  LastSeen?: string;
-  /** Only present when `boardId` is provided. */
-  Shares?: number;
-  /** Only present when `boardId` is provided. */
-  RoleId?: string;
-  /** Only present when `boardId` is provided. */
-  Role?: string;
-  /** Only present when `boardId` is provided. */
+  /** Without `boardId`, from one of the advocate's boards. */
+  LastSeen: string;
+  Shares: number;
+  RoleId: string;
+  /** The name of a custom role, or the id of a built-in one. */
+  Role: string;
+  /** Only with `boardId`: one per custom field of the board. */
   CustomFields?: AdvocateCustomField[];
-  /** Only present when `boardId` is provided. */
-  Leaderboards?: unknown[];
+  /** Only with `boardId`. */
+  BoardJoinDate?: string;
+  /** Only with `boardId`. */
+  AgentId?: string | null;
+  /** Only with `boardId`. */
+  AdvocateBoardAgentPostMode?: 'review' | 'automated' | null;
+  /** Empty without `boardId`. */
+  Leaderboards: Array<{
+    Id: string;
+    Name: string;
+    DefaultDateRange: 'weekly' | 'monthly' | 'quarterly';
+  }>;
 }
 
-export interface AdvocateListParams extends PaginationParams {
+export interface AdvocateListParams extends Omit<PaginationParams, '_order'> {
+  /**
+   * `name`, `email`, `lastboardlogin`, `lastseen`, `shares` or `role`, or with `boardId` the id
+   * of one of the board's custom fields (`0CF…`), optionally followed by `,0` (descending) or `,1`
+   * (ascending, the default). Defaults to `name,1`. The API sorts by name, ascending, for a key it
+   * does not know.
+   */
+  _order?: `${'name' | 'email' | 'lastboardlogin' | 'lastseen' | 'shares' | 'role' | `0CF${string}`}${'' | ',0' | ',1'}`;
   email?: string;
   /**
-   * Scope results to a specific board. Enables the activity filters below and
-   * additional response fields (Shares, LastSeen, Role, RoleId, CustomFields, Leaderboards).
+   * Scope results to a specific board. Enables the activity filters below and the board's custom
+   * fields as `_order` keys, and adds `CustomFields`, `BoardJoinDate`, `AgentId` and
+   * `AdvocateBoardAgentPostMode` to each row.
    */
   boardId?: string;
   /** Integer (1–365). Return advocates seen within the last N days. Requires `boardId`. */
@@ -188,21 +206,90 @@ export interface BulkInviteAdvocatesResponse {
 }
 
 export interface BoardConfig {
-  Color: string;
-  DefaultExpiration: string;
-  IconId: string;
-  IsAllowSuggestionsEnabled: boolean;
-  IsLeaderboardEnabled: boolean;
-  LogoId: string;
-  LogoPosition: string;
-  NotificationsDay: string | null;
-  NotificationsEnabled: boolean;
-  NotificationsTimeUTC: string;
-  PostAddress: string;
-  SignUpDomains: boolean;
-  SignUpEnabled: boolean;
+  AdvocateLimit: number | null;
   Slug: string;
+  Color: string;
+  LogoId: string;
+  IconId: string;
+  BrowserIconID: string;
+  /** The logo's URL, or `''`. */
+  Logo: string;
+  /** The icon's URL, or `''`. */
+  Icon: string;
+  /** The browser icon's URL, or `''`. */
+  BrowserIcon: string;
+  LogoPosition: string;
+  LogoUsage: Array<'board' | 'email'>;
+  DefaultExpiration: string;
+  IsLeaderboardEnabled: boolean;
+  IsGamificationEnabled: boolean;
+  IsApprovalsEnabled: boolean;
+  AllowChannelsWithoutApproval: boolean;
+  LastLeaderboardActivationDate: string | null;
+  IsAnalyticsEnabled: boolean;
+  PostAddress: string;
   Terms: string;
+  NotificationsEnabled: boolean;
+  NotificationsDay: string | null;
+  /** The hour of the content email, UTC. */
+  NotificationsTimeUTC: number;
+  NotificationsHour: number;
+  EmailContentNotificationConfig: {
+    IsEnabled: boolean;
+    Frequency: string;
+    Days: unknown[];
+    Hour: number;
+    Minute: number;
+  };
+  SignUpEnabled: boolean;
+  /** The email domains that may sign up, lowercased and separated by commas; `''` for any. */
+  SignUpDomains: string;
+  IsAllowSuggestionsEnabled: boolean;
+  IsStoriesEnabled: boolean;
+  CanManipulateStoriesFeature: boolean;
+  CanManipulateGamificationFeature: boolean;
+  IsMessageEditEnabled: boolean;
+  /** Only when `IsLeaderboardEnabled`. */
+  LeaderboardConfig?: Record<string, unknown>;
+  /** Only when `IsLeaderboardEnabled`. */
+  DefaultLeaderboardConfig?: Record<string, unknown>;
+  /** The enabled channels, separated by commas, such as `FacebookPersonal,LinkedInPersonal`. */
+  Channels: string;
+  Roles: Array<{
+    Id: string;
+    Name: string;
+    Matrix: Record<string, Record<string, boolean>>;
+    IsDefaultRole: boolean;
+    IsEditable: boolean;
+  }>;
+  DefaultRole: string;
+  AnalyticsNotifications: {
+    IsEnabled: boolean;
+    Frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly';
+    Day: number;
+    Hour: number;
+    TimeUTC: number;
+  };
+  ButtonColor: string;
+  EmailSenderName: string;
+  EmailContentCustomSubject: string;
+  EmailAnalyticsCustomSubject: string;
+  MaxCustomFieldsCount: number;
+  HasAiRephrase: boolean;
+  PreselectTopicsByDefault: boolean;
+  MessageTone: 'casual' | 'professional';
+  IsSlackNotificationsEnabled: boolean;
+  StoryFeatureEnabledDate: string;
+  WorkflowID: string;
+}
+
+export interface BoardCustomField {
+  ID: string;
+  FieldName: string;
+  Description: string;
+  IsRequired: boolean;
+  IsShownInSelfSignUp: boolean;
+  Options: Array<{ ID: string; Value: string }>;
 }
 
 export interface Board {
@@ -212,6 +299,12 @@ export interface Board {
   Name: string;
   Status: string;
   UsersCount: number;
+  HasPendingMessages: boolean;
+  HasTopics: boolean;
+  /** Only when the board has custom fields. */
+  CustomFields?: BoardCustomField[];
+  /** Only from `get()`, and only when the board belongs to a team. */
+  Teams?: Array<{ Id: string; Name: string }>;
 }
 
 export interface StoryMessage {
@@ -258,7 +351,7 @@ export interface Story {
   VideoTitle: string | null;
   VideoPreview: string | null;
   VideoSubtitle: string | null;
-  PreviewFrame: string | null;
+  PreviewFrame: number | null;
   WorkflowId: string | null;
   Messages: StoryMessage[];
   Media: unknown[];
@@ -357,9 +450,14 @@ export interface Topic {
   Id: string;
   Name: string;
   BoardId: string;
-  Used: string;
-  Subscribers: string;
+  Used: number;
+  Subscribers: number;
   LastUsedDate: string;
+  CustomFields: Array<{
+    FieldId: string;
+    FieldName: string;
+    Options: Array<{ ID: string; Value: string }>;
+  }>;
 }
 
 /**

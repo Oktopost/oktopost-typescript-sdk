@@ -63,13 +63,22 @@ export type PostStatus =
   | 'draft'
   | 'complete'
   | 'incomplete'
-  | 'error';
+  | 'error'
+  | 'running'
+  | 'deleted';
 
-export type PostSource = 'UI' | 'API' | 'Autoposter' | 'Bookmarklet' | 'Board' | 'Embedded';
+export type PostSource =
+  | 'UI'
+  | 'API'
+  | 'Autoposter'
+  | 'Bookmarklet'
+  | 'Board'
+  | 'Embedded'
+  | 'Native';
 
 export type UserRole = 'admin' | 'publisher' | 'contributor' | 'read';
 
-export type MediaType = 'Image' | 'Video' | 'ImageUrl' | 'PDF';
+export type MediaType = 'Image' | 'Video' | 'ImageUrl' | 'PDF' | 'Audio';
 
 export type UploadStatus = 'pending' | 'failed' | 'complete';
 

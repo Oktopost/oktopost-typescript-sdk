@@ -70,7 +70,7 @@ describe('CalendarCustomEventsResource', () => {
     const result = await events.get('0CE1');
 
     expect(http.get).toHaveBeenCalledWith('/calendar/custom-events', { id: '0CE1' });
-    expect(result).toEqual(mockEvent);
+    expect(result).toEqual({ ...mockEvent, Description: '', Campaigns: [] });
   });
 
   it('create calls POST /calendar/custom-events and returns Item', async () => {
@@ -83,7 +83,7 @@ describe('CalendarCustomEventsResource', () => {
     const result = await events.create(params);
 
     expect(http.post).toHaveBeenCalledWith('/calendar/custom-events', params);
-    expect(result).toEqual(mockEvent);
+    expect(result).toEqual({ ...mockEvent, Description: '', Campaigns: [] });
   });
 
   it('update calls PUT /calendar/custom-events with id in body and returns Item', async () => {
@@ -96,7 +96,7 @@ describe('CalendarCustomEventsResource', () => {
     const result = await events.update(params);
 
     expect(http.request).toHaveBeenCalledWith('PUT', '/calendar/custom-events', { body: params });
-    expect(result).toEqual(mockEvent);
+    expect(result).toEqual({ ...mockEvent, Description: '', Campaigns: [] });
   });
 
   it('update forwards an empty string for campaignIds: [] to clear campaigns', async () => {
@@ -190,7 +190,11 @@ describe('calendar.customEvents.list at the fetch boundary', () => {
       method: 'GET',
       url: 'https://api.oktopost.com/v2/calendar/custom-events?campaignIds%5B%5D=002000000000001&_count=25',
     });
-    expect(page).toEqual({ Result: true, Items: [retro, launch, review], Total: 3 });
+    expect(page).toEqual({
+      Result: true,
+      Items: [{ ...retro, Description: '', Campaigns: [] }, launch, { ...review, Campaigns: [] }],
+      Total: 3,
+    });
   });
 
   it('returns an empty array when no event matches', async () => {
@@ -200,5 +204,67 @@ describe('calendar.customEvents.list at the fetch boundary', () => {
     const page = await api.client.publishing.calendar.customEvents.list();
 
     expect(page).toEqual({ Result: true, Items: [], Total: 0 });
+  });
+});
+
+describe('calendar.customEvents single events at the fetch boundary', () => {
+  // get, create and update answer Item => Narrow::toArray($event) (CustomCalendarEventsController.php
+  // :216,310,364), which drops empty values at every depth: an event without a description or
+  // campaigns has neither key, and a campaign without a URL or a color (Campaign::getRelevantFields,
+  // Campaign.php:837-846; Color defaults to '', 01_Stracture.sql:1059) has no Url or Color.
+  const bare = {
+    ID: '0CE000000000004',
+    Title: 'Office closed',
+    Color: '#e74c3c',
+    StartDateTime: '2026-12-25 00:00:00',
+    EndDateTime: '2026-12-25 23:59:59',
+  };
+  const withCampaign = {
+    ...bare,
+    Description: 'Holiday',
+    Campaigns: [
+      { Id: '002000000000002', Name: 'Holidays', Color: '#e74c3c', Status: 'active' },
+      { Id: '002000000000003', Name: 'Legacy', Url: 'https://example.com/legacy', Status: 'active' },
+    ],
+  };
+  const filled = { ...bare, Description: '', Campaigns: [] };
+
+  it('get fills the description and campaigns an event without them comes without', async () => {
+    const api = createFakeApi([{ Result: true, Item: bare }]);
+
+    const event = await api.client.publishing.calendar.customEvents.get(bare.ID);
+
+    expect(event).toEqual(filled);
+    expect(event.Campaigns.map((campaign) => campaign.Id)).toEqual([]);
+  });
+
+  it('create fills the URL or color a campaign without one comes without', async () => {
+    const api = createFakeApi([{ Result: true, Item: withCampaign }]);
+
+    const event = await api.client.publishing.calendar.customEvents.create({
+      title: 'Office closed',
+      description: 'Holiday',
+      startDate: 1798156800,
+      campaignIds: ['002000000000002', '002000000000003'],
+    });
+
+    expect(event).toEqual({
+      ...withCampaign,
+      Campaigns: [
+        { ...withCampaign.Campaigns[0], Url: '' },
+        { ...withCampaign.Campaigns[1], Color: '' },
+      ],
+    });
+  });
+
+  it('update fills the campaigns of an event whose campaigns were cleared', async () => {
+    const api = createFakeApi([{ Result: true, Item: bare }]);
+
+    const event = await api.client.publishing.calendar.customEvents.update({
+      id: bare.ID,
+      campaignIds: [],
+    });
+
+    expect(event).toEqual(filled);
   });
 });

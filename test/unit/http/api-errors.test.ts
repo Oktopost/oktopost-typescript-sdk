@@ -182,10 +182,11 @@ describe('an error answer keeps what the server said', () => {
   it('a video that is still processing answers a list, whose message is kept', async () => {
     // VideoValidateController::getAction (VideoValidateController.php:65-68): fail([…]) sends a
     // JSON list as Errors, with JsonResponse turning the status into 400 (JsonResponse.php:68-74).
+    // uploads.validateVideo() turns this answer into null, so the raw client reads it here.
     const body = { Result: false, Errors: ['Please try again later'] };
     const api = createFakeApi([apiResponse(400, body)]);
 
-    const error = await failure(api.client.media.uploads.validateVideo('00M000000000001'));
+    const error = await failure(api.client.getHttpClient().get('/video-validate/00M000000000001'));
 
     expect(error).toBeInstanceOf(OktopostApiError);
     expect(error).toMatchObject({
