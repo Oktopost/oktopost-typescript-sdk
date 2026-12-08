@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { BaseApiResponse } from '../../types/common.js';
 import type {
@@ -9,19 +10,41 @@ import type {
 } from '../../types/streams.js';
 
 export class StreamsResource extends BaseResource {
-  async list(params?: StreamListParams): Promise<Stream[]> {
-    return this.field<{ Items: Stream[] }>('GET', path`/stream`, 'Items', { query: params });
+  async list(params?: StreamListParams, options?: CallOptions): Promise<Stream[]> {
+    return this.field<{ Items: Stream[] }>(
+      'GET',
+      path`/stream`,
+      'Items',
+      { query: params },
+      options,
+    );
   }
 
-  async create(params: CreateStreamParams): Promise<Stream> {
-    return this.field<{ Stream: Stream }>('POST', path`/stream`, 'Stream', { body: params });
+  async create(params: CreateStreamParams, options?: CallOptions): Promise<Stream> {
+    return this.field<{ Stream: Stream }>(
+      'POST',
+      path`/stream`,
+      'Stream',
+      { body: params },
+      options,
+    );
   }
 
-  async updatePosition(id: string, params: UpdateStreamPositionParams): Promise<Stream> {
-    return this.field<{ Stream: Stream }>('POST', path`/stream/${id}`, 'Stream', { body: params });
+  async updatePosition(
+    id: string,
+    params: UpdateStreamPositionParams,
+    options?: CallOptions,
+  ): Promise<Stream> {
+    return this.field<{ Stream: Stream }>(
+      'POST',
+      path`/stream/${id}`,
+      'Stream',
+      { body: params },
+      options,
+    );
   }
 
-  async delete(id: string): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/stream/${id}`);
+  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
+    return this.body<BaseApiResponse>('DELETE', path`/stream/${id}`, undefined, options);
   }
 }

@@ -1,8 +1,9 @@
 import type {
   ApiResponse,
   BaseHttpClient,
+  CallOptions,
   HttpMethod,
-  RequestOptions,
+  RequestContent,
 } from '../http/base-client.js';
 import { unwrap, unwrapList } from '../http/unwrap.js';
 import type { PaginatedApiResponse } from '../types/common.js';
@@ -18,14 +19,20 @@ export abstract class BaseResource {
   protected send<B extends object>(
     method: HttpMethod,
     path: string,
-    options?: RequestOptions,
+    content?: RequestContent,
+    options?: CallOptions,
   ): Promise<ApiResponse<B>> {
-    return this.httpClient.send<B>(method, path, options);
+    return this.httpClient.send<B>(method, path, content, options);
   }
 
   /** @internal */
-  protected async body<T>(method: HttpMethod, path: string, options?: RequestOptions): Promise<T> {
-    return (await this.send<T & object>(method, path, options)).body;
+  protected async body<T>(
+    method: HttpMethod,
+    path: string,
+    content?: RequestContent,
+    options?: CallOptions,
+  ): Promise<T> {
+    return (await this.send<T & object>(method, path, content, options)).body;
   }
 
   /**
@@ -37,24 +44,30 @@ export abstract class BaseResource {
     method: HttpMethod,
     path: string,
     key: keyof B & string,
-    options?: RequestOptions,
+    content?: RequestContent,
+    options?: CallOptions,
   ): Promise<B[keyof B]> {
-    return unwrap(await this.send<B>(method, path, options), key);
+    return unwrap(await this.send<B>(method, path, content, options), key);
   }
 
   /**
    * Yields the `Items` of every page, page by page, until a page comes back empty or the pages
-   * read cover `Total`.
+   * read cover `Total`. Every page is sent with `options`, so once its signal aborts the next page
+   * throws `OktopostAbortError`.
    */
   protected async *autoPaginate<T>(
     path: string,
     params?: object,
+    options?: CallOptions,
     pageSize: number = 100,
   ): AsyncGenerator<T, void, undefined> {
     for (let page = 0; ; page++) {
-      const response = await this.send<PaginatedApiResponse<T>>('GET', path, {
-        query: { ...params, _page: page, _count: pageSize },
-      });
+      const response = await this.send<PaginatedApiResponse<T>>(
+        'GET',
+        path,
+        { query: { ...params, _page: page, _count: pageSize } },
+        options,
+      );
       const items = unwrapList(response, 'Items');
       if (items.length === 0) {
         return;

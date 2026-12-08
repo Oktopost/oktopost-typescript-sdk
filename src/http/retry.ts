@@ -1,5 +1,7 @@
+import { delay } from './abort.js';
 import { MAX_TIMER_DELAY_MS } from './config.js';
 import {
+  OktopostAbortError,
   OktopostError,
   OktopostRateLimitError,
   OktopostTimeoutError,
@@ -16,6 +18,7 @@ export interface RetryConfig {
   idempotent: boolean;
   /** Send the request again after a 5xx answer even when it is not idempotent. */
   retryWritesOnServerError: boolean;
+  signal?: AbortSignal;
 }
 
 const MAX_BACKOFF_MS = 60_000;
@@ -29,35 +32,44 @@ const CONNECTION_NOT_OPENED_CODES = new Set([
   'UND_ERR_CONNECT_TIMEOUT',
 ]);
 
-export async function retryWithBackoff<T>(fn: () => Promise<T>, config: RetryConfig): Promise<T> {
-  const { maxRetries, baseDelayMs, maxRateLimitWaitMs, idempotent, retryWritesOnServerError } =
-    config;
-  let attempt = 0;
+export async function retryWithBackoff<T>(
+  fn: (attempt: number) => Promise<T>,
+  config: RetryConfig,
+): Promise<T> {
+  const {
+    maxRetries,
+    baseDelayMs,
+    maxRateLimitWaitMs,
+    idempotent,
+    retryWritesOnServerError,
+    signal,
+  } = config;
+  let retries = 0;
 
   while (true) {
     try {
-      return await fn();
+      return await fn(retries + 1);
     } catch (error) {
-      if (error instanceof OktopostHookError) {
+      if (error instanceof OktopostHookError || error instanceof OktopostAbortError) {
         throw error;
       }
 
       if (error instanceof OktopostRateLimitError) {
         const waitMs = rateLimitWaitMs(error, maxRateLimitWaitMs);
-        if (attempt >= maxRetries || waitMs === undefined) {
+        if (retries >= maxRetries || waitMs === undefined) {
           throw error;
         }
-        attempt++;
-        await sleep(waitMs);
+        retries++;
+        await delay(waitMs, signal);
         continue;
       }
 
-      if (!mayResend(error, idempotent, retryWritesOnServerError) || attempt >= maxRetries) {
+      if (!mayResend(error, idempotent, retryWritesOnServerError) || retries >= maxRetries) {
         throw error;
       }
 
-      attempt++;
-      await sleep(backoffMs(attempt, baseDelayMs));
+      retries++;
+      await delay(backoffMs(retries, baseDelayMs), signal);
     }
   }
 }
@@ -101,8 +113,4 @@ function rateLimitWaitMs(
 
 function backoffMs(attempt: number, baseDelayMs: number): number {
   return Math.min(baseDelayMs * Math.pow(2, attempt - 1) + Math.random() * 1_000, MAX_BACKOFF_MS);
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

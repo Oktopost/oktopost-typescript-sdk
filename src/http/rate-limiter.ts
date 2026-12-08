@@ -1,3 +1,5 @@
+import { onAbort } from './abort.js';
+
 const PER_SECOND_LIMIT = 60;
 const PER_5_SECOND_LIMIT = 120;
 const SAFETY_FACTOR = 0.85;
@@ -14,9 +16,28 @@ export class RateLimiter {
   private readonly waiting: (() => void)[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  acquire(): Promise<void> {
+  acquire(signal?: AbortSignal): Promise<void> {
     return new Promise((resolve) => {
-      this.waiting.push(resolve);
+      if (signal?.aborted) {
+        resolve();
+        return;
+      }
+      const waiter = () => {
+        stopListening();
+        resolve();
+      };
+      const stopListening = onAbort(signal, () => {
+        const index = this.waiting.indexOf(waiter);
+        if (index !== -1) {
+          this.waiting.splice(index, 1);
+        }
+        if (this.waiting.length === 0) {
+          clearTimeout(this.timer);
+          this.timer = undefined;
+        }
+        resolve();
+      });
+      this.waiting.push(waiter);
       this.release();
     });
   }

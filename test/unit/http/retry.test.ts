@@ -1,6 +1,7 @@
 import { retryWithBackoff, type RetryConfig } from '../../../src/http/retry.js';
 import { resolveTransportConfig } from '../../../src/http/config.js';
 import {
+  OktopostAbortError,
   OktopostApiError,
   OktopostAuthError,
   OktopostPermissionError,
@@ -340,6 +341,18 @@ describe('retryWithBackoff', () => {
     ).rejects.toBe(error);
     expect(fn).toHaveBeenCalledTimes(1);
   });
+
+  it.each([undefined, 200])(
+    'never resends a call its signal aborted, with status %s',
+    async (statusCode) => {
+      const error = new OktopostAbortError('Request to GET /me was aborted', statusCode);
+      const fn = vi.fn().mockRejectedValue(error);
+      await expect(
+        retryWithBackoff(fn, policy({ maxRetries: 3, baseDelayMs: 1, idempotent: true })),
+      ).rejects.toBe(error);
+      expect(fn).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('uses default baseDelayMs when not specified', async () => {
     const fn = vi

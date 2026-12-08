@@ -1,4 +1,4 @@
-import { BaseHttpClient } from './http/base-client.js';
+import { BaseHttpClient, type CallOptions } from './http/base-client.js';
 import { resolveClientConfig, type OktopostConfig } from './http/config.js';
 import { AccountNamespace } from './resources/account/index.js';
 import { PublishingNamespace } from './resources/publishing/index.js';
@@ -46,8 +46,8 @@ export class Oktopost {
     this.events = new EventsNamespace(this.httpClient);
   }
 
-  async me(): Promise<MeResponse> {
-    return this.httpClient.get<MeResponse>(path`/me`);
+  async me(options?: CallOptions): Promise<MeResponse> {
+    return this.httpClient.get<MeResponse>(path`/me`, undefined, options);
   }
 
   getHttpClient(): BaseHttpClient {

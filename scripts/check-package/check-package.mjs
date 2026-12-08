@@ -35,6 +35,12 @@ const EXPECTED_FAILURES = [
     key: 'node10 oktopost/webhooks TS2307',
     reason: 'node10 ignores "exports"; oktopost/webhooks needs a "typesVersions" entry',
   },
+  {
+    check: 'readme',
+    key: 'TS2379',
+    reason:
+      "OktopostConfig types its optional fields `?: T`, so the Configuration snippet's `baseUrl: undefined` fails under exactOptionalPropertyTypes",
+  },
   ...[
     'CreateNormalStoryParams',
     'CreateRepostStoryParams',
@@ -80,6 +86,7 @@ const RESOLUTION_MODES = {
 
 const CONSUMER_OPTIONS = {
   strict: true,
+  exactOptionalPropertyTypes: true,
   skipLibCheck: false,
   noEmit: true,
   target: 'es2022',

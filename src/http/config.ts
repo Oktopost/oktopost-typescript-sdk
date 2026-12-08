@@ -1,18 +1,31 @@
 import { describeValue } from './describe-value.js';
 import { OktopostConfigError } from './errors.js';
 
+/** What `onRequest` receives before each attempt of a call is sent, retries included. */
 export interface OktopostRequestInfo {
   method: string;
   url: string;
   headers: Record<string, string>;
   body?: string;
+  /** 1 for the first send of the call, 2 for the next, and so on. */
+  attempt: number;
 }
 
+/**
+ * What `onResponse` receives for every response whose body was read, whatever its status: a
+ * success, an error status (a 401, 404, 429, the plan limit or a 5xx) or a body that is not JSON.
+ * An attempt that got no response, or whose body could not be read, reaches no hook: the error the
+ * call throws, or the next attempt's `onRequest`, shows it.
+ */
 export interface OktopostResponseInfo {
   status: number;
   headers: Record<string, string>;
+  /** The body parsed as JSON; its text when it is not a JSON object or array. */
   body: unknown;
+  /** Milliseconds from sending the request to its response headers. */
   durationMs: number;
+  /** The `attempt` of the request this response answers. */
+  attempt: number;
 }
 
 /**
@@ -34,7 +47,8 @@ export interface OktopostConfig {
    * 2147483647, the longest delay Node.js timers support (a longer one fires after 1 ms). Default
    * 30000. Node's built-in `fetch` gives up on its own after 300 s without headers, which this
    * client reports as `OktopostConnectionError`, or 300 s without body data, reported as
-   * `OktopostResponseBodyError`; a longer `timeout` does not extend those.
+   * `OktopostResponseBodyError`; a longer `timeout` does not extend those. A call's own `timeout`
+   * (`CallOptions`) replaces it for that call.
    */
   timeout?: number;
   /** How many times a request may be sent again: a whole number, 0 or more. Default 3. */
@@ -56,15 +70,25 @@ export interface OktopostConfig {
   retryWritesOnServerError?: boolean;
   /**
    * The implementation should honor the supplied AbortSignal through the response body read, so a
-   * request that times out is cancelled. One that does not is abandoned at `timeout`: the call
-   * rejects with `OktopostTimeoutError` and ignores what that fetch does later. An error it throws
-   * on its own, an `AbortError` or `TimeoutError` included, is reported as
-   * `OktopostConnectionError`; only the client's own `timeout` gives `OktopostTimeoutError`.
+   * request that times out or is aborted is cancelled. One that does not is abandoned all the same,
+   * at the attempt's timeout (the client's `timeout`, or the call's own) or when the call's `signal`
+   * aborts: the call rejects with `OktopostTimeoutError` or `OktopostAbortError` and ignores what
+   * that fetch does later. An error it throws on its own, an `AbortError` or `TimeoutError`
+   * included, is reported as `OktopostConnectionError`, or as `OktopostAbortError` once the call's
+   * `signal` has aborted; only the attempt's timeout gives `OktopostTimeoutError`.
    * Without it, the client calls `globalThis.fetch` as it is at the time of each request, and a
    * request throws `OktopostConfigError` when there is none.
    */
   fetch?: typeof globalThis.fetch;
+  /**
+   * Called before each attempt is sent, retries included. An error it throws fails the call with
+   * `OktopostHookError`, which is not sent again.
+   */
   onRequest?: (info: OktopostRequestInfo) => void;
+  /**
+   * Called for every response whose body was read, whatever its status (`OktopostResponseInfo`).
+   * An error it throws fails the call with `OktopostHookError`, which is not sent again.
+   */
   onResponse?: (info: OktopostResponseInfo) => void;
 }
 
@@ -170,12 +194,7 @@ function regionBaseUrl(region: unknown): string {
 function checkTransportConfig(config: HttpClientConfig): void {
   const { timeout, maxRetries, maxRateLimitWaitMs } = config;
   checkBaseUrl(config.baseUrl);
-  checkOption(
-    'timeout',
-    timeout,
-    Number.isFinite(timeout) && timeout >= 1 && timeout <= MAX_TIMER_DELAY_MS,
-    `a number of milliseconds from 1 to ${MAX_TIMER_DELAY_MS}`,
-  );
+  checkTimeout('timeout', timeout);
   checkOption(
     'maxRetries',
     maxRetries,
@@ -194,6 +213,18 @@ function checkTransportConfig(config: HttpClientConfig): void {
   checkType('fetch', config.fetch, 'function');
   checkType('onRequest', config.onRequest, 'function');
   checkType('onResponse', config.onResponse, 'function');
+}
+
+export function checkTimeout(option: string, timeout: unknown): void {
+  checkOption(
+    option,
+    timeout,
+    typeof timeout === 'number' &&
+      Number.isFinite(timeout) &&
+      timeout >= 1 &&
+      timeout <= MAX_TIMER_DELAY_MS,
+    `a number of milliseconds from 1 to ${MAX_TIMER_DELAY_MS}`,
+  );
 }
 
 function checkBaseUrl(baseUrl: unknown): void {

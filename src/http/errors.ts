@@ -300,6 +300,25 @@ export class OktopostTimeoutError extends OktopostError {
   }
 }
 
+/**
+ * The caller's `signal` (`CallOptions.signal`) aborted the call: while it waited for the client's
+ * throttle, during the request or its body read, or while it waited to be sent again. `cause` is
+ * the signal's `reason`, such as a `DOMException` named `TimeoutError` for `AbortSignal.timeout()`.
+ * The call is not sent again. `statusCode` and `requestId` are set when the response headers had
+ * arrived. A signal that aborts after the request was sent does not undo it: the API may still run
+ * it, so a POST, PUT or DELETE may have saved its write.
+ */
+export class OktopostAbortError extends OktopostError {
+  constructor(
+    message: string = 'The call was aborted',
+    statusCode?: number,
+    options?: OktopostErrorOptions,
+  ) {
+    super(message, statusCode, options);
+    this.name = 'OktopostAbortError';
+  }
+}
+
 export class OktopostResponseBodyError extends OktopostError {
   constructor(message: string, statusCode: number, options?: OktopostErrorOptions) {
     super(message, statusCode, options);
@@ -355,7 +374,10 @@ export class OktopostConnectionError extends OktopostError {
   }
 }
 
-/** A client option is missing or invalid. Thrown when the client is constructed. */
+/**
+ * A client option is missing or invalid, thrown when the client is constructed; or an option of
+ * one call (`CallOptions`) is invalid, thrown by that call before anything is sent.
+ */
 export class OktopostConfigError extends OktopostError {
   constructor(message: string) {
     super(message);

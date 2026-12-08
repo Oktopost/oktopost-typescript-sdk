@@ -10,7 +10,7 @@ class TestResource extends BaseResource {
   }
 
   listAllCustomSize(params?: Record<string, unknown>) {
-    return this.autoPaginate<{ Id: string }>('/test', params, 2);
+    return this.autoPaginate<{ Id: string }>('/test', params, undefined, 2);
   }
 }
 

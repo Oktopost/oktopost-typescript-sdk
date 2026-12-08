@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
@@ -9,25 +10,40 @@ import type {
 } from '../../types/publishing.js';
 
 export class MediaResource extends BaseResource {
-  async get(id: string): Promise<MediaItem> {
-    return this.field<{ Media: MediaItem }>('GET', path`/media/${id}`, 'Media');
+  async get(id: string, options?: CallOptions): Promise<MediaItem> {
+    return this.field<{ Media: MediaItem }>('GET', path`/media/${id}`, 'Media', undefined, options);
   }
 
-  async list(params?: MediaListParams): Promise<PaginatedApiResponse<MediaListItem>> {
-    return this.body<PaginatedApiResponse<MediaListItem>>('GET', path`/media`, { query: params });
+  async list(
+    params?: MediaListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<MediaListItem>> {
+    return this.body<PaginatedApiResponse<MediaListItem>>(
+      'GET',
+      path`/media`,
+      { query: params },
+      options,
+    );
   }
 
   async *listAll(
     params?: Omit<MediaListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<MediaListItem, void, undefined> {
-    yield* this.autoPaginate<MediaListItem>(path`/media`, params);
+    yield* this.autoPaginate<MediaListItem>(path`/media`, params, options);
   }
 
-  async create(params: CreateMediaParams): Promise<MediaItem> {
-    return this.field<{ Media: MediaItem }>('POST', path`/media`, 'Media', { body: params });
+  async create(params: CreateMediaParams, options?: CallOptions): Promise<MediaItem> {
+    return this.field<{ Media: MediaItem }>(
+      'POST',
+      path`/media`,
+      'Media',
+      { body: params },
+      options,
+    );
   }
 
-  async delete(id: string): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/media/${id}`);
+  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
+    return this.body<BaseApiResponse>('DELETE', path`/media/${id}`, undefined, options);
   }
 }

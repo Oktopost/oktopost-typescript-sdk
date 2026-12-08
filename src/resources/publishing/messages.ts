@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
@@ -9,33 +10,56 @@ import type {
 } from '../../types/publishing.js';
 
 export class MessagesResource extends BaseResource {
-  async get(id: string, params?: { withTags?: 0 | 1 }): Promise<Message> {
-    return this.field<{ Message: Message }>('GET', path`/message/${id}`, 'Message', {
-      query: params,
-    });
+  async get(id: string, params?: { withTags?: 0 | 1 }, options?: CallOptions): Promise<Message> {
+    return this.field<{ Message: Message }>(
+      'GET',
+      path`/message/${id}`,
+      'Message',
+      { query: params },
+      options,
+    );
   }
 
-  async list(params?: MessageListParams): Promise<PaginatedApiResponse<Message>> {
-    return this.body<PaginatedApiResponse<Message>>('GET', path`/message`, { query: params });
+  async list(
+    params?: MessageListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<Message>> {
+    return this.body<PaginatedApiResponse<Message>>(
+      'GET',
+      path`/message`,
+      { query: params },
+      options,
+    );
   }
 
   async *listAll(
     params?: Omit<MessageListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<Message, void, undefined> {
-    yield* this.autoPaginate<Message>(path`/message`, params);
+    yield* this.autoPaginate<Message>(path`/message`, params, options);
   }
 
-  async create(params: CreateMessageParams): Promise<Message> {
-    return this.field<{ Message: Message }>('POST', path`/message`, 'Message', { body: params });
+  async create(params: CreateMessageParams, options?: CallOptions): Promise<Message> {
+    return this.field<{ Message: Message }>(
+      'POST',
+      path`/message`,
+      'Message',
+      { body: params },
+      options,
+    );
   }
 
-  async update(id: string, params: UpdateMessageParams): Promise<Message> {
-    return this.field<{ Message: Message }>('POST', path`/message/${id}`, 'Message', {
-      body: params,
-    });
+  async update(id: string, params: UpdateMessageParams, options?: CallOptions): Promise<Message> {
+    return this.field<{ Message: Message }>(
+      'POST',
+      path`/message/${id}`,
+      'Message',
+      { body: params },
+      options,
+    );
   }
 
-  async delete(id: string): Promise<BaseApiResponse> {
-    return this.body<BaseApiResponse>('DELETE', path`/message/${id}`);
+  async delete(id: string, options?: CallOptions): Promise<BaseApiResponse> {
+    return this.body<BaseApiResponse>('DELETE', path`/message/${id}`, undefined, options);
   }
 }

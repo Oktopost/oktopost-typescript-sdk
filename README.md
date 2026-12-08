@@ -35,19 +35,19 @@ const client = new Oktopost({
   apiKey: 'your-api-key',
   region: 'us', // 'us' (default) or 'eu'
   baseUrl: undefined, // Override base URL for testing, /v2 included; trailing slashes are removed
-  timeout: 30_000, // Request timeout in ms, body included (default: 30s)
+  timeout: 30_000, // Timeout of each attempt in ms, body included (default: 30s)
   maxRetries: 3, // Max retry attempts (default: 3)
   maxRateLimitWaitMs: 60_000, // Longest Retry-After wait before a retry (default: 60s)
   retryWritesOnServerError: false, // Retry a POST, PUT or DELETE after a 5xx (default: false)
   fetch: customFetch, // Custom fetch implementation
-  onRequest: (info) => {}, // Debug hook: called before each request
-  onResponse: (info) => {}, // Debug hook for decoded responses (except 401, 403, 404 and 429)
+  onRequest: (info) => {}, // Debug hook: called before each attempt is sent
+  onResponse: (info) => {}, // Debug hook: called for every response whose body was read, error statuses included
 });
 ```
 
 The constructor throws `OktopostConfigError` for a missing or invalid option, such as a `timeout` that is not a number from 1 to 2147483647 or a `baseUrl` that is not an absolute http or https URL. An option set to `null` counts as not set, and `region` is not checked when `baseUrl` is given.
 
-A custom `fetch` should honor the supplied `AbortSignal` through the body read, so a request that times out is cancelled. Wrappers around the built-in `fetch` should forward the request options, including `signal`. A `fetch` that ignores the signal is abandoned at `timeout`: the call rejects with `OktopostTimeoutError` and ignores what that `fetch` does later.
+A custom `fetch` should honor the supplied `AbortSignal` through the body read, so a request that times out or is aborted is cancelled. Wrappers around the built-in `fetch` should forward the request options, including `signal`. A `fetch` that ignores the signal is abandoned all the same, at the attempt's timeout (the client's `timeout`, or the call's own) or when the call's `signal` aborts: the call rejects with `OktopostTimeoutError` or `OktopostAbortError` and ignores what that `fetch` does later.
 
 Request parameters are sent in the API's bracket notation (`ids[]=a`, `users[0][email]=b`). Strings, finite numbers, bigints, booleans, and arrays and plain objects of those are sent; `null` and `undefined` are left out. Any other value, such as a `Date`, a `Map` or a class instance, `NaN` or a symbol, throws `OktopostError` naming the parameter before anything is sent: pass a date as the string or Unix time the parameter's type names.
 
@@ -152,6 +152,40 @@ console.log(event.event, event.data);
 - **5xx responses**: The SDK retries a GET with exponential backoff. It does not send a POST, PUT or DELETE again, since the API can answer 5xx after it saved the write, and a second send can repeat it. Set `retryWritesOnServerError: true` to retry writes as well, when every write the client sends is safe to repeat.
 - **Other responses**: A request that got no answer (a timeout before the headers, or an `OktopostConnectionError`) is retried only for a GET, or when the connection was never opened, so a POST the server may still be running is not sent twice. After an answer below 500, other than a rate limit, it sends nothing again, except a GET whose 2xx or 3xx body could not be read. An error thrown by `onRequest` or `onResponse` is wrapped in `OktopostHookError` and never retried. JSON parse errors include up to 200 characters of the body.
 - **Client throttle**: Each SDK client lets its requests through, parallel ones included, in the order they ask: one every 20 ms (at most 50 per second, below 85% of the API's 60) and at most 102 in 6 s (85% of 120 per 5 seconds, with 1 s to spare for network delay). Other clients sharing the same account or IP also count toward the server's limits.
+
+## Cancelling a Call and Per-Call Timeouts
+
+Every method takes an optional last argument, `{ signal, timeout }` (`CallOptions`):
+
+```typescript
+import { OktopostAbortError } from 'oktopost';
+
+const controller = new AbortController();
+const pending = client.publishing.posts.list({ _count: 50 }, { signal: controller.signal });
+controller.abort();
+try {
+  await pending;
+} catch (err) {
+  if (err instanceof OktopostAbortError) {
+    console.log('Cancelled:', err.cause);
+  }
+}
+
+// Each attempt of this call may take up to 2 minutes, in place of the client's timeout
+await client.media.uploads.create(
+  { source: 'https://example.com/report.pdf', mimeType: 'application/pdf' },
+  { timeout: 120_000 },
+);
+
+// A deadline for the whole call, retries and waits included
+await client.me({ signal: AbortSignal.timeout(10_000) });
+```
+
+- **`signal`** aborts the call wherever it is: waiting for the client throttle, waiting for its response or body, or waiting before a retry or for `Retry-After`. The call rejects with `OktopostAbortError`, whose `cause` is the signal's `reason`, and is not sent again; a signal that has already aborted rejects before anything is sent. A signal that aborts after the request was sent does not undo it: the API may still run it, so a POST, PUT or DELETE may have saved its write. `AbortSignal.timeout(ms)` gives an `OktopostAbortError` whose `cause` is a `TimeoutError`.
+- **`timeout`** replaces the client's `timeout` for each attempt of that call, by the same rule: an invalid one throws `OktopostConfigError` before anything is sent.
+- A `listAll()` sends every page with these options, and stops at the next page once the signal aborts.
+- `client.getHttpClient()`'s `get`, `post`, `put` and `delete` take them third, after the query or body: `get('/me', undefined, { timeout: 5_000 })`. Passed second, they would be sent as parameters. `request(method, path, { query, body, signal, timeout })` takes them with the rest.
+- `onRequest` and `onResponse` receive `attempt`, 1 for the first send of a call. An attempt that got no response, or whose body could not be read, reaches no hook: the error the call throws, or the next attempt's `onRequest`, shows it.
 
 ## TypeScript
 

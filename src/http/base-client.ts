@@ -1,7 +1,9 @@
+import { onAbort } from './abort.js';
 import { createAuthHeader } from './auth.js';
 import { RateLimiter } from './rate-limiter.js';
 import { retryWithBackoff } from './retry.js';
 import {
+  checkTimeout,
   globalFetch,
   resolveTransportConfig,
   type HttpClientConfig,
@@ -12,6 +14,8 @@ import {
 import { describeValue, isDate } from './describe-value.js';
 import {
   OktopostError,
+  OktopostAbortError,
+  OktopostConfigError,
   OktopostTimeoutError,
   OktopostResponseBodyError,
   OktopostHookError,
@@ -29,11 +33,46 @@ const RETRY_AFTER_HEADER = 'retry-after';
 /** An HTTP method the Oktopost API accepts. */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
-export interface RequestOptions {
+/**
+ * Options for one call, its last argument: every resource method, `me()`, and the methods of
+ * `BaseHttpClient` take them (`get`, `post`, `put` and `delete` third, after the query or body).
+ * Without them the call follows the client's options; `undefined` or `null` counts as not set.
+ */
+export interface CallOptions {
+  /**
+   * Aborts the call: its wait for the client's throttle, the request in flight (the response body
+   * read included) and the waits before it is sent again. The call then rejects with
+   * `OktopostAbortError` and is not sent again; a signal that has already aborted rejects before
+   * anything is sent. An abort after the request was sent does not undo it: the API may still run
+   * it, so a POST, PUT or DELETE may have saved its write. A `listAll()` sends every page with these
+   * options, so it stops at the next page. For a deadline on the whole call, retries and waits
+   * included, pass `AbortSignal.timeout(ms)`.
+   */
+  signal?: AbortSignal | undefined;
+  /**
+   * Milliseconds each attempt of this call may take, reading the response body included, in place
+   * of the client's `timeout` and by the same rule: a number from 1 to 2147483647. An invalid one
+   * throws `OktopostConfigError` before anything is sent.
+   */
+  timeout?: number | undefined;
+}
+
+export interface RequestOptions extends CallOptions {
   /** Parameters encoded into the URL's query string. */
-  query?: object;
+  query?: object | undefined;
   /** Parameters sent form-encoded (`application/x-www-form-urlencoded`). Not allowed with GET. */
-  body?: object;
+  body?: object | undefined;
+}
+
+/** @internal */
+export type RequestContent = Pick<RequestOptions, 'query' | 'body'>;
+
+interface Attempt {
+  request: string;
+  number: number;
+  timeout: number;
+  timeoutOrCallerAbort: AbortSignal;
+  callerSignal?: AbortSignal;
 }
 
 interface ResponseOrigin {
@@ -62,12 +101,20 @@ export class BaseHttpClient {
     this.fetchFn = fetch;
   }
 
-  async get<T>(path: string, query?: object): Promise<T> {
-    return this.request<T>('GET', path, { query });
+  /**
+   * Sends a GET with `query` on the URL. The call's `options` come third, after `query`: passed
+   * second, `{ timeout }` would be sent as a query parameter.
+   */
+  async get<T>(path: string, query?: object, options?: CallOptions): Promise<T> {
+    return (await this.send<T>('GET', path, { query }, options)).body;
   }
 
-  async post<T>(path: string, body?: object): Promise<T> {
-    return this.request<T>('POST', path, { body });
+  /**
+   * Sends a POST with `body` form-encoded. The call's `options` come third, after `body`: passed
+   * second, `{ timeout }` would be sent as a form field.
+   */
+  async post<T>(path: string, body?: object, options?: CallOptions): Promise<T> {
+    return (await this.send<T>('POST', path, { body }, options)).body;
   }
 
   /**
@@ -75,18 +122,19 @@ export class BaseHttpClient {
    * string and a POST form body (PHP fills `$_POST` for a POST only), so it never sees a PUT body.
    * Most updates are a POST to `/resource/:id`, which the API routes to the same update action.
    * `/calendar/custom-events` is the one endpoint that parses a PUT body: use
-   * `request('PUT', path, { body })` for it.
+   * `request('PUT', path, { body })` for it. The call's `options` come third, after `query`.
    */
-  async put<T>(path: string, query?: object): Promise<T> {
-    return this.request<T>('PUT', path, { query });
+  async put<T>(path: string, query?: object, options?: CallOptions): Promise<T> {
+    return (await this.send<T>('PUT', path, { query }, options)).body;
   }
 
   /**
    * Sends a DELETE with `query` on the URL and no body. The API reads parameters only from the
-   * query string and a POST form body, so it never sees a DELETE body.
+   * query string and a POST form body, so it never sees a DELETE body. The call's `options` come
+   * third, after `query`.
    */
-  async delete<T>(path: string, query?: object): Promise<T> {
-    return this.request<T>('DELETE', path, { query });
+  async delete<T>(path: string, query?: object, options?: CallOptions): Promise<T> {
+    return (await this.send<T>('DELETE', path, { query }, options)).body;
   }
 
   /**
@@ -94,19 +142,22 @@ export class BaseHttpClient {
    * only from the query string and a POST form body; `/calendar/custom-events` is the one
    * endpoint that also parses a PUT body, which is what `request('PUT', path, { body })` is for.
    * `path` starts with `/`, as in `/post`. A GET with a body, or a path without the leading `/`, is
-   * rejected with an `OktopostError` before anything is sent.
+   * rejected with an `OktopostError` before anything is sent. `signal` and `timeout` apply as in
+   * `CallOptions`.
    */
   async request<T>(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<T> {
-    return (await this.send<T>(method, path, options)).body;
+    const { query, body } = options ?? {};
+    return (await this.send<T>(method, path, { query, body }, options)).body;
   }
 
   /** @internal */
   async send<B>(
     method: HttpMethod,
     path: string,
-    options: RequestOptions = {},
+    content: RequestContent = {},
+    options?: CallOptions,
   ): Promise<ApiResponse<B>> {
-    const { query, body } = options;
+    const { query, body } = content;
     if (!path.startsWith('/')) {
       throw new OktopostError(
         `Cannot send ${method} ${path}: the path must start with /, since it is appended to baseUrl`,
@@ -117,21 +168,37 @@ export class BaseHttpClient {
         `A GET cannot carry a body: send the parameters of GET ${path} as query`,
       );
     }
-    const fetch = this.fetchFn ?? globalFetch();
     const request = `${method} ${path}`;
+    const { signal, timeout } = resolveCallOptions(options, this.config.timeout, request);
+    const fetch = this.fetchFn ?? globalFetch();
     const url = this.buildUrl(path, query, request);
     const encodedBody = body ? encodeForm(body, request) : undefined;
-    const { timeout, maxRetries, retryBaseDelayMs, maxRateLimitWaitMs, retryWritesOnServerError } =
+    const { maxRetries, retryBaseDelayMs, maxRateLimitWaitMs, retryWritesOnServerError } =
       this.config;
+    const throwIfAborted = () => {
+      if (signal?.aborted) {
+        throw abortError(request, signal);
+      }
+    };
 
     return retryWithBackoff(
-      async () => {
-        await this.rateLimiter.acquire();
+      async (attemptNumber) => {
+        await this.rateLimiter.acquire(signal);
+        throwIfAborted();
 
         const controller = new AbortController();
         const init = requestInit(method, this.authHeader, encodedBody, controller.signal);
-        runRequestHook(this.config.onRequest, request, url, init);
+        runRequestHook(this.config.onRequest, request, url, init, attemptNumber);
+        throwIfAborted();
 
+        const attempt: Attempt = {
+          request,
+          number: attemptNumber,
+          timeout,
+          timeoutOrCallerAbort: controller.signal,
+          callerSignal: signal,
+        };
+        const stopForwarding = onAbort(signal, () => controller.abort(signal?.reason));
         const startTime = Date.now();
         const timeoutId = setTimeout(() => controller.abort(), timeout);
         try {
@@ -139,18 +206,12 @@ export class BaseHttpClient {
           try {
             response = await settleBeforeAbort(fetch(url, init), controller.signal);
           } catch (error) {
-            throw controller.signal.aborted
-              ? this.timeoutError(request, error)
-              : connectionError(request, error);
+            throw attemptError(attempt, error);
           }
-          return await this.handleResponse<B>(
-            response,
-            request,
-            Date.now() - startTime,
-            controller.signal,
-          );
+          return await this.handleResponse<B>(response, attempt, Date.now() - startTime);
         } finally {
           clearTimeout(timeoutId);
+          stopForwarding();
         }
       },
       {
@@ -159,32 +220,26 @@ export class BaseHttpClient {
         maxRateLimitWaitMs,
         idempotent: method === 'GET',
         retryWritesOnServerError,
+        signal,
       },
     );
   }
 
   private async handleResponse<B>(
     response: Response,
-    request: string,
+    attempt: Attempt,
     durationMs: number,
-    signal: AbortSignal,
   ): Promise<ApiResponse<B>> {
     const origin: ResponseOrigin = {
-      request,
+      request: attempt.request,
       statusCode: response.status,
       requestId: readHeader(response, REQUEST_ID_HEADER),
     };
-    let text = '';
-    try {
-      text = await settleBeforeAbort(response.text(), signal);
-    } catch (error) {
-      if (!hasOwnErrorClass(origin.statusCode)) {
-        throw signal.aborted
-          ? this.timeoutError(request, error, origin)
-          : bodyReadError(origin, error);
-      }
+    const text = await readBody(response, attempt, origin);
+    const body = text === undefined ? undefined : parseJson(text);
+    if (text !== undefined) {
+      runResponseHook(this.config.onResponse, response, body ?? text, durationMs, origin, attempt);
     }
-    const body = parseJson(text);
 
     if (hasOwnErrorClass(origin.statusCode)) {
       throw errorFromResponse({
@@ -196,23 +251,10 @@ export class BaseHttpClient {
       });
     }
     if (body === undefined) {
-      throw unparsableBodyError(origin, text);
+      throw unparsableBodyError(origin, text ?? '');
     }
-    runResponseHook(this.config.onResponse, response, body, durationMs, origin);
     checkEnvelope(response, body, origin);
     return { ...origin, body: body as B };
-  }
-
-  private timeoutError(
-    request: string,
-    cause: unknown,
-    origin?: ResponseOrigin,
-  ): OktopostTimeoutError {
-    return new OktopostTimeoutError(
-      `Request to ${request} timed out after ${this.config.timeout}ms`,
-      origin?.statusCode,
-      { cause, requestId: origin?.requestId },
-    );
   }
 
   private buildUrl(path: string, query: object | undefined, request: string): string {
@@ -222,6 +264,79 @@ export class BaseHttpClient {
     }
     return url.toString();
   }
+}
+
+function resolveCallOptions(
+  options: CallOptions | undefined,
+  clientTimeout: number,
+  request: string,
+): { signal?: AbortSignal; timeout: number } {
+  if (options != null && typeof options !== 'object') {
+    throw new OktopostConfigError(
+      `options of ${request} must be an object, got ${describeValue(options)}`,
+    );
+  }
+  const { signal, timeout } = options ?? {};
+  if (timeout != null) {
+    checkTimeout(`timeout of ${request}`, timeout);
+  }
+  if (signal != null && !isAbortSignal(signal)) {
+    throw new OktopostConfigError(
+      `signal of ${request} must be an AbortSignal, got ${describeValue(signal)}`,
+    );
+  }
+  return { signal: signal ?? undefined, timeout: timeout ?? clientTimeout };
+}
+
+function isAbortSignal(value: unknown): value is AbortSignal {
+  const candidate = value as Partial<AbortSignal> | null;
+  return (
+    typeof candidate === 'object' &&
+    candidate !== null &&
+    typeof candidate.aborted === 'boolean' &&
+    typeof candidate.addEventListener === 'function' &&
+    typeof candidate.removeEventListener === 'function'
+  );
+}
+
+async function readBody(
+  response: Response,
+  attempt: Attempt,
+  origin: ResponseOrigin,
+): Promise<string | undefined> {
+  try {
+    return await settleBeforeAbort(response.text(), attempt.timeoutOrCallerAbort);
+  } catch (error) {
+    if (attempt.callerSignal?.aborted || !hasOwnErrorClass(origin.statusCode)) {
+      throw attemptError(attempt, error, origin);
+    }
+    return undefined;
+  }
+}
+
+function attemptError(attempt: Attempt, cause: unknown, origin?: ResponseOrigin): OktopostError {
+  if (attempt.callerSignal?.aborted) {
+    return abortError(attempt.request, attempt.callerSignal, origin);
+  }
+  if (attempt.timeoutOrCallerAbort.aborted) {
+    return new OktopostTimeoutError(
+      `Request to ${attempt.request} timed out after ${attempt.timeout}ms`,
+      origin?.statusCode,
+      { cause, requestId: origin?.requestId },
+    );
+  }
+  return origin ? bodyReadError(origin, cause) : connectionError(attempt.request, cause);
+}
+
+function abortError(
+  request: string,
+  signal: AbortSignal,
+  origin?: ResponseOrigin,
+): OktopostAbortError {
+  return new OktopostAbortError(`Request to ${request} was aborted`, origin?.statusCode, {
+    cause: signal.reason,
+    requestId: origin?.requestId,
+  });
 }
 
 function encodeForm(body: object, request: string): string {
@@ -361,9 +476,10 @@ function runRequestHook(
   request: string,
   url: string,
   init: FormRequestInit,
+  attempt: number,
 ): void {
   try {
-    hook?.({ method: init.method, url, headers: { ...init.headers }, body: init.body });
+    hook?.({ method: init.method, url, headers: { ...init.headers }, body: init.body, attempt });
   } catch (error) {
     throw new OktopostHookError(
       'onRequest',
@@ -397,9 +513,10 @@ function unparsableBodyError(origin: ResponseOrigin, text: string): OktopostErro
 function runResponseHook(
   hook: ((info: OktopostResponseInfo) => void) | undefined,
   response: Response,
-  body: object,
+  body: unknown,
   durationMs: number,
   origin: ResponseOrigin,
+  attempt: Attempt,
 ): void {
   if (!hook) {
     return;
@@ -412,6 +529,7 @@ function runResponseHook(
       headers: Object.fromEntries(response.headers.entries()),
       body,
       durationMs,
+      attempt: attempt.number,
     };
   } catch (error) {
     throw new OktopostError(

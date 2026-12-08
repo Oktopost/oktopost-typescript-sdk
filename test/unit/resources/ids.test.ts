@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { Oktopost } from '../../../src/client.js';
 import { OktopostError } from '../../../src/http/errors.js';
-import { BaseResource } from '../../../src/resources/base-resource.js';
 import { createFakeApi } from '../../helpers/fake-api.js';
+import { callByName, publicMethodNames } from '../../helpers/public-methods.js';
 
 const API = 'https://api.oktopost.com/v2';
 
@@ -473,44 +473,6 @@ async function settle(call: () => unknown): Promise<unknown> {
   } catch (error) {
     return error;
   }
-}
-
-const DEPRECATED_ALIAS_OF_MEDIA = /^publishing\.(media|uploads)\./;
-
-function publicMethodNames(client: Oktopost): string[] {
-  const names = new Set<string>();
-  const visit = (name: string, value: unknown) => {
-    if (value === null || typeof value !== 'object') return;
-    if (value instanceof BaseResource) {
-      for (
-        let owner: object = value;
-        owner !== BaseResource.prototype;
-        owner = Object.getPrototypeOf(owner) as object
-      ) {
-        for (const key of Object.getOwnPropertyNames(owner)) {
-          const member: unknown = Object.getOwnPropertyDescriptor(owner, key)?.value;
-          if (key !== 'constructor' && typeof member === 'function') {
-            names.add(`${name}.${key}`.replace(DEPRECATED_ALIAS_OF_MEDIA, 'media.$1.'));
-          }
-        }
-      }
-    }
-    for (const [key, child] of Object.entries(value)) {
-      if (key !== 'httpClient') visit(name === '' ? key : `${name}.${key}`, child);
-    }
-  };
-  visit('', client);
-  return [...names];
-}
-
-function callByName(client: Oktopost, name: string, args: unknown[]): unknown {
-  const keys = name.split('.');
-  const method = keys.pop() as string;
-  const resource = keys.reduce<Record<string, unknown>>(
-    (node, key) => node[key] as Record<string, unknown>,
-    client as unknown as Record<string, unknown>,
-  );
-  return (resource[method] as (...a: unknown[]) => unknown).apply(resource, args);
 }
 
 describe('ids in request paths', () => {

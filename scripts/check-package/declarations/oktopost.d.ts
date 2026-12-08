@@ -102,14 +102,21 @@ interface AdvocateShare {
   TargetGeo: string;
 }
 export declare class AdvocatesResource extends BaseResource {
-  get(id: string, params?: AdvocateGetParams): Promise<Advocate>;
-  list(params?: AdvocateListParams): Promise<PaginatedApiResponse<AdvocateListItem>>;
+  get(id: string, params?: AdvocateGetParams, options?: CallOptions): Promise<Advocate>;
+  list(
+    params?: AdvocateListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<AdvocateListItem>>;
   listAll(
     params?: Omit<AdvocateListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<AdvocateListItem, void, undefined>;
-  invite(params: InviteAdvocateParams): Promise<InviteAdvocatesResponse>;
-  bulkInvite(params: BulkInviteAdvocatesParams): Promise<BulkInviteAdvocatesResponse>;
-  delete(id: string, boardId: string): Promise<BaseApiResponse>;
+  invite(params: InviteAdvocateParams, options?: CallOptions): Promise<InviteAdvocatesResponse>;
+  bulkInvite(
+    params: BulkInviteAdvocatesParams,
+    options?: CallOptions,
+  ): Promise<BulkInviteAdvocatesResponse>;
+  delete(id: string, boardId: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 export declare class AnalyticsNamespace {
   readonly postAnalytics: PostAnalyticsResource;
@@ -144,13 +151,12 @@ export declare class BaseHttpClient {
   private readonly rateLimiter;
   private readonly fetchFn;
   constructor(config: HttpClientConfig);
-  get<T>(path: string, query?: object): Promise<T>;
-  post<T>(path: string, body?: object): Promise<T>;
-  put<T>(path: string, query?: object): Promise<T>;
-  delete<T>(path: string, query?: object): Promise<T>;
+  get<T>(path: string, query?: object, options?: CallOptions): Promise<T>;
+  post<T>(path: string, body?: object, options?: CallOptions): Promise<T>;
+  put<T>(path: string, query?: object, options?: CallOptions): Promise<T>;
+  delete<T>(path: string, query?: object, options?: CallOptions): Promise<T>;
   request<T>(method: HttpMethod, path: string, options?: RequestOptions): Promise<T>;
   private handleResponse;
-  private timeoutError;
   private buildUrl;
 }
 export declare abstract class BaseResource {
@@ -159,6 +165,7 @@ export declare abstract class BaseResource {
   protected autoPaginate<T>(
     path: string,
     params?: object,
+    options?: CallOptions,
     pageSize?: number,
   ): AsyncGenerator<T, void, undefined>;
 }
@@ -188,8 +195,8 @@ interface BoardConfig {
   Terms: string;
 }
 export declare class BoardMessagesResource extends BaseResource {
-  add(params: AddBoardMessageParams): Promise<BaseApiResponse>;
-  remove(params: RemoveBoardMessageParams): Promise<BaseApiResponse>;
+  add(params: AddBoardMessageParams, options?: CallOptions): Promise<BaseApiResponse>;
+  remove(params: RemoveBoardMessageParams, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface BoardTopic {
   Id: string;
@@ -205,9 +212,9 @@ interface BoardTopic {
   LastUsedDate: string;
 }
 export declare class BoardsResource extends BaseResource {
-  get(id: string): Promise<Board>;
-  list(): Promise<PaginatedApiResponse<Board>>;
-  listAll(): AsyncGenerator<Board, void, undefined>;
+  get(id: string, options?: CallOptions): Promise<Board>;
+  list(options?: CallOptions): Promise<PaginatedApiResponse<Board>>;
+  listAll(options?: CallOptions): AsyncGenerator<Board, void, undefined>;
 }
 type BulkInviteAdvocateEntry = NewBulkInviteAdvocateEntry | ReBulkInviteAdvocateEntry;
 interface BulkInviteAdvocateError {
@@ -247,11 +254,20 @@ interface CalendarCredential {
   Status: string;
 }
 export declare class CalendarCustomEventsResource extends BaseResource {
-  list(params?: CustomCalendarEventListParams): Promise<PaginatedApiResponse<CustomCalendarEvent>>;
-  get(id: string): Promise<CustomCalendarEvent>;
-  create(params: CreateCustomCalendarEventParams): Promise<CustomCalendarEvent>;
-  update(params: UpdateCustomCalendarEventParams): Promise<CustomCalendarEvent>;
-  delete(id: string): Promise<BaseApiResponse>;
+  list(
+    params?: CustomCalendarEventListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<CustomCalendarEvent>>;
+  get(id: string, options?: CallOptions): Promise<CustomCalendarEvent>;
+  create(
+    params: CreateCustomCalendarEventParams,
+    options?: CallOptions,
+  ): Promise<CustomCalendarEvent>;
+  update(
+    params: UpdateCustomCalendarEventParams,
+    options?: CallOptions,
+  ): Promise<CustomCalendarEvent>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface CalendarFilters {
   campaigns?: string[];
@@ -304,7 +320,7 @@ interface CalendarPost {
 export declare class CalendarResource extends BaseResource {
   readonly customEvents: CalendarCustomEventsResource;
   constructor(httpClient: BaseHttpClient);
-  get(params: CalendarParams): Promise<CalendarResponse>;
+  get(params: CalendarParams, options?: CallOptions): Promise<CalendarResponse>;
 }
 interface CalendarResponse {
   Result: boolean;
@@ -314,6 +330,10 @@ interface CalendarResponse {
   Messages: Record<string, CalendarMessage>;
   Posts: Record<string, CalendarPost>;
   CustomEvents: CustomCalendarEvent[];
+}
+interface CallOptions {
+  signal?: AbortSignal | undefined;
+  timeout?: number | undefined;
 }
 interface Campaign {
   Id: string;
@@ -375,14 +395,18 @@ interface CampaignListParams extends PaginationParams {
 }
 type CampaignStatus = 'active' | 'paused' | 'archived' | 'complete';
 export declare class CampaignsResource extends BaseResource {
-  get(id: string, params?: CampaignGetParams): Promise<Campaign>;
-  list(params?: CampaignListParams): Promise<PaginatedApiResponse<CampaignListItem>>;
+  get(id: string, params?: CampaignGetParams, options?: CallOptions): Promise<Campaign>;
+  list(
+    params?: CampaignListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<CampaignListItem>>;
   listAll(
     params?: Omit<CampaignListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<CampaignListItem, void, undefined>;
-  create(params: CreateCampaignParams): Promise<Campaign>;
-  update(id: string, params: UpdateCampaignParams): Promise<Campaign>;
-  delete(id: string): Promise<BaseApiResponse>;
+  create(params: CreateCampaignParams, options?: CallOptions): Promise<Campaign>;
+  update(id: string, params: UpdateCampaignParams, options?: CallOptions): Promise<Campaign>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface CannedResponse {
   ID: string;
@@ -402,12 +426,16 @@ interface CannedResponseListParams extends PaginationParams {
 }
 type CannedResponseVisibility = 'shared' | 'private';
 export declare class CannedResponsesResource extends BaseResource {
-  list(params?: CannedResponseListParams): Promise<PaginatedApiResponse<CannedResponse>>;
+  list(
+    params?: CannedResponseListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<CannedResponse>>;
   listAll(
     params?: Omit<CannedResponseListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<CannedResponse, void, undefined>;
-  get(id: string): Promise<CannedResponse>;
-  create(params: CreateCannedResponseParams): Promise<CannedResponse>;
+  get(id: string, options?: CallOptions): Promise<CannedResponse>;
+  create(params: CreateCannedResponseParams, options?: CallOptions): Promise<CannedResponse>;
 }
 interface ChangePostCampaignParams {
   campaignId: string;
@@ -452,9 +480,10 @@ interface ClickListParams {
   after?: string;
 }
 export declare class ClicksResource extends BaseResource {
-  list(params?: ClickListParams): Promise<PaginatedApiResponse<Click>>;
+  list(params?: ClickListParams, options?: CallOptions): Promise<PaginatedApiResponse<Click>>;
   listAll(
     params?: Omit<ClickListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<Click, void, undefined>;
 }
 interface Cname {
@@ -465,10 +494,10 @@ interface Cname {
   Name: string;
 }
 export declare class CnamesResource extends BaseResource {
-  list(): Promise<PaginatedApiResponse<Cname>>;
-  create(params: CreateCnameParams): Promise<Cname>;
-  update(id: string, params: UpdateCnameParams): Promise<Cname>;
-  delete(id: string): Promise<BaseApiResponse>;
+  list(options?: CallOptions): Promise<PaginatedApiResponse<Cname>>;
+  create(params: CreateCnameParams, options?: CallOptions): Promise<Cname>;
+  update(id: string, params: UpdateCnameParams, options?: CallOptions): Promise<Cname>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface Comment {
   ProfileName: string;
@@ -496,8 +525,12 @@ interface CommentsByPostlogParams {
   beforeCommentId: string;
 }
 export declare class CommentsResource extends BaseResource {
-  list(params?: CommentListParams): Promise<Comment[]>;
-  listByPostlog(postlogId: string, params?: CommentsByPostlogParams): Promise<Comment[]>;
+  list(params?: CommentListParams, options?: CallOptions): Promise<Comment[]>;
+  listByPostlog(
+    postlogId: string,
+    params?: CommentsByPostlogParams,
+    options?: CallOptions,
+  ): Promise<Comment[]>;
 }
 interface Conversation {
   Id: string;
@@ -568,13 +601,21 @@ interface ConversationTagRef {
   Name: string;
 }
 export declare class ConversationTagsResource extends BaseResource {
-  list(params?: ConversationTagListParams): Promise<PaginatedApiResponse<ConversationTag>>;
+  list(
+    params?: ConversationTagListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<ConversationTag>>;
   listAll(
     params?: Omit<ConversationTagListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<ConversationTag, void, undefined>;
-  get(id: string): Promise<ConversationTag>;
-  update(id: string, params: UpdateConversationTagParams): Promise<BaseApiResponse>;
-  delete(id: string): Promise<BaseApiResponse>;
+  get(id: string, options?: CallOptions): Promise<ConversationTag>;
+  update(
+    id: string,
+    params: UpdateConversationTagParams,
+    options?: CallOptions,
+  ): Promise<BaseApiResponse>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface ConversationTimeline {
   Content: ConversationTimelineContent | null;
@@ -612,15 +653,35 @@ interface ConversationTimelineParams {
   last_loaded_id?: string;
 }
 export declare class ConversationsResource extends BaseResource {
-  list(params?: ConversationListParams): Promise<ConversationListResponse>;
-  get(id: string): Promise<Conversation>;
-  updateStatus(id: string, status: ConversationStatus): Promise<BaseApiResponse>;
-  getTimeline(id: string, params?: ConversationTimelineParams): Promise<ConversationTimeline>;
-  assign(id: string, params: AssignConversationParams): Promise<ConversationAssignment>;
-  addNote(id: string, note: string): Promise<ConversationTimelineEntry>;
-  updateTags(id: string, tags: string[]): Promise<ConversationTagRef[]>;
-  reply(id: string, params: ReplyConversationParams): Promise<BaseApiResponse>;
-  createSalesforceCase(id: string, params: CreateSalesforceCaseParams): Promise<BaseApiResponse>;
+  list(params?: ConversationListParams, options?: CallOptions): Promise<ConversationListResponse>;
+  get(id: string, options?: CallOptions): Promise<Conversation>;
+  updateStatus(
+    id: string,
+    status: ConversationStatus,
+    options?: CallOptions,
+  ): Promise<BaseApiResponse>;
+  getTimeline(
+    id: string,
+    params?: ConversationTimelineParams,
+    options?: CallOptions,
+  ): Promise<ConversationTimeline>;
+  assign(
+    id: string,
+    params: AssignConversationParams,
+    options?: CallOptions,
+  ): Promise<ConversationAssignment>;
+  addNote(id: string, note: string, options?: CallOptions): Promise<ConversationTimelineEntry>;
+  updateTags(id: string, tags: string[], options?: CallOptions): Promise<ConversationTagRef[]>;
+  reply(
+    id: string,
+    params: ReplyConversationParams,
+    options?: CallOptions,
+  ): Promise<BaseApiResponse>;
+  createSalesforceCase(
+    id: string,
+    params: CreateSalesforceCaseParams,
+    options?: CallOptions,
+  ): Promise<BaseApiResponse>;
 }
 interface ConversionTag {
   Id: string;
@@ -630,7 +691,7 @@ interface ConversionTag {
   Conversions: number;
 }
 export declare class ConversionTagsResource extends BaseResource {
-  list(): Promise<PaginatedApiResponse<ConversionTag>>;
+  list(options?: CallOptions): Promise<PaginatedApiResponse<ConversionTag>>;
 }
 interface CreateCampaignParams {
   name: string;
@@ -845,12 +906,17 @@ interface DashboardWidget {
   Height: number;
 }
 export declare class DashboardsResource extends BaseResource {
-  list(params?: DashboardListParams): Promise<DashboardListResponse>;
+  list(params?: DashboardListParams, options?: CallOptions): Promise<DashboardListResponse>;
   listAll(
     params?: Omit<DashboardListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<DashboardListItem, void, undefined>;
-  get(id: string): Promise<Dashboard>;
-  getReportData(dashboardId: string, params: DashboardReportParams): Promise<DashboardReportData>;
+  get(id: string, options?: CallOptions): Promise<Dashboard>;
+  getReportData(
+    dashboardId: string,
+    params: DashboardReportParams,
+    options?: CallOptions,
+  ): Promise<DashboardReportData>;
 }
 export declare class EventsNamespace {
   readonly webhooks: WebhookConfigsResource;
@@ -891,8 +957,11 @@ interface ExportListParams {
   status?: 'active' | 'inactive';
 }
 export declare class ExportsResource extends BaseResource {
-  get(id: string): Promise<ExportDetail>;
-  list(params?: ExportListParams): Promise<{
+  get(id: string, options?: CallOptions): Promise<ExportDetail>;
+  list(
+    params?: ExportListParams,
+    options?: CallOptions,
+  ): Promise<{
     Exports: ExportItem[];
     Total: number;
   }>;
@@ -925,11 +994,11 @@ interface FolderListParams {
   orderDir?: 'asc' | 'desc';
 }
 export declare class FoldersResource extends BaseResource {
-  list(params?: FolderListParams): Promise<PaginatedApiResponse<Folder>>;
-  get(id: string): Promise<Folder>;
-  create(params: CreateFolderParams): Promise<Folder>;
-  rename(id: string, name: string): Promise<Folder>;
-  delete(id: string): Promise<BaseApiResponse>;
+  list(params?: FolderListParams, options?: CallOptions): Promise<PaginatedApiResponse<Folder>>;
+  get(id: string, options?: CallOptions): Promise<Folder>;
+  create(params: CreateFolderParams, options?: CallOptions): Promise<Folder>;
+  rename(id: string, name: string, options?: CallOptions): Promise<Folder>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface FollowerDataPoint {
   Followers: number;
@@ -941,7 +1010,11 @@ interface FollowersParams {
   toDate?: string;
 }
 export declare class FollowersResource extends BaseResource {
-  get(credentialId: string, params?: FollowersParams): Promise<FollowerDataPoint[]>;
+  get(
+    credentialId: string,
+    params?: FollowersParams,
+    options?: CallOptions,
+  ): Promise<FollowerDataPoint[]>;
 }
 interface HttpClientConfig {
   baseUrl: string;
@@ -994,11 +1067,12 @@ interface Lead {
   RemoteLeads: LeadRemoteLink[];
 }
 export declare class LeadActivitiesResource extends BaseResource {
-  list(params?: LeadActivityListParams): Promise<LeadActivityListResponse>;
+  list(params?: LeadActivityListParams, options?: CallOptions): Promise<LeadActivityListResponse>;
   listAll(
     params?: Omit<LeadActivityListParams, '_count' | 'next'>,
+    options?: CallOptions,
   ): AsyncGenerator<LeadActivity, void, undefined>;
-  delete(id: string, leadId: string): Promise<BaseApiResponse>;
+  delete(id: string, leadId: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface LeadActivity {
   Id: string;
@@ -1021,7 +1095,7 @@ interface LeadActivityListResponse extends BaseApiResponse {
   Next?: string;
 }
 export declare class LeadLinksResource extends BaseResource {
-  replace(params: ReplaceLeadLinkParams): Promise<BaseApiResponse>;
+  replace(params: ReplaceLeadLinkParams, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface LeadListParams {
   search?: string;
@@ -1046,10 +1120,13 @@ export declare class LeadsNamespace {
   constructor(httpClient: BaseHttpClient);
 }
 export declare class LeadsResource extends BaseResource {
-  get(id: string): Promise<Lead>;
-  list(params?: LeadListParams): Promise<PaginatedApiResponse<Lead>>;
-  listAll(params?: Omit<LeadListParams, '_page' | '_count'>): AsyncGenerator<Lead, void, undefined>;
-  delete(id: string): Promise<BaseApiResponse>;
+  get(id: string, options?: CallOptions): Promise<Lead>;
+  list(params?: LeadListParams, options?: CallOptions): Promise<PaginatedApiResponse<Lead>>;
+  listAll(
+    params?: Omit<LeadListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<Lead, void, undefined>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface Link {
   Created: string;
@@ -1098,12 +1175,13 @@ interface LinkRecord {
   Converts: number;
 }
 export declare class LinksResource extends BaseResource {
-  getByHash(hash: string): Promise<Link>;
-  list(params?: LinkListParams): Promise<PaginatedApiResponse<LinkListItem>>;
+  getByHash(hash: string, options?: CallOptions): Promise<Link>;
+  list(params?: LinkListParams, options?: CallOptions): Promise<PaginatedApiResponse<LinkListItem>>;
   listAll(
     params?: Omit<LinkListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<LinkListItem, void, undefined>;
-  update(id: string, params: UpdateLinkParams): Promise<LinkRecord>;
+  update(id: string, params: UpdateLinkParams, options?: CallOptions): Promise<LinkRecord>;
 }
 interface MeResponse extends BaseApiResponse {
   User: {
@@ -1149,13 +1227,17 @@ export declare class MediaNamespace {
   constructor(httpClient: BaseHttpClient);
 }
 export declare class MediaResource extends BaseResource {
-  get(id: string): Promise<MediaItem>;
-  list(params?: MediaListParams): Promise<PaginatedApiResponse<MediaListItem>>;
+  get(id: string, options?: CallOptions): Promise<MediaItem>;
+  list(
+    params?: MediaListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<MediaListItem>>;
   listAll(
     params?: Omit<MediaListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<MediaListItem, void, undefined>;
-  create(params: CreateMediaParams): Promise<MediaItem>;
-  delete(id: string): Promise<BaseApiResponse>;
+  create(params: CreateMediaParams, options?: CallOptions): Promise<MediaItem>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 type MediaType = 'Image' | 'Video' | 'ImageUrl' | 'PDF';
 interface Message {
@@ -1214,14 +1296,16 @@ export declare class MessagesResource extends BaseResource {
     params?: {
       withTags?: 0 | 1;
     },
+    options?: CallOptions,
   ): Promise<Message>;
-  list(params?: MessageListParams): Promise<PaginatedApiResponse<Message>>;
+  list(params?: MessageListParams, options?: CallOptions): Promise<PaginatedApiResponse<Message>>;
   listAll(
     params?: Omit<MessageListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<Message, void, undefined>;
-  create(params: CreateMessageParams): Promise<Message>;
-  update(id: string, params: UpdateMessageParams): Promise<Message>;
-  delete(id: string): Promise<BaseApiResponse>;
+  create(params: CreateMessageParams, options?: CallOptions): Promise<Message>;
+  update(id: string, params: UpdateMessageParams, options?: CallOptions): Promise<Message>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 type Network =
   | 'Twitter'
@@ -1258,8 +1342,8 @@ interface NotificationSettings {
   SendDailyEmailReport: boolean;
 }
 export declare class NotificationsResource extends BaseResource {
-  get(): Promise<NotificationSettings>;
-  update(params: UpdateNotificationParams): Promise<NotificationSettings>;
+  get(options?: CallOptions): Promise<NotificationSettings>;
+  update(params: UpdateNotificationParams, options?: CallOptions): Promise<NotificationSettings>;
 }
 export declare class Oktopost {
   private readonly httpClient;
@@ -1274,8 +1358,11 @@ export declare class Oktopost {
   readonly leads: LeadsNamespace;
   readonly events: EventsNamespace;
   constructor(config: OktopostConfig);
-  me(): Promise<MeResponse>;
+  me(options?: CallOptions): Promise<MeResponse>;
   getHttpClient(): BaseHttpClient;
+}
+export declare class OktopostAbortError extends OktopostError {
+  constructor(message?: string, statusCode?: number, options?: OktopostErrorOptions);
 }
 type OktopostApiCodes = Record<string, Record<string, number>>;
 export declare class OktopostApiError extends OktopostError {
@@ -1377,6 +1464,7 @@ interface OktopostRequestInfo {
   url: string;
   headers: Record<string, string>;
   body?: string;
+  attempt: number;
 }
 export declare class OktopostResponseBodyError extends OktopostError {
   constructor(message: string, statusCode: number, options?: OktopostErrorOptions);
@@ -1386,6 +1474,7 @@ interface OktopostResponseInfo {
   headers: Record<string, string>;
   body: unknown;
   durationMs: number;
+  attempt: number;
 }
 export declare class OktopostTimeoutError extends OktopostError {
   constructor(message?: string, statusCode?: number, options?: OktopostErrorOptions);
@@ -1433,7 +1522,7 @@ interface Post {
   FirstComment?: FirstComment;
 }
 export declare class PostAnalyticsResource extends BaseResource {
-  get(postId: string): Promise<PostAnalyticsStats>;
+  get(postId: string, options?: CallOptions): Promise<PostAnalyticsStats>;
 }
 interface PostAnalyticsStats {
   LinkClicks: number;
@@ -1456,8 +1545,8 @@ interface PostListParams extends PaginationParams {
   after?: string;
 }
 export declare class PostLogResource extends BaseResource {
-  listByPost(postId: string): Promise<Postlog[]>;
-  get(id: string, params?: PostlogGetParams): Promise<Postlog>;
+  listByPost(postId: string, options?: CallOptions): Promise<Postlog[]>;
+  get(id: string, params?: PostlogGetParams, options?: CallOptions): Promise<Postlog>;
 }
 type PostSource = 'UI' | 'API' | 'Autoposter' | 'Bookmarklet' | 'Board' | 'Embedded';
 interface PostStats {
@@ -1508,13 +1597,20 @@ interface PostlogStats {
   UserFollowsAdded: number;
 }
 export declare class PostsResource extends BaseResource {
-  get(id: string, params?: PostGetParams): Promise<Post>;
-  list(params?: PostListParams): Promise<PaginatedApiResponse<Post>>;
-  listAll(params?: Omit<PostListParams, '_page' | '_count'>): AsyncGenerator<Post, void, undefined>;
-  create(params: CreatePostParams): Promise<Post>;
-  update(id: string, params: UpdatePostParams): Promise<Post>;
-  changeCampaign(id: string, params: ChangePostCampaignParams): Promise<Post>;
-  delete(id: string): Promise<BaseApiResponse>;
+  get(id: string, params?: PostGetParams, options?: CallOptions): Promise<Post>;
+  list(params?: PostListParams, options?: CallOptions): Promise<PaginatedApiResponse<Post>>;
+  listAll(
+    params?: Omit<PostListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<Post, void, undefined>;
+  create(params: CreatePostParams, options?: CallOptions): Promise<Post>;
+  update(id: string, params: UpdatePostParams, options?: CallOptions): Promise<Post>;
+  changeCampaign(
+    id: string,
+    params: ChangePostCampaignParams,
+    options?: CallOptions,
+  ): Promise<Post>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 export declare class PublishingNamespace {
   readonly campaigns: CampaignsResource;
@@ -1567,9 +1663,9 @@ interface ReplyConversationParams {
   parent_comment_id?: string;
   media?: unknown[];
 }
-interface RequestOptions {
-  query?: object;
-  body?: object;
+interface RequestOptions extends CallOptions {
+  query?: object | undefined;
+  body?: object | undefined;
 }
 export declare const SDK_VERSION: string;
 type SingleApiResponse<K extends string, T> = BaseApiResponse & {
@@ -1591,24 +1687,33 @@ interface SocialProfileListParams {
   includeInvalid?: 0 | 1;
 }
 export declare class SocialProfilesResource extends BaseResource {
-  get(id: string): Promise<SocialProfile>;
-  list(params?: SocialProfileListParams): Promise<PaginatedApiResponse<SocialProfile>>;
-  update(id: string, params: UpdateSocialProfileParams): Promise<SocialProfile>;
-  delete(id: string): Promise<BaseApiResponse>;
+  get(id: string, options?: CallOptions): Promise<SocialProfile>;
+  list(
+    params?: SocialProfileListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<SocialProfile>>;
+  update(
+    id: string,
+    params: UpdateSocialProfileParams,
+    options?: CallOptions,
+  ): Promise<SocialProfile>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
   listTargetingPresets(
     id: string,
     params?: TargetingPresetListParams,
+    options?: CallOptions,
   ): Promise<PaginatedApiResponse<TargetingPreset>>;
 }
 export declare class StoriesResource extends BaseResource {
-  get(id: string): Promise<Story>;
-  list(params?: StoryListParams): Promise<PaginatedApiResponse<Story>>;
+  get(id: string, options?: CallOptions): Promise<Story>;
+  list(params?: StoryListParams, options?: CallOptions): Promise<PaginatedApiResponse<Story>>;
   listAll(
     params?: Omit<StoryListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<Story, void, undefined>;
-  create(params: CreateStoryParams): Promise<Story>;
-  update(id: string, params: UpdateStoryParams): Promise<Story>;
-  delete(id: string): Promise<BaseApiResponse>;
+  create(params: CreateStoryParams, options?: CallOptions): Promise<Story>;
+  update(id: string, params: UpdateStoryParams, options?: CallOptions): Promise<Story>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface Story {
   ID: string;
@@ -1685,11 +1790,11 @@ interface StreamTab {
   Created: string;
 }
 export declare class StreamTabsResource extends BaseResource {
-  get(id: string): Promise<StreamTab>;
-  list(): Promise<PaginatedApiResponse<StreamTab>>;
-  create(params: CreateStreamTabParams): Promise<StreamTab>;
-  update(id: string, params: UpdateStreamTabParams): Promise<StreamTab>;
-  delete(id: string): Promise<BaseApiResponse>;
+  get(id: string, options?: CallOptions): Promise<StreamTab>;
+  list(options?: CallOptions): Promise<PaginatedApiResponse<StreamTab>>;
+  create(params: CreateStreamTabParams, options?: CallOptions): Promise<StreamTab>;
+  update(id: string, params: UpdateStreamTabParams, options?: CallOptions): Promise<StreamTab>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 type StreamType = 'keyword' | 'mention' | 'feed' | 'favorite' | 'home' | 'page' | 'tags';
 export declare class StreamsNamespace {
@@ -1698,10 +1803,14 @@ export declare class StreamsNamespace {
   constructor(httpClient: BaseHttpClient);
 }
 export declare class StreamsResource extends BaseResource {
-  list(params?: StreamListParams): Promise<Stream[]>;
-  create(params: CreateStreamParams): Promise<Stream>;
-  updatePosition(id: string, params: UpdateStreamPositionParams): Promise<Stream>;
-  delete(id: string): Promise<BaseApiResponse>;
+  list(params?: StreamListParams, options?: CallOptions): Promise<Stream[]>;
+  create(params: CreateStreamParams, options?: CallOptions): Promise<Stream>;
+  updatePosition(
+    id: string,
+    params: UpdateStreamPositionParams,
+    options?: CallOptions,
+  ): Promise<Stream>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface Tag {
   Id: string;
@@ -1711,12 +1820,15 @@ interface Tag {
 }
 type TagListParams = PaginationParams;
 export declare class TagsResource extends BaseResource {
-  get(id: string): Promise<Tag>;
-  list(params?: TagListParams): Promise<PaginatedApiResponse<Tag>>;
-  listAll(params?: Omit<TagListParams, '_page' | '_count'>): AsyncGenerator<Tag, void, undefined>;
-  create(params: CreateTagParams): Promise<Tag>;
-  update(id: string, params: UpdateTagParams): Promise<Tag>;
-  delete(id: string): Promise<BaseApiResponse>;
+  get(id: string, options?: CallOptions): Promise<Tag>;
+  list(params?: TagListParams, options?: CallOptions): Promise<PaginatedApiResponse<Tag>>;
+  listAll(
+    params?: Omit<TagListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<Tag, void, undefined>;
+  create(params: CreateTagParams, options?: CallOptions): Promise<Tag>;
+  update(id: string, params: UpdateTagParams, options?: CallOptions): Promise<Tag>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface TargetingPreset {
   Id: string;
@@ -1741,17 +1853,25 @@ interface Team {
   Name: string;
 }
 export declare class TeamEntitiesResource extends BaseResource {
-  list(entityId: string): Promise<Team[]>;
-  add(entityId: string, params: AddTeamEntitiesParams): Promise<BaseApiResponse>;
-  remove(entityId: string, params: RemoveTeamEntitiesParams): Promise<BaseApiResponse>;
+  list(entityId: string, options?: CallOptions): Promise<Team[]>;
+  add(
+    entityId: string,
+    params: AddTeamEntitiesParams,
+    options?: CallOptions,
+  ): Promise<BaseApiResponse>;
+  remove(
+    entityId: string,
+    params: RemoveTeamEntitiesParams,
+    options?: CallOptions,
+  ): Promise<BaseApiResponse>;
 }
 export declare class TeamsResource extends BaseResource {
-  get(id: string): Promise<Team>;
-  list(): Promise<PaginatedApiResponse<Team>>;
-  listAll(): AsyncGenerator<Team, void, undefined>;
-  create(params: CreateTeamParams): Promise<Team>;
-  update(id: string, params: UpdateTeamParams): Promise<Team>;
-  delete(id: string): Promise<BaseApiResponse>;
+  get(id: string, options?: CallOptions): Promise<Team>;
+  list(options?: CallOptions): Promise<PaginatedApiResponse<Team>>;
+  listAll(options?: CallOptions): AsyncGenerator<Team, void, undefined>;
+  create(params: CreateTeamParams, options?: CallOptions): Promise<Team>;
+  update(id: string, params: UpdateTeamParams, options?: CallOptions): Promise<Team>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface Topic {
   Id: string;
@@ -1766,13 +1886,14 @@ interface TopicListParams {
   boardId?: string;
 }
 export declare class TopicsResource extends BaseResource {
-  list(params?: TopicListParams): Promise<PaginatedApiResponse<Topic>>;
+  list(params?: TopicListParams, options?: CallOptions): Promise<PaginatedApiResponse<Topic>>;
   listAll(
     params?: Omit<TopicListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<Topic, void, undefined>;
-  create(params: CreateTopicParams): Promise<BoardTopic | null>;
-  update(id: string, params: UpdateTopicParams): Promise<BoardTopic>;
-  delete(id: string): Promise<BaseApiResponse>;
+  create(params: CreateTopicParams, options?: CallOptions): Promise<BoardTopic | null>;
+  update(id: string, params: UpdateTopicParams, options?: CallOptions): Promise<BoardTopic>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface UpdateCampaignParams {
   name?: string;
@@ -1893,13 +2014,14 @@ interface UploadListParams extends PaginationParams {
 }
 type UploadStatus = 'pending' | 'failed' | 'complete';
 export declare class UploadsResource extends BaseResource {
-  get(id: string): Promise<Upload>;
-  list(params?: UploadListParams): Promise<PaginatedApiResponse<Upload>>;
+  get(id: string, options?: CallOptions): Promise<Upload>;
+  list(params?: UploadListParams, options?: CallOptions): Promise<PaginatedApiResponse<Upload>>;
   listAll(
     params?: Omit<UploadListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<Upload, void, undefined>;
-  create(params: CreateUploadParams): Promise<Upload>;
-  validateVideo(mediaId: string): Promise<Record<string, VideoValidation>>;
+  create(params: CreateUploadParams, options?: CallOptions): Promise<Upload>;
+  validateVideo(mediaId: string, options?: CallOptions): Promise<Record<string, VideoValidation>>;
 }
 interface User {
   Id: string;
@@ -1937,14 +2059,15 @@ interface UserListParams extends PaginationParams {
 }
 type UserRole = 'admin' | 'publisher' | 'contributor' | 'read';
 export declare class UsersResource extends BaseResource {
-  get(id: string): Promise<User>;
-  list(params?: UserListParams): Promise<PaginatedApiResponse<UserListItem>>;
+  get(id: string, options?: CallOptions): Promise<User>;
+  list(params?: UserListParams, options?: CallOptions): Promise<PaginatedApiResponse<UserListItem>>;
   listAll(
     params?: Omit<UserListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<UserListItem, void, undefined>;
-  create(params: CreateUserParams): Promise<User>;
-  update(id: string, params: UpdateUserParams): Promise<User>;
-  delete(id: string): Promise<BaseApiResponse>;
+  create(params: CreateUserParams, options?: CallOptions): Promise<User>;
+  update(id: string, params: UpdateUserParams, options?: CallOptions): Promise<User>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface VideoValidation {
   isValid: boolean;
@@ -1971,14 +2094,22 @@ interface WebhookConfigListParams {
   _count?: 20 | 25 | 50 | 100;
 }
 export declare class WebhookConfigsResource extends BaseResource {
-  get(id: string): Promise<WebhookConfig>;
-  list(params?: WebhookConfigListParams): Promise<PaginatedApiResponse<WebhookConfig>>;
+  get(id: string, options?: CallOptions): Promise<WebhookConfig>;
+  list(
+    params?: WebhookConfigListParams,
+    options?: CallOptions,
+  ): Promise<PaginatedApiResponse<WebhookConfig>>;
   listAll(
     params?: Omit<WebhookConfigListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<WebhookConfig, void, undefined>;
-  create(params: CreateWebhookConfigParams): Promise<WebhookConfig>;
-  update(id: string, params: UpdateWebhookConfigParams): Promise<WebhookConfig>;
-  delete(id: string): Promise<BaseApiResponse>;
+  create(params: CreateWebhookConfigParams, options?: CallOptions): Promise<WebhookConfig>;
+  update(
+    id: string,
+    params: UpdateWebhookConfigParams,
+    options?: CallOptions,
+  ): Promise<WebhookConfig>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface WebhookLogEntry {
   Id: string;
@@ -1992,7 +2123,7 @@ interface WebhookLogEntry {
   };
 }
 export declare class WebhookLogResource extends BaseResource {
-  list(webhookId: string): Promise<PaginatedApiResponse<WebhookLogEntry>>;
+  list(webhookId: string, options?: CallOptions): Promise<PaginatedApiResponse<WebhookLogEntry>>;
 }
 interface Workflow {
   Id: string;
@@ -2055,15 +2186,15 @@ interface WorkflowItemNoteListResponse {
   Notes: WorkflowItemNote[];
 }
 export declare class WorkflowItemNotesResource extends BaseResource {
-  list(itemId: string): Promise<WorkflowItemNoteListResponse>;
-  create(itemId: string, note: string): Promise<BaseApiResponse>;
+  list(itemId: string, options?: CallOptions): Promise<WorkflowItemNoteListResponse>;
+  create(itemId: string, note: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 export declare class WorkflowItemsResource extends BaseResource {
-  list(params?: WorkflowItemListParams): Promise<WorkflowItemListResponse>;
-  create(params: CreateWorkflowItemParams): Promise<WorkflowItem>;
-  approve(id: string, params?: ApproveRejectParams): Promise<WorkflowItem>;
-  reject(id: string, params?: ApproveRejectParams): Promise<WorkflowItem>;
-  delete(id: string): Promise<BaseApiResponse>;
+  list(params?: WorkflowItemListParams, options?: CallOptions): Promise<WorkflowItemListResponse>;
+  create(params: CreateWorkflowItemParams, options?: CallOptions): Promise<WorkflowItem>;
+  approve(id: string, params?: ApproveRejectParams, options?: CallOptions): Promise<WorkflowItem>;
+  reject(id: string, params?: ApproveRejectParams, options?: CallOptions): Promise<WorkflowItem>;
+  delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface WorkflowListParams {
   withSteps?: 0 | 1;
@@ -2086,12 +2217,12 @@ interface WorkflowStepListParams {
   workflowId?: string;
 }
 export declare class WorkflowStepsResource extends BaseResource {
-  get(id: string): Promise<WorkflowStep>;
-  list(params?: WorkflowStepListParams): Promise<WorkflowStep[]>;
+  get(id: string, options?: CallOptions): Promise<WorkflowStep>;
+  list(params?: WorkflowStepListParams, options?: CallOptions): Promise<WorkflowStep[]>;
 }
 export declare class WorkflowsResource extends BaseResource {
-  get(id: string, params?: WorkflowGetParams): Promise<Workflow>;
-  list(params?: WorkflowListParams): Promise<Workflow[]>;
+  get(id: string, params?: WorkflowGetParams, options?: CallOptions): Promise<Workflow>;
+  list(params?: WorkflowListParams, options?: CallOptions): Promise<Workflow[]>;
 }
 export declare function collectAll<T>(iterable: AsyncIterable<T>): Promise<T[]>;
 export type {
@@ -2121,6 +2252,7 @@ export type {
   CalendarParams,
   CalendarPost,
   CalendarResponse,
+  CallOptions,
   Campaign,
   CampaignGetParams,
   CampaignListItem,
