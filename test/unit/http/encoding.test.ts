@@ -1,7 +1,10 @@
 import { runInNewContext } from 'node:vm';
 import { BaseHttpClient } from '../../../src/http/base-client.js';
 import { OktopostError } from '../../../src/http/errors.js';
-import { CalendarCustomEventsResource, CalendarResource } from '../../../src/resources/publishing/calendar.js';
+import {
+  CalendarCustomEventsResource,
+  CalendarResource,
+} from '../../../src/resources/publishing/calendar.js';
 import { ConversationsResource } from '../../../src/resources/inbox/conversations.js';
 import { AdvocatesResource } from '../../../src/resources/advocacy/advocates.js';
 import { DashboardsResource } from '../../../src/resources/analytics/dashboards.js';
@@ -175,6 +178,24 @@ describe('a value the encoder cannot send', () => {
 
     await expect(client.post('/raw', { name: 'Launch', value })).rejects.toThrow(
       `Cannot send params.value of POST /raw, which is ${kind}: ${sendable}`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a 100,000-character name', 'A'.repeat(100_000), `${'A'.repeat(40)}…`],
+    ['a newline in its name', 'Draft\nINFO forged log line', 'Draft\\nINFO forged log line'],
+    [
+      'a line separator and a C1 control in its name',
+      'Draft\u2028\u0085INFO',
+      'Draft\\u2028\\u0085INFO',
+    ],
+  ])('caps and escapes the name of a class with %s', async (_case, name, shown) => {
+    const { client, fetch } = createClientWithFetch();
+    const Named = { [name]: class {} }[name];
+
+    await expect(client.post('/raw', { value: new Named() })).rejects.toThrow(
+      `Cannot send params.value of POST /raw, which is an instance of ${shown}: ${sendable}`,
     );
     expect(fetch).not.toHaveBeenCalled();
   });

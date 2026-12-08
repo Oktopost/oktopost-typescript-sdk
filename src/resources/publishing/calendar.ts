@@ -1,5 +1,5 @@
 import { BaseResource } from '../base-resource.js';
-import { path } from '../../http/path.js';
+import { path, requireId } from '../../http/path.js';
 import { unwrap } from '../../http/unwrap.js';
 import type { BaseHttpClient } from '../../http/base-client.js';
 import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
@@ -26,7 +26,7 @@ export class CalendarCustomEventsResource extends BaseResource {
 
   async get(id: string): Promise<CustomCalendarEvent> {
     return this.field<{ Item: CustomCalendarEvent }>('GET', path`/calendar/custom-events`, 'Item', {
-      query: { id },
+      query: { id: requireId(id, 'send id of GET /calendar/custom-events') },
     });
   }
 
@@ -57,7 +57,7 @@ export class CalendarCustomEventsResource extends BaseResource {
 
   async delete(id: string): Promise<BaseApiResponse> {
     return this.body<BaseApiResponse>('DELETE', path`/calendar/custom-events`, {
-      query: { id },
+      query: { id: requireId(id, 'send id of DELETE /calendar/custom-events') },
     });
   }
 }

@@ -1,12 +1,12 @@
 import { BaseResource } from '../base-resource.js';
-import { path } from '../../http/path.js';
+import { path, requireId } from '../../http/path.js';
 import { unwrap } from '../../http/unwrap.js';
 import type { Postlog, PostlogStats, PostlogGetParams } from '../../types/publishing.js';
 
 export class PostLogResource extends BaseResource {
   async listByPost(postId: string): Promise<Postlog[]> {
     return this.field<{ Postlogs: Postlog[] }>('GET', path`/postlog`, 'Postlogs', {
-      query: { postId },
+      query: { postId: requireId(postId, 'send postId of GET /postlog') },
     });
   }
 

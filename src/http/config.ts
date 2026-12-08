@@ -1,3 +1,4 @@
+import { describeValue } from './describe-value.js';
 import { OktopostConfigError } from './errors.js';
 
 export interface OktopostRequestInfo {
@@ -218,16 +219,4 @@ function checkOption(option: string, value: unknown, valid: boolean, expected: s
 
 function checkType(option: string, value: unknown, type: 'boolean' | 'function'): void {
   checkOption(option, value, value == null || typeof value === type, `a ${type}`);
-}
-
-function describeValue(value: unknown): string {
-  if (typeof value === 'string') {
-    return JSON.stringify(value);
-  }
-  if (typeof value === 'object' && value !== null) {
-    return Array.isArray(value) ? 'an array' : 'an object';
-  }
-  return typeof value === 'function' || typeof value === 'symbol'
-    ? `a ${typeof value}`
-    : String(value);
 }

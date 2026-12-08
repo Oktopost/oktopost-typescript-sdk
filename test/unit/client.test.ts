@@ -75,6 +75,18 @@ describe('Oktopost', () => {
       expect(error).toMatchObject({ message });
     });
 
+    it('describes an option whose Proxy traps throw without running them', () => {
+      const trap = () => {
+        throw new Error('trap');
+      };
+      const region = new Proxy({}, { get: trap, getPrototypeOf: trap, ownKeys: trap });
+
+      const error = thrownBy(construct({ region }));
+
+      expect(error).toBeInstanceOf(OktopostConfigError);
+      expect(error).toMatchObject({ message: "region must be 'us' or 'eu', got an object" });
+    });
+
     it.each([
       'api.oktopost.com/v2',
       'ftp://api.oktopost.com/v2',

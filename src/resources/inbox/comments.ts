@@ -17,13 +17,8 @@ export class CommentsResource extends BaseResource {
    * @deprecated The API docs mark `/v2/comments` deprecated; use `conversations.getTimeline`.
    */
   async listByPostlog(postlogId: string, params?: CommentsByPostlogParams): Promise<Comment[]> {
-    return this.field<{ Data: Comment[] }>(
-      'GET',
-      path`/comments/${encodeURIComponent(postlogId)}`,
-      'Data',
-      {
-        query: params,
-      },
-    );
+    return this.field<{ Data: Comment[] }>('GET', path`/comments/${postlogId}`, 'Data', {
+      query: params,
+    });
   }
 }

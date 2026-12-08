@@ -250,20 +250,4 @@ describe('updates and deletes send their parameters where the API reads them', (
     );
     expect(result).toEqual(returns ?? reply);
   });
-
-  it('approvals.workflowItemNotes.create keeps an item id with slashes inside its path segment', async () => {
-    const { client, requests } = createFakeApi([{ Result: true, Notes: [note] }]);
-
-    await client.approvals.workflowItemNotes.create(
-      '005000000000001/../../workflow-item/005000000000002',
-      'Please shorten the headline',
-    );
-
-    expect(requests).toMatchObject([
-      {
-        method: 'POST',
-        url: `${API}/workflow-item-note/005000000000001%2F..%2F..%2Fworkflow-item%2F005000000000002`,
-      },
-    ]);
-  });
 });

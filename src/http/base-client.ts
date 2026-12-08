@@ -9,6 +9,7 @@ import {
   type OktopostResponseInfo,
   type TransportConfig,
 } from './config.js';
+import { describeValue, isDate } from './describe-value.js';
 import {
   OktopostError,
   OktopostTimeoutError,
@@ -287,31 +288,14 @@ function isSendableScalar(value: unknown): boolean {
 }
 
 function unsendableError(path: string, request: string, value: unknown): OktopostError {
-  if (Object.prototype.toString.call(value) === '[object Date]') {
-    return new OktopostError(
-      `Cannot send ${path} of ${request}, which is a Date: pass the date string or Unix time ` +
-        "the parameter's type names",
-    );
-  }
-  if (typeof value === 'number') {
-    return new OktopostError(
-      `Cannot send ${path} of ${request}, which is ${value}: pass a finite number`,
-    );
-  }
+  const remedy = isDate(value)
+    ? "pass the date string or Unix time the parameter's type names"
+    : typeof value === 'number'
+      ? 'pass a finite number'
+      : 'pass a string, a finite number, a bigint, a boolean, or an array or plain object of those';
   return new OktopostError(
-    `Cannot send ${path} of ${request}, which is ${describeUnsendable(value)}: pass a string, ` +
-      'a finite number, a bigint, a boolean, or an array or plain object of those',
+    `Cannot send ${path} of ${request}, which is ${describeValue(value)}: ${remedy}`,
   );
-}
-
-function describeUnsendable(value: unknown): string {
-  if (typeof value !== 'object' || value === null) {
-    return `a ${typeof value}`;
-  }
-  const name: unknown = (value as { constructor?: { name?: unknown } }).constructor?.name;
-  return typeof name === 'string' && name !== ''
-    ? `an instance of ${name}`
-    : 'an object that is not a plain object';
 }
 
 /**
