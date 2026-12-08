@@ -1,4 +1,4 @@
-import type { PaginationParams } from './common.js';
+import type { PaginationParams, SortOrder } from './common.js';
 
 export interface Comment {
   ProfileName: string;
@@ -114,15 +114,6 @@ export interface Conversation {
   Language: string | null;
 }
 
-/** @deprecated The API never sent this shape: `addNote()` returns a `ConversationNote`. */
-export interface ConversationTimelineEntry {
-  Id: string;
-  Type: string;
-  Created: string;
-  Content: string;
-  CreatedBy?: string;
-}
-
 /**
  * The conversation as the network holds it, shaped by its kind: the comment threads of a post, the
  * messages of a private conversation, or a public Twitter conversation.
@@ -236,10 +227,7 @@ export type ConversationTagPageSize =
  * `|` sort by each in turn, for example `created,0|tag,1`; the type takes up to three, the API any
  * number.
  */
-export type ConversationTagOrder =
-  | `${'created' | 'tag'}${'' | ',0' | ',1'}`
-  | `${'created' | 'tag'}${'' | ',0' | ',1'}|${'created' | 'tag'}${'' | ',0' | ',1'}`
-  | `${'created' | 'tag'}${'' | ',0' | ',1'}|${'created' | 'tag'}${'' | ',0' | ',1'}|${'created' | 'tag'}${'' | ',0' | ',1'}`;
+export type ConversationTagOrder = SortOrder<'created' | 'tag'>;
 
 export interface ConversationTagListParams {
   /** Matches tags whose text contains this string, up to 255 characters. */

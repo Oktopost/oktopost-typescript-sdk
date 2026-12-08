@@ -64,6 +64,8 @@ describe('Oktopost', () => {
         { retryWritesOnServerError: 'yes' },
         'retryWritesOnServerError must be a boolean, got "yes"',
       ],
+      [{ shareThrottle: 'no' }, 'shareThrottle must be a boolean, got "no"'],
+      [{ shareThrottle: 0 }, 'shareThrottle must be a boolean, got 0'],
       [{ fetch: {} }, 'fetch must be a function, got an object'],
       [{ onResponse: 'log' }, 'onResponse must be a function, got "log"'],
       [{ region: 'EU' }, `region must be 'us' or 'eu', got "EU"`],
@@ -107,8 +109,37 @@ describe('Oktopost', () => {
       { maxRateLimitWaitMs: 0.5 },
       { maxRateLimitWaitMs: Infinity },
       { retryWritesOnServerError: false, baseUrl: 'http://localhost:8080/v2' },
+      { shareThrottle: false },
     ])('accepts %o', (options) => {
       expect(construct(options)).not.toThrow();
+    });
+
+    it.each([
+      'http://api.oktopost.com/v2',
+      'http://localhost.example.com/v2',
+      'http://127.0.0.2/v2',
+      'http://[::2]/v2',
+    ])('rejects the plain http baseUrl %s, which would send the API key unencrypted', (baseUrl) => {
+      const error = thrownBy(construct({ baseUrl }));
+      expect(error).toBeInstanceOf(OktopostConfigError);
+      expect(error).toMatchObject({
+        message:
+          'baseUrl must be an absolute https URL without credentials, query or fragment (http only for localhost, 127.0.0.1 or [::1])',
+      });
+    });
+
+    it.each([
+      ['http://localhost:8080/v2', 'http://localhost:8080/v2/me'],
+      ['http://127.0.0.1:3000/v2', 'http://127.0.0.1:3000/v2/me'],
+      ['http://[::1]:8080/v2', 'http://[::1]:8080/v2/me'],
+    ])('sends to the plain http baseUrl %s on this machine', async (baseUrl, url) => {
+      const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+        Response.json({ Result: true, User: {}, Account: {} }),
+      );
+
+      await construct({ baseUrl, fetch })().me();
+
+      expect(String(fetch.mock.calls[0][0])).toBe(url);
     });
 
     it('ignores region when baseUrl is given', async () => {
@@ -138,6 +169,7 @@ describe('Oktopost', () => {
           maxRetries: null,
           maxRateLimitWaitMs: null,
           retryWritesOnServerError: null,
+          shareThrottle: null,
           fetch: null,
           onRequest: null,
           onResponse: null,
@@ -257,13 +289,28 @@ describe('Oktopost', () => {
     expect(result.Account.Name).toBe('Acme');
   });
 
-  it('getHttpClient returns the internal http client', () => {
-    const client = new Oktopost({
-      accountId: 'id',
-      apiKey: 'key',
-      fetch: vi.fn(),
+  it('getHttpClient sends a path the SDK does not cover with the credentials and hooks of the client', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.json({ Result: true, Item: { Id: 'x1' } }),
+    );
+    const onRequest = vi.fn();
+    const client = new Oktopost({ accountId: 'id', apiKey: 'key', fetch, onRequest });
+
+    const body = await client
+      .getHttpClient()
+      .post('/uncovered', { name: 'a b' }, { timeout: 5_000 });
+
+    expect(body).toEqual({ Result: true, Item: { Id: 'x1' } });
+    const [url, init] = fetch.mock.calls[0];
+    expect(String(url)).toBe('https://api.oktopost.com/v2/uncovered');
+    expect(init).toMatchObject({
+      method: 'POST',
+      body: 'name=a+b',
+      headers: { Authorization: `Basic ${Buffer.from('id:key').toString('base64')}` },
     });
-    expect(client.getHttpClient()).toBeDefined();
+    expect(onRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST', url: 'https://api.oktopost.com/v2/uncovered' }),
+    );
   });
 
   it('passes onRequest and onResponse hooks', async () => {

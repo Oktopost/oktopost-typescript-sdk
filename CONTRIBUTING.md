@@ -23,10 +23,11 @@
 - `attw` (Are the Types Wrong) and `publint --strict` on the tarball;
 - the export names of every entry point (`oktopost`, `oktopost/webhooks`), value and type-only, for both `import` and `require`, from the declarations and at runtime, against `scripts/check-package/exports.json`;
 - the declarations of every entry point, for both `import` and `require`, against `scripts/check-package/declarations/<entry>.d.ts`: the shipped `.d.ts` printed without comments, top-level declarations sorted by name, formatted by Prettier. A changed signature, a removed field or a parameter that becomes required shows up as a diff of these files;
-- that every type in the shipped declarations is exported, so a consumer can name every type a public signature uses;
+- that every type in the shipped declarations is exported, so a consumer can name every type a public signature uses. `DECLARED_NOT_EXPORTED` at the top of the script lists the ones left out on purpose, each with its reason (`BaseResource`, the base class of the resource classes);
 - that the runtime `SDK_VERSION` equals the packed `package.json` version;
+- that the main entry loads and authenticates a call with `globalThis.Buffer` deleted, for both `import` and `require`, sending the Basic header of non-ASCII credentials as UTF-8;
 - a consumer typecheck of every entry point, importing every exported name, under `moduleResolution` `node16`, `nodenext`, `bundler` and `node10`, with `skipLibCheck: false`;
-- that `examples/*.ts` and the TypeScript snippets in the packed `README.md` compile against the package. Every consumer compile runs with `strict` and `exactOptionalPropertyTypes`, as strict consumers do, so an optional field that a consumer may set to `undefined` must say `| undefined` (`examples/cancel-a-call.ts` forwards an optional signal that way). Snippets may use the free names declared in `scripts/check-package/readme-globals.d.ts` (`client`, `rawBody`, ...); add one there when a new snippet needs it.
+- that `examples/*.ts` and the TypeScript snippets in the packed `README.md` compile against the package, with the `esnext.array` lib added for `Array.fromAsync`. Every consumer compile runs with `strict` and `exactOptionalPropertyTypes`, as strict consumers do, so an optional field that a consumer may set to `undefined` must say `| undefined` (`examples/cancel-a-call.ts` forwards an optional signal that way). Snippets may use the free names declared in `scripts/check-package/readme-globals.d.ts` (`client`, `rawBody`, ...); add one there when a new snippet needs it.
 
 When a check fails, the script keeps the tarball and the consumer project and prints their path, so the failing `tsc -p <tsconfig>` can be rerun by hand.
 

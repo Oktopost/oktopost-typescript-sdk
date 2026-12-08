@@ -8,7 +8,6 @@ import type {
   MessageListParams,
 } from '../../../src/types/publishing.js';
 import type { StreamListParams } from '../../../src/types/streams.js';
-import { collectAll } from '../../../src/pagination/paginator.js';
 import { createFakeApi } from '../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
@@ -275,7 +274,7 @@ describe('listAll of every list that pages', () => {
         page ?? ((items: Row[], total: number) => ({ Result: true, Items: items, Total: total }));
       const api = createFakeApi([wrap(rows.slice(0, 100), 101), wrap(rows.slice(100), 101)]);
 
-      const items = await collectAll(listAll(api.client));
+      const items = await Array.fromAsync(listAll(api.client));
 
       expect(items).toEqual(rows.map(item));
       expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual(
@@ -297,7 +296,7 @@ describe('listAll of a list that pages in one request', () => {
     }));
     const api = createFakeApi([{ Result: true, Items: rows, Total: 2 }]);
 
-    const items = await collectAll(
+    const items = await Array.fromAsync(
       api.client.publishing.messages.listAll({ ids: '004000000000001,004000000000002' }),
     );
 
@@ -319,7 +318,9 @@ describe('events.webhookLog.listAll keeps its tie-breakers after the order the c
   ] as const)('%s', async (order, sent) => {
     const api = createFakeApi([{ Result: true, Items: [], Total: 0 }]);
 
-    await collectAll(api.client.events.webhookLog.listAll('0WH000000000001', { _order: order }));
+    await Array.fromAsync(
+      api.client.events.webhookLog.listAll('0WH000000000001', { _order: order }),
+    );
 
     expect(api.requests.map((r) => r.url)).toEqual([
       `${API}/webhook-log/0WH000000000001?_order=${sent}&_page=0&_count=100`,

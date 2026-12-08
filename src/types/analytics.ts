@@ -1,4 +1,4 @@
-import type { PaginatedApiResponse, PaginationParams } from './common.js';
+import type { PaginatedApiResponse, PaginationParams, SortOrder } from './common.js';
 
 export interface PostAnalyticsStats {
   LinkClicks: number;
@@ -54,10 +54,7 @@ export interface Click {
  * `campaignName,1|created,0`; the type takes up to three, the API any number. Defaults to
  * `created,0`, newest first.
  */
-export type ClickOrder =
-  | `${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}`
-  | `${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}|${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}`
-  | `${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}|${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}|${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}`;
+export type ClickOrder = SortOrder<'created' | 'campaignName' | 'credentialName' | 'convertedDate'>;
 
 export interface ClickListParams {
   _page?: number;
@@ -119,16 +116,19 @@ export interface ExportDetail extends Omit<ExportItem, 'Status'> {
  * `,0` (descending) or `,1` (ascending). Keys joined by `|` sort by each in turn, for example
  * `status,1|last,0`; the type takes up to three, the API any number.
  */
-export type ExportOrder =
-  | `${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}`
-  | `${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}|${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}`
-  | `${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}|${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}|${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}`;
+export type ExportOrder = SortOrder<'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'>;
 
 export interface ExportListParams {
   _page?: number;
   /** Another key gets an empty list, not an error: the API answers `Exports: []`, `Total: -1`. */
   _order?: ExportOrder;
   status?: 'active' | 'inactive';
+}
+
+export interface ExportListResponse {
+  Exports: ExportItem[];
+  /** -1 when `_order` has a key the list does not sort by. */
+  Total: number;
 }
 
 export type DashboardVisibility = 'shared' | 'private';

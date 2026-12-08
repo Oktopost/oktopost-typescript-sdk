@@ -9,7 +9,11 @@ import { unwrap, unwrapList } from '../http/unwrap.js';
 import type { PaginatedApiResponse } from '../types/common.js';
 
 export abstract class BaseResource {
-  constructor(protected readonly httpClient: BaseHttpClient) {}
+  readonly #httpClient: BaseHttpClient;
+
+  constructor(httpClient: BaseHttpClient) {
+    this.#httpClient = httpClient;
+  }
 
   /**
    * @internal
@@ -22,7 +26,7 @@ export abstract class BaseResource {
     content?: RequestContent,
     options?: CallOptions,
   ): Promise<ApiResponse<B>> {
-    return this.httpClient.send<B>(method, path, content, options);
+    return this.#httpClient.send<B>(method, path, content, options);
   }
 
   /** @internal */
@@ -51,6 +55,7 @@ export abstract class BaseResource {
   }
 
   /**
+   * @internal
    * Yields the `Items` of every page, page by page, until a page comes back empty or the items
    * received reach the latest `Total`. Every page is sent with `options`, so once its signal aborts
    * the next page throws `OktopostAbortError`.

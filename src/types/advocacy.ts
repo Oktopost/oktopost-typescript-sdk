@@ -241,7 +241,7 @@ export interface AdvocateGetParams {
   boardId?: string;
 }
 
-interface InviteAdvocateBase {
+export interface InviteAdvocateBase {
   /** Required. Board to invite the advocate to. */
   boardId: string;
   /** Board role for the new invite. Ignored for re-invite. */

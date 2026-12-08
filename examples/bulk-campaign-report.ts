@@ -1,4 +1,4 @@
-import { Oktopost, collectAll } from 'oktopost';
+import { Oktopost } from 'oktopost';
 
 const client = new Oktopost({
   accountId: process.env.OKTOPOST_ACCOUNT_ID!,
@@ -6,11 +6,15 @@ const client = new Oktopost({
 });
 
 async function main() {
-  const allCampaigns = await collectAll(client.publishing.campaigns.listAll({ status: 'active' }));
+  const allCampaigns = await Array.fromAsync(
+    client.publishing.campaigns.listAll({ status: 'active' }),
+  );
   console.log(`Generating report for ${allCampaigns.length} active campaigns\n`);
 
   for (const campaign of allCampaigns) {
-    const posts = await collectAll(client.publishing.posts.listAll({ campaignId: campaign.Id }));
+    const posts = await Array.fromAsync(
+      client.publishing.posts.listAll({ campaignId: campaign.Id }),
+    );
 
     let totalClicks = 0;
     let totalShares = 0;

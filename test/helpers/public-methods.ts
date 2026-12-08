@@ -1,8 +1,6 @@
 import type { Oktopost } from '../../src/client.js';
 import { BaseResource } from '../../src/resources/base-resource.js';
 
-const DEPRECATED_ALIAS_OF_MEDIA = /^publishing\.(media|uploads)\./;
-
 export function publicMethodNames(client: Oktopost): string[] {
   const names = new Set<string>();
   const visit = (name: string, value: unknown) => {
@@ -16,13 +14,13 @@ export function publicMethodNames(client: Oktopost): string[] {
         for (const key of Object.getOwnPropertyNames(owner)) {
           const member: unknown = Object.getOwnPropertyDescriptor(owner, key)?.value;
           if (key !== 'constructor' && typeof member === 'function') {
-            names.add(`${name}.${key}`.replace(DEPRECATED_ALIAS_OF_MEDIA, 'media.$1.'));
+            names.add(`${name}.${key}`);
           }
         }
       }
     }
     for (const [key, child] of Object.entries(value)) {
-      if (key !== 'httpClient') visit(name === '' ? key : `${name}.${key}`, child);
+      visit(name === '' ? key : `${name}.${key}`, child);
     }
   };
   visit('', client);

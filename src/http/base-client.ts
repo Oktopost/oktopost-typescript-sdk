@@ -1,6 +1,6 @@
 import { onAbort } from './abort.js';
 import { createAuthHeader } from './auth.js';
-import { RateLimiter } from './rate-limiter.js';
+import { RateLimiter, rateLimiterKey, sharedRateLimiter } from './rate-limiter.js';
 import { retryWithBackoff } from './retry.js';
 import {
   checkTimeout,
@@ -88,18 +88,30 @@ export interface ApiResponse<B> extends ResponseOrigin {
   body: B;
 }
 
+/**
+ * Sends requests to the API with the client's credentials and options: what `client.getHttpClient()`
+ * returns, for endpoints the SDK does not cover. Its requests share the client's throttle, retries
+ * and hooks, and resolve to the parsed JSON body.
+ */
 export class BaseHttpClient {
-  private readonly config: Omit<TransportConfig, 'fetch'>;
-  private readonly authHeader: string;
-  private readonly rateLimiter: RateLimiter;
-  private readonly fetchFn: typeof globalThis.fetch | undefined;
+  readonly #config: Omit<TransportConfig, 'fetch'>;
+  readonly #authHeader: string;
+  readonly #rateLimiter: () => RateLimiter;
+  readonly #fetch: typeof globalThis.fetch | undefined;
 
+  /** @internal */
   constructor(config: HttpClientConfig) {
     const { fetch, ...settings } = resolveTransportConfig(config);
-    this.config = settings;
-    this.authHeader = createAuthHeader(config.accountId, config.apiKey);
-    this.rateLimiter = new RateLimiter();
-    this.fetchFn = fetch;
+    this.#config = settings;
+    this.#authHeader = createAuthHeader(config.accountId, config.apiKey);
+    if (settings.shareThrottle) {
+      const key = rateLimiterKey(settings.baseUrl, config.accountId);
+      this.#rateLimiter = () => sharedRateLimiter(key);
+    } else {
+      const own = new RateLimiter();
+      this.#rateLimiter = () => own;
+    }
+    this.#fetch = fetch;
   }
 
   /**
@@ -170,12 +182,12 @@ export class BaseHttpClient {
       );
     }
     const request = `${method} ${path}`;
-    const { signal, timeout } = resolveCallOptions(options, this.config.timeout, request);
-    const fetch = this.fetchFn ?? globalFetch();
-    const url = this.buildUrl(path, query, request);
+    const { signal, timeout } = resolveCallOptions(options, this.#config.timeout, request);
+    const fetch = this.#fetch ?? globalFetch();
+    const url = this.#buildUrl(path, query, request);
     const encodedBody = body ? encodeForm(body, request) : undefined;
     const { maxRetries, retryBaseDelayMs, maxRateLimitWaitMs, retryWritesOnServerError } =
-      this.config;
+      this.#config;
     const throwIfAborted = () => {
       if (signal?.aborted) {
         throw abortError(request, signal);
@@ -184,13 +196,25 @@ export class BaseHttpClient {
 
     return retryWithBackoff(
       async (attemptNumber) => {
-        await this.rateLimiter.acquire(signal);
+        await this.#rateLimiter().acquire(signal);
         throwIfAborted();
 
         const controller = new AbortController();
-        const init = requestInit(method, this.authHeader, encodedBody, controller.signal);
-        runRequestHook(this.config.onRequest, request, url, init, attemptNumber);
+        const headers = requestHeaders(encodedBody);
+        runRequestHook(this.#config.onRequest, request, {
+          method,
+          url,
+          headers: { ...headers },
+          body: encodedBody,
+          attempt: attemptNumber,
+        });
         throwIfAborted();
+        const init: FormRequestInit = {
+          method,
+          headers: { ...headers, Authorization: this.#authHeader },
+          ...(encodedBody === undefined ? {} : { body: encodedBody }),
+          signal: controller.signal,
+        };
 
         const attempt: Attempt = {
           request,
@@ -209,7 +233,7 @@ export class BaseHttpClient {
           } catch (error) {
             throw attemptError(attempt, error);
           }
-          return await this.handleResponse<B>(response, attempt, Date.now() - startTime);
+          return await this.#handleResponse<B>(response, attempt, Date.now() - startTime);
         } finally {
           clearTimeout(timeoutId);
           stopForwarding();
@@ -226,7 +250,7 @@ export class BaseHttpClient {
     );
   }
 
-  private async handleResponse<B>(
+  async #handleResponse<B>(
     response: Response,
     attempt: Attempt,
     durationMs: number,
@@ -238,28 +262,18 @@ export class BaseHttpClient {
     };
     const text = await readBody(response, attempt, origin);
     const body = text === undefined ? undefined : parseJson(text);
+    const error = responseError(response, body, text, origin);
     if (text !== undefined) {
-      runResponseHook(this.config.onResponse, response, body ?? text, durationMs, origin, attempt);
+      runResponseHook(this.#config.onResponse, response, text, durationMs, origin, attempt);
     }
-
-    if (hasOwnErrorClass(origin.statusCode)) {
-      throw errorFromResponse({
-        statusCode: origin.statusCode,
-        body,
-        text,
-        retryAfter: readHeader(response, RETRY_AFTER_HEADER),
-        requestId: origin.requestId,
-      });
+    if (error !== undefined) {
+      throw error;
     }
-    if (body === undefined) {
-      throw unparsableBodyError(origin, text ?? '');
-    }
-    checkEnvelope(response, body, origin);
     return { ...origin, body: body as B };
   }
 
-  private buildUrl(path: string, query: object | undefined, request: string): string {
-    const url = new URL(`${this.config.baseUrl}${path}`);
+  #buildUrl(path: string, query: object | undefined, request: string): string {
+    const url = new URL(`${this.#config.baseUrl}${path}`);
     if (query) {
       appendParams(url.searchParams, query, request);
     }
@@ -340,6 +354,48 @@ function abortError(
   });
 }
 
+/**
+ * `value` as JSON text, for a parameter the API reads with `json_decode`. Throws an `OktopostError`
+ * naming the parameter before anything is sent, by the rule of the form encoder, for a string or
+ * key with a lone surrogate (`JSON.stringify` writes it as `\udXXX`, which `json_decode` rejects, so
+ * the API reads the whole parameter as `null`), a number that is not finite (written as `null`), a
+ * function or symbol (left out), and an object other than an array, a plain object or one with
+ * `toJSON` (a `Map` or `Set` is written as `{}`); and for a value `JSON.stringify` cannot write.
+ */
+export function encodeJson(value: unknown, path: string, request: string): string {
+  const paths = new Map<object, string>();
+  const checked = function (this: Record<string, unknown>, key: string, child: unknown): unknown {
+    const holderPath = paths.get(this);
+    let childPath = path;
+    if (holderPath !== undefined) {
+      childPath = Array.isArray(this)
+        ? `${holderPath}[${key}]`
+        : `${holderPath}.${sendableKey(key, holderPath, request)}`;
+    }
+    if (!isJsonSendable(this[key])) {
+      throw unsendableError(childPath, request, this[key]);
+    }
+    if (typeof child === 'string' && LONE_SURROGATE.test(child)) {
+      throw unsendableError(childPath, request, child);
+    }
+    if (typeof child === 'object' && child !== null) {
+      paths.set(child, childPath);
+    }
+    return child;
+  };
+  try {
+    return JSON.stringify(value, checked);
+  } catch (error) {
+    if (error instanceof OktopostError) {
+      throw error;
+    }
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new OktopostError(`Cannot send ${path} of ${request} as JSON: ${reason}`, undefined, {
+      cause: error,
+    });
+  }
+}
+
 function encodeForm(body: object, request: string): string {
   const form = new URLSearchParams();
   appendParams(form, body, request);
@@ -399,6 +455,23 @@ function isPlainObject(value: object): boolean {
     prototype === null ||
     prototype === Object.prototype ||
     Object.getPrototypeOf(prototype as object) === null
+  );
+}
+
+function isJsonSendable(value: unknown): boolean {
+  if (typeof value === 'number') {
+    return Number.isFinite(value);
+  }
+  if (typeof value === 'function' || typeof value === 'symbol') {
+    return false;
+  }
+  if (typeof value !== 'object' || value === null) {
+    return true;
+  }
+  return (
+    Array.isArray(value) ||
+    isPlainObject(value) ||
+    typeof (value as { toJSON?: unknown }).toJSON === 'function'
   );
 }
 
@@ -469,33 +542,25 @@ interface FormRequestInit {
   signal: AbortSignal;
 }
 
-function requestInit(
-  method: HttpMethod,
-  authHeader: string,
-  encodedBody: string | undefined,
-  signal: AbortSignal,
-): FormRequestInit {
+/** Every header of a request but `Authorization`, which only `fetch` gets. */
+function requestHeaders(encodedBody: string | undefined): Record<string, string> {
   const headers: Record<string, string> = {
-    Authorization: authHeader,
     Accept: 'application/json',
     'User-Agent': `oktopost-node/${SDK_VERSION}`,
   };
-  if (encodedBody === undefined) {
-    return { method, headers, signal };
+  if (encodedBody !== undefined) {
+    headers['Content-Type'] = 'application/x-www-form-urlencoded';
   }
-  headers['Content-Type'] = 'application/x-www-form-urlencoded';
-  return { method, headers, body: encodedBody, signal };
+  return headers;
 }
 
 function runRequestHook(
   hook: ((info: OktopostRequestInfo) => void) | undefined,
   request: string,
-  url: string,
-  init: FormRequestInit,
-  attempt: number,
+  info: OktopostRequestInfo,
 ): void {
   try {
-    hook?.({ method: init.method, url, headers: { ...init.headers }, body: init.body, attempt });
+    hook?.(info);
   } catch (error) {
     throw new OktopostHookError(
       'onRequest',
@@ -526,10 +591,11 @@ function unparsableBodyError(origin: ResponseOrigin, text: string): OktopostErro
   );
 }
 
+/** Gives the hook a body parsed again from `text`, so what it changes is its own copy. */
 function runResponseHook(
   hook: ((info: OktopostResponseInfo) => void) | undefined,
   response: Response,
-  body: unknown,
+  text: string,
   durationMs: number,
   origin: ResponseOrigin,
   attempt: Attempt,
@@ -543,7 +609,7 @@ function runResponseHook(
     info = {
       status: statusCode,
       headers: Object.fromEntries(response.headers.entries()),
-      body,
+      body: parseJson(text) ?? text,
       durationMs,
       attempt: attempt.number,
     };
@@ -566,15 +632,26 @@ function runResponseHook(
   }
 }
 
-function checkEnvelope(response: Response, body: object, origin: ResponseOrigin): void {
-  if ((body as { Result?: unknown }).Result === false || !response.ok) {
-    throw errorFromResponse({
+/** The error a response fails its call with, decided before `onResponse` sees the response. */
+function responseError(
+  response: Response,
+  body: object | undefined,
+  text: string | undefined,
+  origin: ResponseOrigin,
+): OktopostError | undefined {
+  const failed =
+    hasOwnErrorClass(origin.statusCode) ||
+    (body !== undefined && ((body as { Result?: unknown }).Result === false || !response.ok));
+  if (failed) {
+    return errorFromResponse({
       statusCode: origin.statusCode,
       body,
+      text,
       retryAfter: readHeader(response, RETRY_AFTER_HEADER),
       requestId: origin.requestId,
     });
   }
+  return body === undefined ? unparsableBodyError(origin, text ?? '') : undefined;
 }
 
 function parseJson(text: string): object | undefined {

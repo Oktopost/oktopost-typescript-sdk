@@ -1,3 +1,4 @@
+import type { SortOrder } from './common.js';
 /** A webhook as `events.webhooks.get()`, `create()` and `update()` return it. */
 export interface WebhookConfig {
   Id: string;
@@ -44,10 +45,9 @@ export interface WebhookConfigListItem {
  * example `isEnabled,0|name,1`; the type takes up to three, the API any number. Defaults to
  * `created,0`, newest first.
  */
-export type WebhookOrder =
-  | `${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}`
-  | `${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}|${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}`
-  | `${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}|${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}|${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}`;
+export type WebhookOrder = SortOrder<
+  'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'
+>;
 
 export interface WebhookConfigListParams {
   event?: string;
@@ -105,10 +105,7 @@ export interface WebhookLogEntry {
  * `created,0|id,0`; the type takes up to three, the API any number. Defaults to `created,0`, newest
  * first.
  */
-export type WebhookLogOrder =
-  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`
-  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`
-  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`;
+export type WebhookLogOrder = SortOrder<'id' | 'created' | 'responseCode' | 'executionTime'>;
 
 export interface WebhookLogListParams {
   _page?: number;

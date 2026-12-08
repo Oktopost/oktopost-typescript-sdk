@@ -16,7 +16,7 @@ import type { MeResponse } from './types/common.js';
 export type { OktopostConfig };
 
 export class Oktopost {
-  private readonly httpClient: BaseHttpClient;
+  readonly #httpClient: BaseHttpClient;
   readonly account: AccountNamespace;
   readonly publishing: PublishingNamespace;
   readonly analytics: AnalyticsNamespace;
@@ -29,28 +29,31 @@ export class Oktopost {
   readonly events: EventsNamespace;
 
   constructor(config: OktopostConfig) {
-    this.httpClient = new BaseHttpClient(resolveClientConfig(config));
+    const httpClient = new BaseHttpClient(resolveClientConfig(config));
+    this.#httpClient = httpClient;
 
-    this.account = new AccountNamespace(this.httpClient);
-    this.media = new MediaNamespace(this.httpClient);
-    this.publishing = new PublishingNamespace(this.httpClient, {
-      media: this.media.media,
-      uploads: this.media.uploads,
-    });
-    this.analytics = new AnalyticsNamespace(this.httpClient);
-    this.inbox = new InboxNamespace(this.httpClient);
-    this.advocacy = new AdvocacyNamespace(this.httpClient);
-    this.approvals = new ApprovalsNamespace(this.httpClient);
-    this.streams = new StreamsNamespace(this.httpClient);
-    this.leads = new LeadsNamespace(this.httpClient);
-    this.events = new EventsNamespace(this.httpClient);
+    this.account = new AccountNamespace(httpClient);
+    this.media = new MediaNamespace(httpClient);
+    this.publishing = new PublishingNamespace(httpClient);
+    this.analytics = new AnalyticsNamespace(httpClient);
+    this.inbox = new InboxNamespace(httpClient);
+    this.advocacy = new AdvocacyNamespace(httpClient);
+    this.approvals = new ApprovalsNamespace(httpClient);
+    this.streams = new StreamsNamespace(httpClient);
+    this.leads = new LeadsNamespace(httpClient);
+    this.events = new EventsNamespace(httpClient);
   }
 
   async me(options?: CallOptions): Promise<MeResponse> {
-    return this.httpClient.get<MeResponse>(path`/me`, undefined, options);
+    return this.#httpClient.get<MeResponse>(path`/me`, undefined, options);
   }
 
+  /**
+   * The client's raw requests, for an endpoint the SDK does not cover: `get`, `post`, `put`,
+   * `delete` and `request` send a path below `baseUrl` with this client's credentials, throttle,
+   * retries, timeout and hooks, take `CallOptions`, and resolve to the parsed JSON body.
+   */
   getHttpClient(): BaseHttpClient {
-    return this.httpClient;
+    return this.#httpClient;
   }
 }

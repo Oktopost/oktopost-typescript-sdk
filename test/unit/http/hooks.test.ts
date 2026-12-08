@@ -207,3 +207,63 @@ it('a 403 that onResponse rejects fails the call with OktopostHookError', async 
   expect(error).not.toBeInstanceOf(OktopostPermissionError);
   expect(error).toMatchObject({ name: 'OktopostHookError', hook: 'onResponse', cause: failure });
 });
+
+describe('onResponse gets its own copy of the body', () => {
+  function clientWhoseHookEdits(reply: Response, edit: (body: Record<string, unknown>) => void) {
+    return new Oktopost({
+      accountId: '001000000000001',
+      apiKey: 'test-api-key',
+      maxRetries: 0,
+      fetch: async () => reply,
+      onResponse: (info) => edit(info.body as Record<string, unknown>),
+    });
+  }
+
+  it('so editing it changes neither the result nor whether the call succeeds', async () => {
+    const client = clientWhoseHookEdits(apiResponse(200, TAG), (body) => {
+      body.Result = false;
+      (body.Tag as Record<string, unknown>).Tag = 'edited by the hook';
+    });
+
+    await expect(client.publishing.tags.get(TAG_ID)).resolves.toEqual(TAG.Tag);
+  });
+
+  it('so a hook cannot change the error of a 400', async () => {
+    // MediaController::assertValidFolder (api/modules/v2/controllers/MediaController.php:38-49)
+    // adds the error and answers throwError400 (OktoRestController.php:269-277).
+    const invalidFolder = {
+      Result: false,
+      Errors: { Media: { Folder: 'Invalid folderId' } },
+      Codes: { Media: { Folder: -1 } },
+    };
+    const client = clientWhoseHookEdits(apiResponse(400, invalidFolder), (body) => {
+      body.Result = true;
+      body.Errors = { Media: { Folder: 'edited by the hook' } };
+    });
+
+    const error = await client.media.media
+      .update('00M000000000001', { folderId: '0MF000000000001' })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostApiError);
+    expect(error).toMatchObject({
+      statusCode: 400,
+      message: 'Invalid folderId',
+      errors: invalidFolder.Errors,
+    });
+  });
+
+  it('so a hook cannot turn a 200 with Result false into a success', async () => {
+    // MediaController::deleteAction (MediaController.php:166-171) answers a failed delete through
+    // returnIfSuccess, which keeps the status 200 (common/controllers/helpers/JsonResponse.php:97-104).
+    const failedDelete = { Result: false, Errors: [], Codes: [] };
+    const client = clientWhoseHookEdits(apiResponse(200, failedDelete), (body) => {
+      body.Result = true;
+    });
+
+    const error = await client.media.media.delete('00M000000000001').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostApiError);
+    expect(error).toMatchObject({ statusCode: 200, message: 'Unknown API error' });
+  });
+});

@@ -1,4 +1,4 @@
-export declare class AccountNamespace {
+declare class AccountNamespace {
   readonly users: UsersResource;
   readonly teams: TeamsResource;
   readonly teamEntities: TeamEntitiesResource;
@@ -20,7 +20,7 @@ interface AddBoardMessageParams {
 interface AddTeamEntitiesParams {
   teamIds: string;
 }
-export declare class AdvocacyNamespace {
+declare class AdvocacyNamespace {
   readonly advocates: AdvocatesResource;
   readonly boards: BoardsResource;
   readonly stories: StoriesResource;
@@ -226,7 +226,7 @@ interface AdvocateShare {
   TargetGeo: string;
 }
 type AdvocateShareAmountOperator = '==' | '!=' | '>' | '>=' | '<' | '<=';
-export declare class AdvocatesResource extends BaseResource {
+declare class AdvocatesResource extends BaseResource {
   get(id: string, params?: AdvocateGetParams, options?: CallOptions): Promise<Advocate>;
   list(
     params?: AdvocateListParams,
@@ -249,7 +249,7 @@ export declare class AdvocatesResource extends BaseResource {
   listCustomFields(boardId: string, options?: CallOptions): Promise<BoardCustomField[]>;
   delete(id: string, boardId: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
-export declare class AnalyticsNamespace {
+declare class AnalyticsNamespace {
   readonly postAnalytics: PostAnalyticsResource;
   readonly followers: FollowersResource;
   readonly clicks: ClicksResource;
@@ -257,7 +257,7 @@ export declare class AnalyticsNamespace {
   readonly dashboards: DashboardsResource;
   constructor(httpClient: BaseHttpClient);
 }
-export declare class ApprovalsNamespace {
+declare class ApprovalsNamespace {
   readonly workflows: WorkflowsResource;
   readonly workflowSteps: WorkflowStepsResource;
   readonly workflowItems: WorkflowItemsResource;
@@ -276,29 +276,17 @@ interface BaseApiResponse {
   Result: boolean;
   Errors?: OktopostApiErrors;
 }
-export declare class BaseHttpClient {
-  private readonly config;
-  private readonly authHeader;
-  private readonly rateLimiter;
-  private readonly fetchFn;
-  constructor(config: HttpClientConfig);
+declare class BaseHttpClient {
+  #private;
   get<T>(path: string, query?: object, options?: CallOptions): Promise<T>;
   post<T>(path: string, body?: object, options?: CallOptions): Promise<T>;
   put<T>(path: string, query?: object, options?: CallOptions): Promise<T>;
   delete<T>(path: string, query?: object, options?: CallOptions): Promise<T>;
   request<T>(method: HttpMethod, path: string, options?: RequestOptions): Promise<T>;
-  private handleResponse;
-  private buildUrl;
 }
-export declare abstract class BaseResource {
-  protected readonly httpClient: BaseHttpClient;
+declare abstract class BaseResource {
+  #private;
   constructor(httpClient: BaseHttpClient);
-  protected autoPaginate<T>(
-    path: string,
-    params?: object,
-    options?: CallOptions,
-    pageSize?: number,
-  ): AsyncGenerator<T, void, undefined>;
 }
 interface Board {
   Config: BoardConfig;
@@ -395,7 +383,7 @@ interface BoardCustomField {
     Value: string;
   }>;
 }
-export declare class BoardMessagesResource extends BaseResource {
+declare class BoardMessagesResource extends BaseResource {
   add(params: AddBoardMessageParams, options?: CallOptions): Promise<BaseApiResponse>;
   remove(params: RemoveBoardMessageParams, options?: CallOptions): Promise<BaseApiResponse>;
 }
@@ -412,7 +400,7 @@ interface BoardTopic {
   Position: number;
   LastUsedDate: string;
 }
-export declare class BoardsResource extends BaseResource {
+declare class BoardsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<Board>;
   list(options?: CallOptions): Promise<PaginatedApiResponse<Board>>;
   listAll(options?: CallOptions): AsyncGenerator<Board, void, undefined>;
@@ -476,7 +464,7 @@ interface CalendarCredential {
   ParentCredentialId: string;
   Status: string;
 }
-export declare class CalendarCustomEventsResource extends BaseResource {
+declare class CalendarCustomEventsResource extends BaseResource {
   list(
     params?: CustomCalendarEventListParams,
     options?: CallOptions,
@@ -588,7 +576,7 @@ interface CalendarPostlog {
   PublishedDate: string | null;
   PollData?: Record<string, unknown>;
 }
-export declare class CalendarResource extends BaseResource {
+declare class CalendarResource extends BaseResource {
   readonly customEvents: CalendarCustomEventsResource;
   constructor(httpClient: BaseHttpClient);
   get(params: CalendarParams, options?: CallOptions): Promise<CalendarResponse>;
@@ -683,12 +671,11 @@ interface CampaignListParams extends Omit<PaginationParams, '_count' | '_order'>
     | `${CampaignStatus},${CampaignStatus},${CampaignStatus},${CampaignStatus}`;
   withTags?: 0 | 1;
 }
-type CampaignOrder =
-  | `${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}`
-  | `${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}|${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}`
-  | `${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}|${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}|${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}`;
+type CampaignOrder = SortOrder<
+  'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'
+>;
 type CampaignStatus = 'active' | 'paused' | 'archived' | 'complete';
-export declare class CampaignsResource extends BaseResource {
+declare class CampaignsResource extends BaseResource {
   get(id: string, params?: CampaignGetParams, options?: CallOptions): Promise<Campaign>;
   list(
     params?: CampaignListParams,
@@ -726,7 +713,7 @@ interface CannedResponseListParams extends Omit<PaginationParams, '_count' | '_o
   q?: string;
 }
 type CannedResponseVisibility = 'shared' | 'private';
-export declare class CannedResponsesResource extends BaseResource {
+declare class CannedResponsesResource extends BaseResource {
   list(
     params?: CannedResponseListParams,
     options?: CallOptions,
@@ -780,11 +767,8 @@ interface ClickListParams {
   before?: string;
   after?: string;
 }
-type ClickOrder =
-  | `${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}`
-  | `${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}|${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}`
-  | `${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}|${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}|${'created' | 'campaignName' | 'credentialName' | 'convertedDate'}${'' | ',0' | ',1'}`;
-export declare class ClicksResource extends BaseResource {
+type ClickOrder = SortOrder<'created' | 'campaignName' | 'credentialName' | 'convertedDate'>;
+declare class ClicksResource extends BaseResource {
   list(params?: ClickListParams, options?: CallOptions): Promise<PaginatedApiResponse<Click>>;
   listAll(
     params?: Omit<ClickListParams, '_page' | '_count'>,
@@ -806,7 +790,7 @@ interface CnameListParams {
   _page?: number;
   _count?: number;
 }
-export declare class CnamesResource extends BaseResource {
+declare class CnamesResource extends BaseResource {
   list(params?: CnameListParams, options?: CallOptions): Promise<PaginatedApiResponse<Cname>>;
   listAll(options?: CallOptions): AsyncGenerator<Cname, void, undefined>;
   create(params: CreateCnameParams, options?: CallOptions): Promise<Cname>;
@@ -838,7 +822,7 @@ interface CommentsByPostlogParams {
   beforeDate: string;
   beforeCommentId: string;
 }
-export declare class CommentsResource extends BaseResource {
+declare class CommentsResource extends BaseResource {
   list(params?: CommentListParams, options?: CallOptions): Promise<Comment[]>;
   listByPostlog(
     postlogId: string,
@@ -937,10 +921,7 @@ interface ConversationTagListParams {
   _count?: ConversationTagPageSize;
   _order?: ConversationTagOrder;
 }
-type ConversationTagOrder =
-  | `${'created' | 'tag'}${'' | ',0' | ',1'}`
-  | `${'created' | 'tag'}${'' | ',0' | ',1'}|${'created' | 'tag'}${'' | ',0' | ',1'}`
-  | `${'created' | 'tag'}${'' | ',0' | ',1'}|${'created' | 'tag'}${'' | ',0' | ',1'}|${'created' | 'tag'}${'' | ',0' | ',1'}`;
+type ConversationTagOrder = SortOrder<'created' | 'tag'>;
 type ConversationTagPageSize =
   | 1
   | 2
@@ -969,7 +950,7 @@ interface ConversationTagRef {
   InboxId: string;
   Value: string;
 }
-export declare class ConversationTagsResource extends BaseResource {
+declare class ConversationTagsResource extends BaseResource {
   list(
     params?: ConversationTagListParams,
     options?: CallOptions,
@@ -1002,13 +983,6 @@ type ConversationTimelineContent =
   | {
       Conversation: Record<string, unknown> | null;
     };
-interface ConversationTimelineEntry {
-  Id: string;
-  Type: string;
-  Created: string;
-  Content: string;
-  CreatedBy?: string;
-}
 interface ConversationTimelineEvent {
   Id: string;
   Created: string;
@@ -1021,7 +995,7 @@ interface ConversationTimelineEvent {
 interface ConversationTimelineParams {
   last_loaded_id?: string;
 }
-export declare class ConversationsResource extends BaseResource {
+declare class ConversationsResource extends BaseResource {
   list(params?: ConversationListParams, options?: CallOptions): Promise<ConversationListResponse>;
   get(id: string, options?: CallOptions): Promise<Conversation>;
   updateStatus(
@@ -1064,11 +1038,8 @@ interface ConversionTagListParams {
   _count?: 20 | 25 | 50 | 100;
   _order?: ConversionTagOrder;
 }
-type ConversionTagOrder =
-  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`
-  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`
-  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`;
-export declare class ConversionTagsResource extends BaseResource {
+type ConversionTagOrder = SortOrder<'tag' | 'value' | 'status'>;
+declare class ConversionTagsResource extends BaseResource {
   list(
     params?: ConversionTagListParams,
     options?: CallOptions,
@@ -1375,7 +1346,7 @@ interface DashboardTextWidget {
 }
 type DashboardVisibility = 'shared' | 'private';
 type DashboardWidget = DashboardReportWidget | DashboardTextWidget;
-export declare class DashboardsResource extends BaseResource {
+declare class DashboardsResource extends BaseResource {
   list(params?: DashboardListParams, options?: CallOptions): Promise<DashboardListResponse>;
   listAll(
     params?: Omit<DashboardListParams, '_page' | '_count'>,
@@ -1388,7 +1359,7 @@ export declare class DashboardsResource extends BaseResource {
     options?: CallOptions,
   ): Promise<DashboardReportData>;
 }
-export declare class EventsNamespace {
+declare class EventsNamespace {
   readonly webhooks: WebhookConfigsResource;
   readonly webhookLog: WebhookLogResource;
   readonly webhookEvents: WebhookEventsResource;
@@ -1430,19 +1401,14 @@ interface ExportListParams {
   _order?: ExportOrder;
   status?: 'active' | 'inactive';
 }
-type ExportOrder =
-  | `${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}`
-  | `${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}|${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}`
-  | `${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}|${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}|${'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'}${'' | ',0' | ',1'}`;
-export declare class ExportsResource extends BaseResource {
+interface ExportListResponse {
+  Exports: ExportItem[];
+  Total: number;
+}
+type ExportOrder = SortOrder<'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'>;
+declare class ExportsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<ExportDetail>;
-  list(
-    params?: ExportListParams,
-    options?: CallOptions,
-  ): Promise<{
-    Exports: ExportItem[];
-    Total: number;
-  }>;
+  list(params?: ExportListParams, options?: CallOptions): Promise<ExportListResponse>;
 }
 interface FirstComment {
   Id: string;
@@ -1479,7 +1445,7 @@ interface FolderListParams {
   orderBy?: 'created' | 'name';
   orderDir?: 'asc' | 'desc';
 }
-export declare class FoldersResource extends BaseResource {
+declare class FoldersResource extends BaseResource {
   list(params?: FolderListParams, options?: CallOptions): Promise<PaginatedApiResponse<Folder>>;
   listAll(
     params?: Omit<FolderListParams, '_page' | '_count'>,
@@ -1499,27 +1465,15 @@ interface FollowersParams {
   fromDate?: string;
   toDate?: string;
 }
-export declare class FollowersResource extends BaseResource {
+declare class FollowersResource extends BaseResource {
   get(
     credentialId: string,
     params?: FollowersParams,
     options?: CallOptions,
   ): Promise<FollowerDataPoint[]>;
 }
-interface HttpClientConfig {
-  baseUrl: string;
-  accountId: string;
-  apiKey: string;
-  timeout: number;
-  maxRetries: number;
-  maxRateLimitWaitMs?: number;
-  retryWritesOnServerError?: boolean;
-  fetch?: typeof globalThis.fetch;
-  onRequest?: (info: OktopostRequestInfo) => void;
-  onResponse?: (info: OktopostResponseInfo) => void;
-}
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
-export declare class InboxNamespace {
+declare class InboxNamespace {
   readonly comments: CommentsResource;
   readonly conversations: ConversationsResource;
   readonly conversationTags: ConversationTagsResource;
@@ -1581,7 +1535,7 @@ type IntegrationType =
   | 'linkedinAds'
   | 'salesforce'
   | 'marketo';
-export declare class IntegrationsResource extends BaseResource {
+declare class IntegrationsResource extends BaseResource {
   list(
     params?: IntegrationListParams,
     options?: CallOptions,
@@ -1641,7 +1595,7 @@ interface Lead {
   Profiles: LeadProfile[];
   RemoteLeads?: LeadRemoteLink[];
 }
-export declare class LeadActivitiesResource extends BaseResource {
+declare class LeadActivitiesResource extends BaseResource {
   list(params?: LeadActivityListParams, options?: CallOptions): Promise<LeadActivityListResponse>;
   listAll(
     params?: Omit<LeadActivityListParams, '_count' | 'next'>,
@@ -1669,7 +1623,7 @@ interface LeadActivityListResponse extends BaseApiResponse {
   Items: LeadActivity[];
   Next?: string;
 }
-export declare class LeadLinksResource extends BaseResource {
+declare class LeadLinksResource extends BaseResource {
   replace(params: ReplaceLeadLinkParams, options?: CallOptions): Promise<BaseApiResponse>;
 }
 interface LeadListParams {
@@ -1688,13 +1642,13 @@ interface LeadRemoteLink {
   LinkedLeadId: string;
   IntegrationType: string;
 }
-export declare class LeadsNamespace {
+declare class LeadsNamespace {
   readonly leads: LeadsResource;
   readonly activities: LeadActivitiesResource;
   readonly links: LeadLinksResource;
   constructor(httpClient: BaseHttpClient);
 }
-export declare class LeadsResource extends BaseResource {
+declare class LeadsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<Lead>;
   list(params?: LeadListParams, options?: CallOptions): Promise<PaginatedApiResponse<Lead>>;
   listAll(
@@ -1737,7 +1691,7 @@ interface LinkRecord {
   Clicks: number;
   Converts: number;
 }
-export declare class LinksResource extends BaseResource {
+declare class LinksResource extends BaseResource {
   getByHash(hash: string, options?: CallOptions): Promise<Link>;
   list(params?: LinkListParams, options?: CallOptions): Promise<PaginatedApiResponse<LinkListItem>>;
   listAll(
@@ -1794,13 +1748,13 @@ interface MediaListParams extends Omit<PaginationParams, '_count' | '_order'> {
   type?: MediaType;
   folderId?: string;
 }
-export declare class MediaNamespace {
+declare class MediaNamespace {
   readonly media: MediaResource;
   readonly uploads: UploadsResource;
   readonly folders: FoldersResource;
   constructor(httpClient: BaseHttpClient);
 }
-export declare class MediaResource extends BaseResource {
+declare class MediaResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<MediaItem>;
   list(
     params?: MediaListParams,
@@ -1818,6 +1772,9 @@ type MediaType = 'Image' | 'Video' | 'ImageUrl' | 'PDF' | 'Audio';
 interface Message extends MessageListItem {
   IsNative: boolean;
   Media: MessageMedia[];
+}
+interface MessageGetParams {
+  withTags?: 0 | 1;
 }
 type MessageListAllParams = MessageListFilter & {
   withTags?: 0 | 1;
@@ -1880,18 +1837,9 @@ type MessageListParams = MessageListFilter &
     _order?: MessageOrder;
   };
 type MessageMedia = Omit<MediaItem, 'VideoPreview'>;
-type MessageOrder =
-  | `${'m.date' | 'm.network'}${'' | ',0' | ',1'}`
-  | `${'m.date' | 'm.network'}${'' | ',0' | ',1'}|${'m.date' | 'm.network'}${'' | ',0' | ',1'}`
-  | `${'m.date' | 'm.network'}${'' | ',0' | ',1'}|${'m.date' | 'm.network'}${'' | ',0' | ',1'}|${'m.date' | 'm.network'}${'' | ',0' | ',1'}`;
-export declare class MessagesResource extends BaseResource {
-  get(
-    id: string,
-    params?: {
-      withTags?: 0 | 1;
-    },
-    options?: CallOptions,
-  ): Promise<Message>;
+type MessageOrder = SortOrder<'m.date' | 'm.network'>;
+declare class MessagesResource extends BaseResource {
+  get(id: string, params?: MessageGetParams, options?: CallOptions): Promise<Message>;
   list(
     params: MessageListParams,
     options?: CallOptions,
@@ -1956,12 +1904,12 @@ interface NotificationSettings {
   EmailOnStatusChange?: boolean;
   SendDailyEmailReport?: boolean;
 }
-export declare class NotificationsResource extends BaseResource {
+declare class NotificationsResource extends BaseResource {
   get(options?: CallOptions): Promise<NotificationSettings>;
   update(params: UpdateNotificationParams, options?: CallOptions): Promise<NotificationSettings>;
 }
 export declare class Oktopost {
-  private readonly httpClient;
+  #private;
   readonly account: AccountNamespace;
   readonly publishing: PublishingNamespace;
   readonly analytics: AnalyticsNamespace;
@@ -1985,15 +1933,6 @@ declare class OktopostApiError extends OktopostError {
   readonly codes?: OktopostApiCodes;
   readonly messages: string[];
   constructor(message: string, statusCode: number, options?: OktopostApiErrorOptions);
-  static fromResponse(
-    statusCode: number,
-    data: {
-      Result?: boolean;
-      Errors?: OktopostApiErrors;
-      Codes?: OktopostApiCodes;
-      Error?: string;
-    },
-  ): OktopostApiError;
 }
 interface OktopostApiErrorOptions extends OktopostErrorOptions {
   errors?: OktopostApiErrors;
@@ -2013,6 +1952,7 @@ interface OktopostConfig {
   maxRetries?: number;
   maxRateLimitWaitMs?: number;
   retryWritesOnServerError?: boolean;
+  shareThrottle?: boolean;
   fetch?: typeof globalThis.fetch;
   onRequest?: (info: OktopostRequestInfo) => void;
   onResponse?: (info: OktopostResponseInfo) => void;
@@ -2058,15 +1998,6 @@ declare class OktopostRateLimitError extends OktopostApiError {
   readonly limit: OktopostRateLimitKind;
   readonly retryAfter?: number;
   constructor(message?: string, options?: OktopostRateLimitErrorOptions);
-  static fromResponse(
-    statusCode: number,
-    data?: {
-      Errors?: OktopostApiErrors;
-      Codes?: OktopostApiCodes;
-    },
-    retryAfterHeader?: string | null,
-    bodyText?: string,
-  ): OktopostRateLimitError;
 }
 interface OktopostRateLimitErrorOptions extends OktopostApiErrorOptions {
   statusCode?: number;
@@ -2147,7 +2078,7 @@ interface Post {
   ShareToInstagramFeed?: boolean | 0 | 1 | null;
   ShareAsInstagramStory?: boolean | 0 | 1 | null;
 }
-export declare class PostAnalyticsResource extends BaseResource {
+declare class PostAnalyticsResource extends BaseResource {
   get(postId: string, options?: CallOptions): Promise<PostAnalyticsStats>;
 }
 interface PostAnalyticsStats {
@@ -2177,14 +2108,11 @@ interface PostListParams extends Omit<PaginationParams, '_count' | '_order'> {
   withCampaigns?: boolean | 0 | 1;
   withTags?: boolean | 0 | 1;
 }
-export declare class PostLogResource extends BaseResource {
+declare class PostLogResource extends BaseResource {
   listByPost(postId: string, options?: CallOptions): Promise<Postlog[]>;
   get(id: string, params?: PostlogGetParams, options?: CallOptions): Promise<Postlog>;
 }
-type PostOrder =
-  | `${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}`
-  | `${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}|${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}`
-  | `${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}|${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}|${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}`;
+type PostOrder = SortOrder<'created' | 'modified' | 'startDateTime'>;
 type PostSource = 'UI' | 'API' | 'Autoposter' | 'Bookmarklet' | 'Board' | 'Embedded' | 'Native';
 interface PostStats {
   LinkClicks: number;
@@ -2247,7 +2175,7 @@ interface PostlogStats {
   PollVotesAdded?: number;
   PollOptionVotes?: Array<Record<string, unknown>>;
 }
-export declare class PostsResource extends BaseResource {
+declare class PostsResource extends BaseResource {
   get(id: string, params?: PostGetParams, options?: CallOptions): Promise<Post>;
   list(params?: PostListParams, options?: CallOptions): Promise<PaginatedApiResponse<Post>>;
   listAll(
@@ -2263,23 +2191,15 @@ export declare class PostsResource extends BaseResource {
   ): Promise<Post>;
   delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
-export declare class PublishingNamespace {
+declare class PublishingNamespace {
   readonly campaigns: CampaignsResource;
   readonly messages: MessagesResource;
   readonly posts: PostsResource;
   readonly postLog: PostLogResource;
-  readonly media: MediaResource;
-  readonly uploads: UploadsResource;
   readonly calendar: CalendarResource;
   readonly tags: TagsResource;
   readonly links: LinksResource;
-  constructor(
-    httpClient: BaseHttpClient,
-    injected?: {
-      media?: MediaResource;
-      uploads?: UploadsResource;
-    },
-  );
+  constructor(httpClient: BaseHttpClient);
 }
 interface ReBulkInviteAdvocateEntry {
   userId: string;
@@ -2347,7 +2267,7 @@ interface SocialProfileListParams {
   _count?: 25 | 50 | 100;
   _order?: 'created' | 'created,0' | 'created,1';
 }
-export declare class SocialProfilesResource extends BaseResource {
+declare class SocialProfilesResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<SocialProfile>;
   list(
     params?: SocialProfileListParams,
@@ -2373,7 +2293,11 @@ export declare class SocialProfilesResource extends BaseResource {
     options?: CallOptions,
   ): AsyncGenerator<TargetingPreset, void, undefined>;
 }
-export declare class StoriesResource extends BaseResource {
+type SortOrder<Key extends string> =
+  | `${Key}${'' | ',0' | ',1'}`
+  | `${Key}${'' | ',0' | ',1'}|${Key}${'' | ',0' | ',1'}`
+  | `${Key}${'' | ',0' | ',1'}|${Key}${'' | ',0' | ',1'}|${Key}${'' | ',0' | ',1'}`;
+declare class StoriesResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<Story>;
   list(params?: StoryListParams, options?: CallOptions): Promise<PaginatedApiResponse<Story>>;
   listAll(
@@ -2477,7 +2401,7 @@ interface StreamTabListParams {
   _count?: number;
   _order?: `${'name' | 'created'}${'' | ',0' | ',1'}`;
 }
-export declare class StreamTabsResource extends BaseResource {
+declare class StreamTabsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<StreamTab>;
   list(
     params?: StreamTabListParams,
@@ -2492,12 +2416,12 @@ export declare class StreamTabsResource extends BaseResource {
   delete(id: string, options?: CallOptions): Promise<BaseApiResponse>;
 }
 type StreamType = 'keyword' | 'mention' | 'feed' | 'favorite' | 'home' | 'page' | 'tags';
-export declare class StreamsNamespace {
+declare class StreamsNamespace {
   readonly tabs: StreamTabsResource;
   readonly streams: StreamsResource;
   constructor(httpClient: BaseHttpClient);
 }
-export declare class StreamsResource extends BaseResource {
+declare class StreamsResource extends BaseResource {
   list(params?: StreamListParams, options?: CallOptions): Promise<PaginatedApiResponse<Stream>>;
   listAll(
     params?: Omit<StreamListParams, '_page' | '_count'>,
@@ -2523,11 +2447,8 @@ interface TagListParams extends Omit<PaginationParams, '_count' | '_order'> {
   _count?: number;
   _order?: TagOrder;
 }
-type TagOrder =
-  | `${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}`
-  | `${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}|${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}`
-  | `${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}|${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}|${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}`;
-export declare class TagsResource extends BaseResource {
+type TagOrder = SortOrder<'id' | 'tag' | 'created' | 'lastUsed'>;
+declare class TagsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<Tag>;
   list(params?: TagListParams, options?: CallOptions): Promise<PaginatedApiResponse<Tag>>;
   listAll(
@@ -2571,7 +2492,7 @@ interface Team {
   Modified: string;
   Name: string;
 }
-export declare class TeamEntitiesResource extends BaseResource {
+declare class TeamEntitiesResource extends BaseResource {
   list(entityId: string, options?: CallOptions): Promise<Team[]>;
   add(
     entityId: string,
@@ -2584,7 +2505,7 @@ export declare class TeamEntitiesResource extends BaseResource {
     options?: CallOptions,
   ): Promise<BaseApiResponse>;
 }
-export declare class TeamsResource extends BaseResource {
+declare class TeamsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<Team>;
   list(options?: CallOptions): Promise<PaginatedApiResponse<Team>>;
   listAll(options?: CallOptions): AsyncGenerator<Team, void, undefined>;
@@ -2615,7 +2536,7 @@ interface TopicListParams {
   _count?: number;
   _order?: `${'id' | 'name' | 'used' | 'subscribers' | 'lastUsed' | 'created'}${'' | ',0' | ',1'}`;
 }
-export declare class TopicsResource extends BaseResource {
+declare class TopicsResource extends BaseResource {
   list(params?: TopicListParams, options?: CallOptions): Promise<PaginatedApiResponse<Topic>>;
   listAll(
     params?: Omit<TopicListParams, '_page' | '_count'>,
@@ -2774,7 +2695,7 @@ interface UploadListParams extends Omit<PaginationParams, '_count' | '_order'> {
   source?: string;
 }
 type UploadStatus = 'pending' | 'failed' | 'complete';
-export declare class UploadsResource extends BaseResource {
+declare class UploadsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<Upload>;
   list(params?: UploadListParams, options?: CallOptions): Promise<PaginatedApiResponse<Upload>>;
   listAll(
@@ -2832,12 +2753,9 @@ interface UserListParams extends Omit<PaginationParams, '_order'> {
   q?: string;
   _order?: UserOrder;
 }
-type UserOrder =
-  | `${'name' | 'email'}${'' | ',0' | ',1'}`
-  | `${'name' | 'email'}${'' | ',0' | ',1'}|${'name' | 'email'}${'' | ',0' | ',1'}`
-  | `${'name' | 'email'}${'' | ',0' | ',1'}|${'name' | 'email'}${'' | ',0' | ',1'}|${'name' | 'email'}${'' | ',0' | ',1'}`;
+type UserOrder = SortOrder<'name' | 'email'>;
 type UserRole = 'admin' | 'publisher' | 'contributor' | 'read';
-export declare class UsersResource extends BaseResource {
+declare class UsersResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<User>;
   list(params?: UserListParams, options?: CallOptions): Promise<PaginatedApiResponse<UserListItem>>;
   listAll(
@@ -2887,7 +2805,7 @@ interface WebhookConfigListParams {
   _page?: number;
   _count?: 20 | 25 | 50 | 100;
 }
-export declare class WebhookConfigsResource extends BaseResource {
+declare class WebhookConfigsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<WebhookConfig>;
   list(
     params?: WebhookConfigListParams,
@@ -2909,7 +2827,7 @@ interface WebhookEventSample {
   Event: string;
   Sample: Record<string, unknown> | Array<Record<string, unknown>>;
 }
-export declare class WebhookEventsResource extends BaseResource {
+declare class WebhookEventsResource extends BaseResource {
   list(options?: CallOptions): Promise<string[]>;
   get(event: string, options?: CallOptions): Promise<WebhookEventSample>;
 }
@@ -2928,11 +2846,8 @@ interface WebhookLogListParams {
   _count?: 20 | 25 | 50 | 100;
   _order?: WebhookLogOrder;
 }
-type WebhookLogOrder =
-  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`
-  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`
-  | `${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}|${'id' | 'created' | 'responseCode' | 'executionTime'}${'' | ',0' | ',1'}`;
-export declare class WebhookLogResource extends BaseResource {
+type WebhookLogOrder = SortOrder<'id' | 'created' | 'responseCode' | 'executionTime'>;
+declare class WebhookLogResource extends BaseResource {
   list(
     webhookId: string,
     params?: WebhookLogListParams,
@@ -2944,10 +2859,9 @@ export declare class WebhookLogResource extends BaseResource {
     options?: CallOptions,
   ): AsyncGenerator<WebhookLogEntry, void, undefined>;
 }
-type WebhookOrder =
-  | `${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}`
-  | `${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}|${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}`
-  | `${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}|${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}|${'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'}${'' | ',0' | ',1'}`;
+type WebhookOrder = SortOrder<
+  'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'
+>;
 interface Workflow {
   Id: string;
   Created: string;
@@ -3032,11 +2946,11 @@ interface WorkflowItemNoteListResponse extends BaseApiResponse {
   Authors: Record<string, WorkflowNoteAuthor>;
   Notes: WorkflowItemNote[];
 }
-export declare class WorkflowItemNotesResource extends BaseResource {
+declare class WorkflowItemNotesResource extends BaseResource {
   list(itemId: string, options?: CallOptions): Promise<WorkflowItemNoteListResponse>;
   create(itemId: string, note: string, options?: CallOptions): Promise<WorkflowItemNote>;
 }
-export declare class WorkflowItemsResource extends BaseResource {
+declare class WorkflowItemsResource extends BaseResource {
   list(params?: WorkflowItemListParams, options?: CallOptions): Promise<WorkflowItemListResponse>;
   create(params: CreateWorkflowItemParams, options?: CallOptions): Promise<WorkflowItem>;
   approve(
@@ -3071,18 +2985,19 @@ interface WorkflowStep {
 interface WorkflowStepListParams {
   workflowId?: string;
 }
-export declare class WorkflowStepsResource extends BaseResource {
+declare class WorkflowStepsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<WorkflowStep>;
   list(params?: WorkflowStepListParams, options?: CallOptions): Promise<WorkflowStep[]>;
 }
-export declare class WorkflowsResource extends BaseResource {
+declare class WorkflowsResource extends BaseResource {
   get(id: string, params?: WorkflowGetParams, options?: CallOptions): Promise<Workflow>;
   list(params?: WorkflowListParams, options?: CallOptions): Promise<Workflow[]>;
 }
-export declare function collectAll<T>(iterable: AsyncIterable<T>): Promise<T[]>;
 export {
+  type AccountNamespace,
   type AddBoardMessageParams,
   type AddTeamEntitiesParams,
+  type AdvocacyNamespace,
   type Advocate,
   type AdvocateAgent,
   type AdvocateChanges,
@@ -3097,13 +3012,19 @@ export {
   type AdvocateRanks,
   type AdvocateShare,
   type AdvocateShareAmountOperator,
+  type AdvocatesResource,
+  type AnalyticsNamespace,
+  type ApprovalsNamespace,
   type ApproveRejectParams,
   type AssignConversationParams,
   type BaseApiResponse,
+  type BaseHttpClient,
   type Board,
   type BoardConfig,
   type BoardCustomField,
+  type BoardMessagesResource,
   type BoardTopic,
+  type BoardsResource,
   type BulkInviteAdvocateEntry,
   type BulkInviteAdvocateError,
   type BulkInviteAdvocatesParams,
@@ -3114,6 +3035,7 @@ export {
   type CalendarCampaign,
   type CalendarCommentLog,
   type CalendarCredential,
+  type CalendarCustomEventsResource,
   type CalendarFilters,
   type CalendarFirstComment,
   type CalendarMedia,
@@ -3121,6 +3043,7 @@ export {
   type CalendarParams,
   type CalendarPost,
   type CalendarPostlog,
+  type CalendarResource,
   type CalendarResponse,
   type CallOptions,
   type Campaign,
@@ -3129,19 +3052,24 @@ export {
   type CampaignListParams,
   type CampaignOrder,
   type CampaignStatus,
+  type CampaignsResource,
   type CannedResponse,
   type CannedResponseAuthor,
   type CannedResponseListParams,
   type CannedResponseVisibility,
+  type CannedResponsesResource,
   type ChangePostCampaignParams,
   type Click,
   type ClickListParams,
   type ClickOrder,
+  type ClicksResource,
   type Cname,
   type CnameListParams,
+  type CnamesResource,
   type Comment,
   type CommentListParams,
   type CommentsByPostlogParams,
+  type CommentsResource,
   type Conversation,
   type ConversationAssignment,
   type ConversationItemType,
@@ -3154,14 +3082,16 @@ export {
   type ConversationTagOrder,
   type ConversationTagPageSize,
   type ConversationTagRef,
+  type ConversationTagsResource,
   type ConversationTimeline,
   type ConversationTimelineContent,
-  type ConversationTimelineEntry,
   type ConversationTimelineEvent,
   type ConversationTimelineParams,
+  type ConversationsResource,
   type ConversionTag,
   type ConversionTagListParams,
   type ConversionTagOrder,
+  type ConversionTagsResource,
   type CreateCampaignParams,
   type CreateCannedResponseParams,
   type CreateCnameParams,
@@ -3170,7 +3100,9 @@ export {
   type CreateIntegrationParams,
   type CreateMediaParams,
   type CreateMessageParams,
+  type CreateNormalStoryParams,
   type CreatePostParams,
+  type CreateRepostStoryParams,
   type CreateSalesforceCaseParams,
   type CreateStoryParams,
   type CreateStreamParams,
@@ -3197,17 +3129,25 @@ export {
   type DashboardTextWidget,
   type DashboardVisibility,
   type DashboardWidget,
+  type DashboardsResource,
+  type EventsNamespace,
   type ExportDestination,
   type ExportDetail,
   type ExportItem,
   type ExportListParams,
+  type ExportListResponse,
   type ExportOrder,
+  type ExportsResource,
+  type FirstComment,
+  type FirstCommentInput,
   type Folder,
   type FolderListParams,
+  type FoldersResource,
   type FollowerDataPoint,
   type FollowersParams,
-  type HttpClientConfig,
+  type FollowersResource,
   type HttpMethod,
+  type InboxNamespace,
   type Integration,
   type IntegrationActionResult,
   type IntegrationAssets,
@@ -3217,34 +3157,48 @@ export {
   type IntegrationState,
   type IntegrationStatus,
   type IntegrationType,
+  type IntegrationsResource,
+  type InviteAdvocateBase,
   type InviteAdvocateParams,
   type InviteAdvocatesResponse,
   type InvitedAdvocateUser,
   type Lead,
+  type LeadActivitiesResource,
   type LeadActivity,
   type LeadActivityListParams,
   type LeadActivityListResponse,
+  type LeadLinksResource,
   type LeadListParams,
   type LeadProfile,
   type LeadRemoteLink,
+  type LeadsNamespace,
+  type LeadsResource,
   type Link,
   type LinkListItem,
   type LinkListParams,
   type LinkRecord,
+  type LinksResource,
   type MeResponse,
   type MediaItem,
   type MediaListItem,
   type MediaListParams,
+  type MediaNamespace,
+  type MediaResource,
   type MediaType,
   type Message,
+  type MessageGetParams,
   type MessageListAllParams,
   type MessageListFilter,
   type MessageListItem,
   type MessageListParams,
   type MessageMedia,
   type MessageOrder,
+  type MessagesResource,
   type Network,
+  type NewBulkInviteAdvocateEntry,
+  type NewInviteAdvocateParams,
   type NotificationSettings,
+  type NotificationsResource,
   OktopostAbortError,
   type OktopostApiCodes,
   OktopostApiError,
@@ -3270,9 +3224,11 @@ export {
   type PaginatedApiResponse,
   type PaginationParams,
   type Post,
+  type PostAnalyticsResource,
   type PostAnalyticsStats,
   type PostGetParams,
   type PostListParams,
+  type PostLogResource,
   type PostOrder,
   type PostSource,
   type PostStats,
@@ -3280,6 +3236,10 @@ export {
   type Postlog,
   type PostlogGetParams,
   type PostlogStats,
+  type PostsResource,
+  type PublishingNamespace,
+  type ReBulkInviteAdvocateEntry,
+  type ReInviteAdvocateParams,
   type RemoveBoardMessageParams,
   type RemoveTeamEntitiesParams,
   type ReplaceLeadLinkParams,
@@ -3288,6 +3248,9 @@ export {
   type SingleApiResponse,
   type SocialProfile,
   type SocialProfileListParams,
+  type SocialProfilesResource,
+  type SortOrder,
+  type StoriesResource,
   type Story,
   type StoryListParams,
   type StoryMessage,
@@ -3295,15 +3258,22 @@ export {
   type StreamListParams,
   type StreamTab,
   type StreamTabListParams,
+  type StreamTabsResource,
   type StreamType,
+  type StreamsNamespace,
+  type StreamsResource,
   type Tag,
   type TagListParams,
   type TagOrder,
+  type TagsResource,
   type TargetingPreset,
   type TargetingPresetListParams,
   type Team,
+  type TeamEntitiesResource,
+  type TeamsResource,
   type Topic,
   type TopicListParams,
+  type TopicsResource,
   type UpdateAdvocateParams,
   type UpdateCampaignParams,
   type UpdateCnameParams,
@@ -3327,20 +3297,25 @@ export {
   type Upload,
   type UploadListParams,
   type UploadStatus,
+  type UploadsResource,
   type User,
   type UserLanguage,
   type UserListItem,
   type UserListParams,
   type UserOrder,
   type UserRole,
+  type UsersResource,
   type VideoValidation,
   type WebhookConfig,
   type WebhookConfigListItem,
   type WebhookConfigListParams,
+  type WebhookConfigsResource,
   type WebhookEventSample,
+  type WebhookEventsResource,
   type WebhookLogEntry,
   type WebhookLogListParams,
   type WebhookLogOrder,
+  type WebhookLogResource,
   type WebhookOrder,
   type Workflow,
   type WorkflowApprovalAction,
@@ -3352,8 +3327,12 @@ export {
   type WorkflowItemListResponse,
   type WorkflowItemNote,
   type WorkflowItemNoteListResponse,
+  type WorkflowItemNotesResource,
+  type WorkflowItemsResource,
   type WorkflowListParams,
   type WorkflowNoteAuthor,
   type WorkflowStep,
   type WorkflowStepListParams,
+  type WorkflowStepsResource,
+  type WorkflowsResource,
 };

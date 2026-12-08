@@ -27,12 +27,14 @@ function createClientFull(
     timeout?: number;
     maxRetries?: number;
     baseUrl?: string;
+    accountId?: string;
+    apiKey?: string;
   } = {},
 ) {
   return new BaseHttpClient({
     baseUrl: overrides.baseUrl ?? 'https://api.oktopost.com/v2',
-    accountId: 'testAccount',
-    apiKey: 'testKey',
+    accountId: overrides.accountId ?? 'testAccount',
+    apiKey: overrides.apiKey ?? 'testKey',
     timeout: overrides.timeout ?? 30_000,
     maxRetries: overrides.maxRetries ?? 0,
     fetch: overrides.fetch,
@@ -50,15 +52,16 @@ function response(status: number, body: unknown, headers: Record<string, string>
 }
 
 describe('BaseHttpClient', () => {
-  it('sends correct Authorization header', async () => {
+  it('sends the credentials as UTF-8 in a Basic Authorization header', async () => {
     const fetch = mockFetch(200, { Result: true });
-    const client = createClient({ fetch });
+    const accountId = 'testAccount';
+    const apiKey = 'kéy-ключ-🔑';
+    const client = createClient({ fetch, accountId, apiKey });
 
     await client.get('/me');
 
     const [, options] = fetch.mock.calls[0];
-    const expectedAuth =
-      'Basic ' + Buffer.from('testAccount:testKey', 'utf-8').toString('base64');
+    const expectedAuth = `Basic ${Buffer.from(`${accountId}:${apiKey}`, 'utf8').toString('base64')}`;
     expect(options.headers.Authorization).toBe(expectedAuth);
   });
 

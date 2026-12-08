@@ -39,13 +39,16 @@ const client = new Oktopost({
   maxRetries: 3, // Max retry attempts (default: 3)
   maxRateLimitWaitMs: 60_000, // Longest Retry-After wait before a retry (default: 60s)
   retryWritesOnServerError: false, // Retry a POST, PUT or DELETE after a 5xx (default: false)
+  shareThrottle: true, // Share the throttle with the account's other clients (default: true)
   fetch: customFetch, // Custom fetch implementation
   onRequest: (info) => {}, // Debug hook: called before each attempt is sent
   onResponse: (info) => {}, // Debug hook: called for every response whose body was read, error statuses included
 });
 ```
 
-The constructor throws `OktopostConfigError` for a missing or invalid option, such as a `timeout` that is not a number from 1 to 2147483647 or a `baseUrl` that is not an absolute http or https URL. An option set to `null` counts as not set, and `region` is not checked when `baseUrl` is given.
+The constructor throws `OktopostConfigError` for a missing or invalid option, such as a `timeout` that is not a number from 1 to 2147483647 or a `baseUrl` that is not an absolute https URL. Every request carries the API key, so a `baseUrl` may use plain http only for `localhost`, `127.0.0.1` or `[::1]`. An option set to `null` counts as not set, and `region` is not checked when `baseUrl` is given.
+
+`onRequest` receives the method, URL, headers, body and attempt number of each attempt. Its headers are every one sent but `Authorization`, which carries the credentials. `onResponse` receives the status, headers, body, duration and attempt number, with its own copy of the parsed body: the call's result, and whether it fails, are settled before the hook runs, so what the hook changes reaches neither. The client keeps the API key in private fields: no property of the client, its namespaces or resources, or `getHttpClient()` holds it, and `JSON.stringify`, `util.inspect` and `console.log` of them do not show it.
 
 A custom `fetch` should honor the supplied `AbortSignal` through the body read, so a request that times out or is aborted is cancelled. Wrappers around the built-in `fetch` should forward the request options, including `signal`. A `fetch` that ignores the signal is abandoned all the same, at the attempt's timeout (the client's `timeout`, or the call's own) or when the call's `signal` aborts: the call rejects with `OktopostTimeoutError` or `OktopostAbortError` and ignores what that `fetch` does later.
 
@@ -68,15 +71,38 @@ The SDK mirrors the Oktopost API documentation structure:
 | **Leads**      | `client.leads`      | leads, activities, links                                                                        |
 | **Events**     | `client.events`     | webhooks, webhookLog, webhookEvents                                                             |
 
-> Note: `client.publishing.media` and `client.publishing.uploads` are deprecated aliases of `client.media.media` and `client.media.uploads`. Prefer the `client.media` namespace.
-
 ## API Coverage
 
 The SDK covers the [Oktopost REST API](https://developers.oktopost.com/docs/rest) as documented up to version 2.23.1, with the CRM integrations and webhooks APIs. Not covered:
 
-- **Partner and browser APIs, left out on purpose.** Social Authorization (`/v2/social-authorization`) and SSO login tokens (`/v2/auth-token`) need an application Oktopost has authorized; call them through `client.getHttpClient()`. The reseller accounts API (`reseller.oktopost.com`), SCIM provisioning (`/scim/v2`) and the conversion pixel (`okt.to`) run on other hosts.
+- **Partner and browser APIs, left out on purpose.** Social Authorization (`/v2/social-authorization`) and SSO login tokens (`/v2/auth-token`) need an application Oktopost has authorized; call them through `client.getHttpClient()` (see [Endpoints the SDK does not cover](#endpoints-the-sdk-does-not-cover)). The reseller accounts API (`reseller.oktopost.com`), SCIM provisioning (`/scim/v2`) and the conversion pixel (`okt.to`) run on other hosts.
 - **`postlogId` on `inbox.comments.list()`, left out on purpose.** The API ignores it; use `inbox.comments.listByPostlog()`.
 - **Undocumented endpoints, left out on purpose.** The API answers routes its docs do not list: internal and partner ones (`/v2/apply`, `/v2/credits`, `/v2/looker`, `/v2/mcp-feedback`, `/v2/ping`, `/v2/post-console`, `/v2/raw-export`, `/v2/zapier`, `/v2/media-validate`, `/v2/social-listening-pipeline`, `/v2/webhook-payload`), single-item reads (`GET /v2/cname/:id`, `GET /v2/stream/:id`, `GET /v2/workflow-item/:entityId`), and older routes: `/v2/campaign/:id/messages` and `/posts`, which lead to the message and post lists, and `/v2/campaign/:id/conversions`, `/v2/boardlogin` and `/v2/boardviews`, which lead to no v2 controller.
+
+## Endpoints the SDK Does Not Cover
+
+`client.getHttpClient()` is the supported way to call an endpoint the SDK has no method for. It returns the client's `BaseHttpClient`, whose requests use the client's credentials, throttle, retries, timeout and hooks, take the same `CallOptions`, throw the same errors and resolve to the parsed JSON body as the API sent it, `Result` included:
+
+```typescript
+import type { BaseHttpClient } from 'oktopost';
+
+const http: BaseHttpClient = client.getHttpClient();
+
+// GET, PUT and DELETE send their parameters on the query string; the call's options come third
+const page = await http.get<{ Result: boolean; Items: unknown[]; Total: number }>(
+  '/some-list',
+  { _page: 0, _count: 50 },
+  { timeout: 5_000 },
+);
+// POST sends them form-encoded, in the API's bracket notation
+await http.post('/some-action', { ids: ['001', '002'] });
+// Any method with query and body; the API reads a body only on a POST and on PUT /calendar/custom-events
+await http.request('PUT', '/calendar/custom-events', {
+  body: { id: '0CE000000000001', title: 'Launch' },
+});
+```
+
+A path starts with `/` and is appended to `baseUrl`. `BaseHttpClient` is a type export: a client builds the one it uses.
 
 ## Pagination
 
@@ -93,9 +119,10 @@ for await (const campaign of client.publishing.campaigns.listAll()) {
 }
 
 // 3. Collect all into an array
-import { collectAll } from 'oktopost';
-const allCampaigns = await collectAll(client.publishing.campaigns.listAll());
+const allCampaigns = await Array.fromAsync(client.publishing.campaigns.listAll());
 ```
+
+TypeScript declares `Array.fromAsync` in the `esnext.array` lib: add it to `lib` in your `tsconfig.json` (`"lib": ["es2022", "esnext.array"]`) if your `lib` does not include it.
 
 ## Error Handling
 
@@ -216,7 +243,8 @@ The signature covers only the body. The other headers are not signed: `X-Oktopos
 - **Rate limits**: A 429, and an answer below 500 whose body carries `Errors.API.RateLimit`, throws `OktopostRateLimitError`; a 5xx stays an `OktopostApiError` whatever its body says. A 429 is a rate limit even if reading its body times out; another status is one only when its body arrives and carries `Errors.API.RateLimit`. The SDK sends the request again, whatever its method, when retries remain and the answer sends a `Retry-After` that fits `maxRateLimitWaitMs`; the API checks its limits before it runs the call. Without `Retry-After` the error is thrown at once, with `retryAfter` undefined. The error's `statusCode` is the answer's status, and its `limit` is `plan` for `Errors.API.RateLimit`, the plan's quota or calls per second (with `Retry-After`, `retryAfter` is 1 for the per-second rate and the time until the quota resets otherwise), and `burst` for other 429s.
 - **5xx responses**: The SDK retries a GET with exponential backoff. It does not send a POST, PUT or DELETE again, since the API can answer 5xx after it saved the write, and a second send can repeat it. Set `retryWritesOnServerError: true` to retry writes as well, when every write the client sends is safe to repeat.
 - **Other responses**: A request that got no answer (a timeout before the headers, or an `OktopostConnectionError`) is retried only for a GET, or when the connection was never opened, so a POST the server may still be running is not sent twice. After an answer below 500, other than a rate limit, it sends nothing again, except a GET whose 2xx or 3xx body could not be read. An error thrown by `onRequest` or `onResponse` is wrapped in `OktopostHookError` and never retried. JSON parse errors include up to 200 characters of the body.
-- **Client throttle**: Each SDK client lets its requests through, parallel ones included, in the order they ask: one every 20 ms (at most 50 per second, below 85% of the API's 60) and at most 102 in 6 s (85% of 120 per 5 seconds, with 1 s to spare for network delay). Other clients sharing the same account or IP also count toward the server's limits.
+- **Client throttle**: The clients of one account and `baseUrl` in a process share one throttle, whatever API key each uses, so a process that builds a client per call is throttled as one. It lets requests through, parallel ones included, in the order they ask: one every 20 ms (at most 50 per second, below 85% of the API's 60) and at most 102 in 6 s (85% of 120 per 5 seconds, with 1 s to spare for network delay). The API blocks an account for 15 minutes after 120 calls in 5 seconds, counting the calls of every process and machine, and limits each IP address to 120 calls in 5 seconds across accounts: those calls also count. `shareThrottle: false` gives a client a throttle of its own, with the same spacing and rates, for calls that something else already throttles; there is no option to turn the throttle off.
+- **Throttle in tests**: The clients of one account share the throttle across the tests of a file as well. With real timers, a call can start up to 20 ms after it is made, behind a call an earlier test made (later once 102 calls fill the 6 s window), so a test should wait for its `fetch` to start on real time rather than for a few turns of the event loop. A call a test leaves unawaited can be sent during a later test, through the `fetch` that test installs: await every call. Under fake timers, the second call on an account waits 20 ms of fake time, whichever client makes it: a test whose code builds a client per call must advance the clock (`advanceTimersByTimeAsync(20)`) between calls, also when the fake timers leave `performance` real. Each fake clock that replaces `performance` or `setTimeout` (`useFakeTimers()` replaces both by default in jest and vitest) starts with an empty throttle: the real clock and earlier tests do not hold its calls, calls still waiting on the real clock go out on real timers, and a call left waiting when a test removes its fake clock is never sent. With `performance` faked and the timers left real, the 20 ms are waited in real time. `shareThrottle: false` on the test's clients removes the waits and the late calls between clients; the calls of one client are still spaced.
 
 ## Cancelling a Call and Per-Call Timeouts
 
@@ -254,11 +282,27 @@ await client.me({ signal: AbortSignal.timeout(10_000) });
 
 ## TypeScript
 
-All types are exported from the main package:
+Every type the SDK's methods take or return is exported from the main package. The namespace and resource classes and `BaseHttpClient` are type exports: name them in your own signatures and reach them through a client.
 
 ```typescript
-import { Oktopost, type Campaign, type Post, type User, type Network } from 'oktopost';
+import type { CampaignListItem, CampaignsResource, Network } from 'oktopost';
+
+async function activeCampaigns(campaigns: CampaignsResource): Promise<CampaignListItem[]> {
+  return Array.fromAsync(campaigns.listAll({ status: 'active' }));
+}
+const networks: Network[] = ['LinkedIn', 'Twitter'];
 ```
+
+A list's `_order` type, such as `CampaignOrder`, is `SortOrder<Key>` over the keys that list sorts by: one key, optionally followed by `,0` (descending) or `,1` (ascending), or up to three joined by `|`.
+
+## ESM and CommonJS
+
+The package ships an ES module build for `import` and a CommonJS build for `require`, so jest and other CommonJS runners load it without setup. Each build has its own copy of the SDK. A process that loads `oktopost` both ways, such as an ES module app whose CommonJS dependency requires it, gets both copies, and:
+
+- an error from one copy fails `instanceof` against the classes of the other: compare `err.name` (such as `'OktopostRateLimitError'`) where both can meet;
+- clients from different copies keep separate throttles, so together they can send faster than the throttle allows one account.
+
+Load the SDK one way in a process to avoid both. Two installed versions of `oktopost` in one process, and a copy that `jest.resetModules()` or `vi.resetModules()` loads anew, are separate copies in the same way.
 
 ## License
 

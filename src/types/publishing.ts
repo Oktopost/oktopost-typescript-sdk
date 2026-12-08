@@ -5,6 +5,7 @@ import type {
   PaginationParams,
   PostSource,
   PostStatus,
+  SortOrder,
   UploadStatus,
 } from './common.js';
 
@@ -120,10 +121,9 @@ export interface CampaignListItem {
  * turn, for example `status,1|name,1`; the type takes up to three, the API any number. Defaults to
  * `created,0`, newest first.
  */
-export type CampaignOrder =
-  | `${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}`
-  | `${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}|${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}`
-  | `${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}|${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}|${'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'}${'' | ',0' | ',1'}`;
+export type CampaignOrder = SortOrder<
+  'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'
+>;
 
 export interface CampaignListParams extends Omit<PaginationParams, '_count' | '_order'> {
   /** 1 to 200; defaults to 15. */
@@ -240,13 +240,14 @@ export type MessageListFilter =
  * (ascending). Keys joined by `|` sort by each in turn, for example `m.network,1|m.date,0`; the
  * type takes up to three, the API any number. Without `_order` messages come in no set order.
  */
-export type MessageOrder =
-  | `${'m.date' | 'm.network'}${'' | ',0' | ',1'}`
-  | `${'m.date' | 'm.network'}${'' | ',0' | ',1'}|${'m.date' | 'm.network'}${'' | ',0' | ',1'}`
-  | `${'m.date' | 'm.network'}${'' | ',0' | ',1'}|${'m.date' | 'm.network'}${'' | ',0' | ',1'}|${'m.date' | 'm.network'}${'' | ',0' | ',1'}`;
+export type MessageOrder = SortOrder<'m.date' | 'm.network'>;
 
 export type MessageListParams = MessageListFilter &
   Omit<PaginationParams, '_order'> & { withTags?: 0 | 1; _order?: MessageOrder };
+
+export interface MessageGetParams {
+  withTags?: 0 | 1;
+}
 
 export type MessageListAllParams = MessageListFilter & {
   withTags?: 0 | 1;
@@ -394,10 +395,7 @@ export interface Post {
  * the type takes up to three, the API any number. Defaults to `created,0`, newest first. `before`
  * and `after` compare against the first key.
  */
-export type PostOrder =
-  | `${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}`
-  | `${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}|${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}`
-  | `${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}|${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}|${'created' | 'modified' | 'startDateTime'}${'' | ',0' | ',1'}`;
+export type PostOrder = SortOrder<'created' | 'modified' | 'startDateTime'>;
 
 export interface PostListParams extends Omit<PaginationParams, '_count' | '_order'> {
   /** 1 to 100; defaults to 25. */
@@ -858,10 +856,7 @@ export interface Tag {
  * (ascending). Keys joined by `|` sort by each in turn, for example `lastUsed,0|tag,1`; the type
  * takes up to three, the API any number. Defaults to `created,0`, newest first.
  */
-export type TagOrder =
-  | `${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}`
-  | `${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}|${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}`
-  | `${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}|${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}|${'id' | 'tag' | 'created' | 'lastUsed'}${'' | ',0' | ',1'}`;
+export type TagOrder = SortOrder<'id' | 'tag' | 'created' | 'lastUsed'>;
 
 export interface TagListParams extends Omit<PaginationParams, '_count' | '_order'> {
   /** 1 to 1000; defaults to 25. */

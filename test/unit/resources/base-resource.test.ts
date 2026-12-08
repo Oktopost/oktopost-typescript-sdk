@@ -1,6 +1,5 @@
 import { BaseResource } from '../../../src/resources/base-resource.js';
 import { createMockHttpClient } from '../../helpers/mock-http-client.js';
-import { collectAll } from '../../../src/pagination/paginator.js';
 import { OktopostError } from '../../../src/http/errors.js';
 import { createFakeApi } from '../../helpers/fake-api.js';
 
@@ -39,7 +38,7 @@ describe('BaseResource autoPaginate', () => {
         Total: 4,
       });
 
-    const items = await collectAll(resource.listAllCustomSize());
+    const items = await Array.fromAsync(resource.listAllCustomSize());
     expect(items).toEqual([{ Id: '1' }, { Id: '2' }, { Id: '3' }, { Id: '4' }]);
     expect(httpClient.get).toHaveBeenCalledTimes(2);
     expect(httpClient.get).toHaveBeenCalledWith('/test', { _page: 0, _count: 2 });
@@ -56,7 +55,7 @@ describe('BaseResource autoPaginate', () => {
       Total: 1,
     });
 
-    const items = await collectAll(resource.listAll());
+    const items = await Array.fromAsync(resource.listAll());
     expect(items).toEqual([{ Id: '1' }]);
     expect(httpClient.get).toHaveBeenCalledTimes(1);
   });
@@ -71,7 +70,7 @@ describe('BaseResource autoPaginate', () => {
       Total: 0,
     });
 
-    const items = await collectAll(resource.listAll());
+    const items = await Array.fromAsync(resource.listAll());
     expect(items).toEqual([]);
     expect(httpClient.get).toHaveBeenCalledTimes(1);
   });
@@ -86,7 +85,7 @@ describe('BaseResource autoPaginate', () => {
       Total: 1,
     });
 
-    await collectAll(resource.listAll({ status: 'active' }));
+    await Array.fromAsync(resource.listAll({ status: 'active' }));
     expect(httpClient.get).toHaveBeenCalledWith('/test', {
       status: 'active',
       _page: 0,
@@ -103,7 +102,7 @@ describe('BaseResource autoPaginate', () => {
       Items: [{ Id: '1' }],
     });
 
-    const items = await collectAll(resource.listAll());
+    const items = await Array.fromAsync(resource.listAll());
     expect(items).toEqual([{ Id: '1' }]);
     expect(httpClient.get).toHaveBeenCalledTimes(1);
   });
@@ -121,7 +120,7 @@ describe('listAll paging at the fetch boundary', () => {
       { Result: true, Items: [], Total: 250 },
     ]);
 
-    const items = await collectAll(api.client.publishing.campaigns.listAll());
+    const items = await Array.fromAsync(api.client.publishing.campaigns.listAll());
 
     expect(items).toEqual([{ Id: 'cmp1' }, { Id: 'cmp2' }]);
     expect(api.requests.map((r) => r.url)).toEqual([campaignUrl(0), campaignUrl(1)]);
@@ -133,7 +132,7 @@ describe('listAll paging at the fetch boundary', () => {
       new Response(JSON.stringify({ Result: true }), { headers: { 'X-Trace-ID': 'trace-7' } }),
     ]);
 
-    const error = await collectAll(api.client.publishing.campaigns.listAll()).catch(
+    const error = await Array.fromAsync(api.client.publishing.campaigns.listAll()).catch(
       (e: unknown) => e,
     );
 
@@ -157,7 +156,7 @@ describe('listAll paging at the fetch boundary', () => {
       }),
     ]);
 
-    const error = await collectAll(api.client.publishing.campaigns.listAll()).catch(
+    const error = await Array.fromAsync(api.client.publishing.campaigns.listAll()).catch(
       (e: unknown) => e,
     );
 
@@ -181,7 +180,7 @@ describe('listAll stops by the items received', () => {
     ]);
     const resource = new TestResource(api.client.getHttpClient());
 
-    const items = await collectAll(resource.listAllOf('/media', 40));
+    const items = await Array.fromAsync(resource.listAllOf('/media', 40));
 
     expect(items).toEqual(rows(30));
     expect(api.requests.map((r) => r.url)).toEqual(
@@ -195,7 +194,7 @@ describe('listAll stops by the items received', () => {
     const api = createFakeApi([{ Result: true, Items: rows(150), Total: 150 }]);
     const resource = new TestResource(api.client.getHttpClient());
 
-    const items = await collectAll(resource.listAllOf('/team', 100));
+    const items = await Array.fromAsync(resource.listAllOf('/team', 100));
 
     expect(items).toEqual(rows(150));
     expect(api.requests).toHaveLength(1);
@@ -208,7 +207,7 @@ describe('listAll stops by the items received', () => {
     ]);
     const resource = new TestResource(api.client.getHttpClient());
 
-    const items = await collectAll(resource.listAllOf('/campaign', 100));
+    const items = await Array.fromAsync(resource.listAllOf('/campaign', 100));
 
     expect(items).toEqual(rows(101));
     expect(api.requests).toHaveLength(2);

@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import { path, requireId } from '../../http/path.js';
 import { unwrap } from '../../http/unwrap.js';
-import type { BaseHttpClient, CallOptions } from '../../http/base-client.js';
+import { encodeJson, type BaseHttpClient, type CallOptions } from '../../http/base-client.js';
 import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
   CalendarParams,
@@ -133,11 +133,9 @@ export class CalendarResource extends BaseResource {
 
   async get(params: CalendarParams, options?: CallOptions): Promise<CalendarResponse> {
     const { filters, ...rest } = params;
-    return this.body<CalendarResponse>(
-      'POST',
-      path`/calendar`,
-      { body: { ...rest, ...(filters ? { filters: JSON.stringify(filters) } : {}) } },
-      options,
-    );
+    const body = filters
+      ? { ...rest, filters: encodeJson(filters, 'params.filters', 'POST /calendar') }
+      : rest;
+    return this.body<CalendarResponse>('POST', path`/calendar`, { body }, options);
   }
 }

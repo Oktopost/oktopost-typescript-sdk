@@ -8,6 +8,7 @@ import type {
   MessageListItem,
   MessageListParams,
   MessageListAllParams,
+  MessageGetParams,
   CreateMessageParams,
   UpdateMessageParams,
 } from '../../types/publishing.js';
@@ -33,7 +34,7 @@ export function toMessageListItem(message: SentMessageListItem): MessageListItem
 }
 
 export class MessagesResource extends BaseResource {
-  async get(id: string, params?: { withTags?: 0 | 1 }, options?: CallOptions): Promise<Message> {
+  async get(id: string, params?: MessageGetParams, options?: CallOptions): Promise<Message> {
     return this.field<{ Message: Message }>(
       'GET',
       path`/message/${id}`,

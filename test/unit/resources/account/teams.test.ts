@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { TeamsResource } from '../../../../src/resources/account/teams.js';
 import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
-import { collectAll } from '../../../../src/pagination/paginator.js';
 
 describe('TeamsResource', () => {
   it('get calls GET /team/{id}', async () => {
@@ -40,7 +39,7 @@ describe('TeamsResource', () => {
     }));
     const api = createFakeApi([{ Result: true, Items: all, Total: 150 }]);
 
-    const items = await collectAll(api.client.account.teams.listAll());
+    const items = await Array.fromAsync(api.client.account.teams.listAll());
 
     expect(items).toEqual(all);
     expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual([

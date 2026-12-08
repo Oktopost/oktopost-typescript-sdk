@@ -132,10 +132,7 @@ export function errorFromResponse(init: ResponseErrorInit): OktopostApiError {
   }
 }
 
-function rateLimitError(
-  init: ResponseErrorInit,
-  body: ErrorBody = readErrorBody(init.body),
-): OktopostRateLimitError {
+function rateLimitError(init: ResponseErrorInit, body: ErrorBody): OktopostRateLimitError {
   const excerpt =
     init.body === undefined ? init.text?.trim().slice(0, BODY_EXCERPT_LENGTH) : undefined;
   return new OktopostRateLimitError(body.messages[0] || excerpt || 'Too Many Requests', {
@@ -180,23 +177,6 @@ export class OktopostApiError extends OktopostError {
     this.errors = options.errors;
     this.codes = options.codes;
     this.messages = options.messages ?? messagesIn(options.errors);
-  }
-
-  /**
-   * The error the SDK throws for this status and JSON body (`{Result, Errors, Codes}`, or
-   * `{Result, Error}` from the upload endpoint): `OktopostRateLimitError` for a 429 or a status
-   * below 500 with a body carrying `Errors.API.RateLimit`, otherwise the subclass of the status.
-   */
-  static fromResponse(
-    statusCode: number,
-    data: {
-      Result?: boolean;
-      Errors?: OktopostApiErrors;
-      Codes?: OktopostApiCodes;
-      Error?: string;
-    },
-  ): OktopostApiError {
-    return errorFromResponse({ statusCode, body: data });
   }
 }
 
@@ -269,15 +249,6 @@ export class OktopostRateLimitError extends OktopostApiError {
     this.name = 'OktopostRateLimitError';
     this.limit = options.limit ?? 'burst';
     this.retryAfter = options.retryAfter;
-  }
-
-  static fromResponse(
-    statusCode: number,
-    data?: { Errors?: OktopostApiErrors; Codes?: OktopostApiCodes },
-    retryAfterHeader?: string | null,
-    bodyText?: string,
-  ): OktopostRateLimitError {
-    return rateLimitError({ statusCode, body: data, text: bodyText, retryAfter: retryAfterHeader });
   }
 }
 

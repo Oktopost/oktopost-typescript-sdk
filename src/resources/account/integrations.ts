@@ -1,6 +1,5 @@
 import { BaseResource } from '../base-resource.js';
-import type { CallOptions } from '../../http/base-client.js';
-import { OktopostError } from '../../http/errors.js';
+import { encodeJson, type CallOptions } from '../../http/base-client.js';
 import { path, requireId } from '../../http/path.js';
 import type { BaseApiResponse, PaginatedApiResponse } from '../../types/common.js';
 import type {
@@ -108,22 +107,10 @@ export class IntegrationsResource extends BaseResource {
         body: {
           id: requireId(id, 'send id of POST /integration-action'),
           actionName,
-          payload: encodePayload(payload),
+          payload: encodeJson(payload, 'payload', 'POST /integration-action'),
         },
       },
       options,
-    );
-  }
-}
-
-function encodePayload(payload: Record<string, unknown>): string {
-  try {
-    return JSON.stringify(payload);
-  } catch (error) {
-    throw new OktopostError(
-      `Cannot send payload of POST /integration-action as JSON: ${error instanceof Error ? error.message : String(error)}`,
-      undefined,
-      { cause: error },
     );
   }
 }

@@ -1,4 +1,4 @@
-import type { IntegrationType, PaginationParams, UserRole } from './common.js';
+import type { IntegrationType, PaginationParams, SortOrder, UserRole } from './common.js';
 
 export interface User {
   Id: string;
@@ -51,10 +51,7 @@ export interface UserListItem {
  * `|` sort by each in turn, for example `name,1|email,1`; the type takes up to three, the API any
  * number. Without `_order` users come in no set order.
  */
-export type UserOrder =
-  | `${'name' | 'email'}${'' | ',0' | ',1'}`
-  | `${'name' | 'email'}${'' | ',0' | ',1'}|${'name' | 'email'}${'' | ',0' | ',1'}`
-  | `${'name' | 'email'}${'' | ',0' | ',1'}|${'name' | 'email'}${'' | ',0' | ',1'}|${'name' | 'email'}${'' | ',0' | ',1'}`;
+export type UserOrder = SortOrder<'name' | 'email'>;
 
 export interface UserListParams extends Omit<PaginationParams, '_order'> {
   q?: string;
@@ -223,10 +220,7 @@ export interface ConversionTag {
  * joined by `|` sort by each in turn, for example `status,1|tag,1`; the type takes up to three, the
  * API any number. Without `_order` they come in no set order.
  */
-export type ConversionTagOrder =
-  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`
-  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`
-  | `${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}|${'tag' | 'value' | 'status'}${'' | ',0' | ',1'}`;
+export type ConversionTagOrder = SortOrder<'tag' | 'value' | 'status'>;
 
 export interface ConversionTagListParams {
   _page?: number;

@@ -31,22 +31,14 @@ const EXPECTED_FAILURES = [
     reason:
       "OktopostConfig types its optional fields `?: T`, so the Configuration snippet's `baseUrl: undefined` fails under exactOptionalPropertyTypes",
   },
-  ...[
-    'CreateNormalStoryParams',
-    'CreateRepostStoryParams',
-    'FirstComment',
-    'FirstCommentInput',
-    'InviteAdvocateBase',
-    'NewBulkInviteAdvocateEntry',
-    'NewInviteAdvocateParams',
-    'ReBulkInviteAdvocateEntry',
-    'ReInviteAdvocateParams',
-  ].map((name) => ({
-    check: 'unexported',
-    key: `oktopost ${name}`,
-    reason: 'used in a public signature, so it needs an export from src/index.ts',
-  })),
 ];
+
+const DECLARED_NOT_EXPORTED = {
+  oktopost: {
+    BaseResource:
+      'the base class of the resource classes, which are type exports; consumers reach resources through the client',
+  },
+};
 
 const CHECKS = [
   'manifest',
@@ -83,6 +75,10 @@ const CONSUMER_OPTIONS = {
   lib: ['es2022'],
   types: ['node'],
 };
+
+// The README and examples collect lists with Array.fromAsync, which TypeScript declares in
+// esnext.array; the package's own declarations still compile with es2022 alone.
+const SNIPPET_OPTIONS = { lib: ['es2022', 'esnext.array'] };
 
 const DEPENDENCY_FIELDS = [
   'dependencies',
@@ -502,6 +498,64 @@ async function checkWebhookErrors(consumerDir) {
   }
 }
 
+const NO_BUFFER_ACCOUNT = '001000000000001';
+const NO_BUFFER_API_KEY = 'kéy-ключ-🔑';
+const NO_BUFFER_ME = { Result: true, User: {}, Account: {} };
+
+// Node's own Response needs Buffer, so the fetch answers with a plain object that has what the
+// client reads.
+const NO_BUFFER_SMOKE = [
+  'const sent = [];',
+  'const client = new Oktopost({',
+  `  accountId: ${JSON.stringify(NO_BUFFER_ACCOUNT)},`,
+  `  apiKey: ${JSON.stringify(NO_BUFFER_API_KEY)},`,
+  '  maxRetries: 0,',
+  '  fetch: async (url, init) => {',
+  '    sent.push(init.headers.Authorization);',
+  `    const text = async () => ${JSON.stringify(JSON.stringify(NO_BUFFER_ME))};`,
+  '    return { ok: true, status: 200, headers: new Map(), text };',
+  '  },',
+  '});',
+  'await client.me();',
+  'console.log(JSON.stringify({ buffer: typeof globalThis.Buffer, authorization: sent[0] }));',
+];
+
+const NO_BUFFER_IMPORTS = {
+  'no-buffer.mjs': ['delete globalThis.Buffer;', "const { Oktopost } = await import('oktopost');"],
+  'no-buffer.cjs': [
+    'delete globalThis.Buffer;',
+    "const { Oktopost } = require('oktopost');",
+    '(async () => {',
+  ],
+};
+
+async function checkNoBuffer(consumerDir) {
+  const credentials = `${NO_BUFFER_ACCOUNT}:${NO_BUFFER_API_KEY}`;
+  const expected = `Basic ${Buffer.from(credentials, 'utf8').toString('base64')}`;
+  for (const [file, imports] of Object.entries(NO_BUFFER_IMPORTS)) {
+    const condition = file.endsWith('.mjs') ? 'import' : 'require';
+    const lines = [...imports, ...NO_BUFFER_SMOKE];
+    if (condition === 'require')
+      lines.push('})().catch((error) => { console.error(error); process.exitCode = 1; });');
+    await writeFile(join(consumerDir, file), `${lines.join('\n')}\n`);
+    const result = run(process.execPath, [file], consumerDir);
+    if (result.status !== 0) {
+      problem('smoke', `${condition} without Buffer`, `${file} failed:\n${result.stderr}`);
+      continue;
+    }
+    const { buffer, authorization } = JSON.parse(result.stdout);
+    if (buffer !== 'undefined' || authorization !== expected) {
+      problem(
+        'smoke',
+        `${condition} without Buffer`,
+        `${condition}: with Buffer ${buffer}, sent Authorization ${authorization}, expected ${expected}`,
+      );
+      continue;
+    }
+    summaries.smoke.push(`${condition}: authenticates without Buffer`);
+  }
+}
+
 const IMPORT_SPECIFIER =
   /\bfrom\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)|\brequire\s*\(\s*["']([^"']+)["']\s*\)|^\s*import\s*["']([^"']+)["']/gm;
 
@@ -660,10 +714,21 @@ function checkUnexported(declared, entries) {
   for (const entry of entries) {
     const conditions = ['import', 'require'];
     const names = [...new Set(conditions.flatMap((c) => declared[c][entry]?.unexported ?? []))];
-    for (const name of names.sort()) {
+    const kept = DECLARED_NOT_EXPORTED[entry] ?? {};
+    for (const name of names.sort().filter((name) => !(name in kept))) {
       problem('unexported', `${entry} ${name}`, `${entry}: ${name} is declared but not exported`);
     }
-    summaries.unexported.push(`${entry} ${names.length}`);
+    for (const name of Object.keys(kept).filter((name) => !names.includes(name))) {
+      problem(
+        'unexported',
+        `${entry} ${name} kept`,
+        `${entry}: ${name} is no longer declared; remove it from DECLARED_NOT_EXPORTED`,
+      );
+    }
+    const keptNames = Object.keys(kept).filter((name) => names.includes(name));
+    summaries.unexported.push(
+      `${entry} ${names.length - keptNames.length}${keptNames.length ? `, not exported on purpose: ${keptNames.join(', ')}` : ''}`,
+    );
   }
 }
 
@@ -703,7 +768,7 @@ async function checkExamples(consumerDir) {
   const tsconfig = await writeTsconfig(
     dir,
     'tsconfig.json',
-    RESOLUTION_MODES.nodenext.options,
+    { ...RESOLUTION_MODES.nodenext.options, ...SNIPPET_OPTIONS },
     files,
   );
   for (const diagnostic of compile(tsconfig).diagnostics) {
@@ -746,7 +811,7 @@ async function checkReadme(consumerDir) {
   const tsconfig = await writeTsconfig(
     dir,
     'tsconfig.json',
-    RESOLUTION_MODES.nodenext.options,
+    { ...RESOLUTION_MODES.nodenext.options, ...SNIPPET_OPTIONS },
     files,
   );
   for (const diagnostic of compile(tsconfig).diagnostics) {
@@ -812,6 +877,7 @@ async function main() {
     const loaded = await loadAtRuntime(consumerDir, entries);
     await checkKeptOutOfEntries(loaded);
     await checkWebhookErrors(consumerDir);
+    await checkNoBuffer(consumerDir);
     if (updateExports) {
       const snapshot = Object.fromEntries(
         entries.map((entry) => {

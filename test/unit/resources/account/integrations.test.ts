@@ -176,6 +176,18 @@ describe('account.integrations.executeAction at the fetch boundary', () => {
     expect(result).toEqual({ id: '00Q000000000001AAA' });
   });
 
+  it('sends a Date in the payload as its ISO text', async () => {
+    const api = createFakeApi([{ Result: true, IntegrationAction: { id: '00Q000000000001AAA' } }]);
+
+    await api.client.account.integrations.executeAction(ID, 'lead.create', {
+      data: { LastName: 'Lovelace', ConvertedDate: new Date(Date.UTC(2026, 11, 8, 10)) },
+    });
+
+    expect(form(api.requests[0]!.body).payload).toBe(
+      '{"data":{"LastName":"Lovelace","ConvertedDate":"2026-12-08T10:00:00.000Z"}}',
+    );
+  });
+
   it('sends {} without a payload and returns a list result as a list', async () => {
     // A search returns the CRM's records as a JSON list (SalesforceActionHandler.php:73).
     const records = [{ Id: '500000000000001AAA', Subject: 'Login issue' }];

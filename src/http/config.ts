@@ -5,6 +5,7 @@ import { OktopostConfigError } from './errors.js';
 export interface OktopostRequestInfo {
   method: string;
   url: string;
+  /** Every header sent but `Authorization`, which carries the credentials. */
   headers: Record<string, string>;
   body?: string;
   /** 1 for the first send of the call, 2 for the next, and so on. */
@@ -20,7 +21,11 @@ export interface OktopostRequestInfo {
 export interface OktopostResponseInfo {
   status: number;
   headers: Record<string, string>;
-  /** The body parsed as JSON; its text when it is not a JSON object or array. */
+  /**
+   * The body parsed as JSON; its text when it is not a JSON object or array. It is the hook's own
+   * copy: changing it changes neither what the call returns nor whether it throws, which is decided
+   * before the hook runs.
+   */
   body: unknown;
   /** Milliseconds from sending the request to its response headers. */
   durationMs: number;
@@ -37,9 +42,10 @@ export interface OktopostConfig {
   apiKey: string;
   region?: 'us' | 'eu';
   /**
-   * An absolute http or https URL, without credentials, query or fragment, such as
-   * `https://api.oktopost.com/v2`. Trailing slashes are removed and `/v2` is not added. Overrides
-   * `region`, which is then not checked.
+   * An absolute https URL, without credentials, query or fragment, such as
+   * `https://api.oktopost.com/v2`; plain http only for `localhost`, `127.0.0.1` or `[::1]`, since
+   * every request carries the credentials. Trailing slashes are removed and `/v2` is not added.
+   * Overrides `region`, which is then not checked.
    */
   baseUrl?: string;
   /**
@@ -68,6 +74,14 @@ export interface OktopostConfig {
    * `Retry-After` fits `maxRateLimitWaitMs`.
    */
   retryWritesOnServerError?: boolean;
+  /**
+   * Share one throttle with the other clients in this process that send to the same account and
+   * `baseUrl` (README, Retry & Rate Limiting). Default `true`: the API blocks the account for 15
+   * minutes after 120 calls in 5 seconds from all of them together. `false` gives this client a
+   * throttle of its own, with the same spacing and rates, as in 2.x: for a test suite whose clients
+   * of one account must not wait for each other, or for calls that are throttled elsewhere.
+   */
+  shareThrottle?: boolean;
   /**
    * The implementation should honor the supplied AbortSignal through the response body read, so a
    * request that times out or is aborted is cancelled. One that does not is abandoned all the same,
@@ -100,6 +114,7 @@ export interface HttpClientConfig {
   maxRetries: number;
   maxRateLimitWaitMs?: number;
   retryWritesOnServerError?: boolean;
+  shareThrottle?: boolean;
   /**
    * The implementation should honor the supplied AbortSignal through the response body read; one
    * that does not is abandoned at `timeout`.
@@ -123,6 +138,7 @@ const DEFAULTS = {
   maxRetries: 3,
   maxRateLimitWaitMs: 60_000,
   retryWritesOnServerError: false,
+  shareThrottle: true,
   retryBaseDelayMs: 1_000,
 } as const;
 
@@ -132,6 +148,7 @@ export interface TransportConfig {
   maxRetries: number;
   maxRateLimitWaitMs: number;
   retryWritesOnServerError: boolean;
+  shareThrottle: boolean;
   retryBaseDelayMs: number;
   fetch?: typeof globalThis.fetch;
   onRequest?: (info: OktopostRequestInfo) => void;
@@ -156,6 +173,7 @@ export function resolveClientConfig(config: OktopostConfig): HttpClientConfig {
     maxRetries: config.maxRetries ?? DEFAULTS.maxRetries,
     maxRateLimitWaitMs: config.maxRateLimitWaitMs,
     retryWritesOnServerError: config.retryWritesOnServerError,
+    shareThrottle: config.shareThrottle,
     fetch: config.fetch,
     onRequest: config.onRequest,
     onResponse: config.onResponse,
@@ -170,6 +188,7 @@ export function resolveTransportConfig(config: HttpClientConfig): TransportConfi
     maxRetries: config.maxRetries,
     maxRateLimitWaitMs: config.maxRateLimitWaitMs ?? DEFAULTS.maxRateLimitWaitMs,
     retryWritesOnServerError: config.retryWritesOnServerError ?? DEFAULTS.retryWritesOnServerError,
+    shareThrottle: config.shareThrottle ?? DEFAULTS.shareThrottle,
     retryBaseDelayMs: DEFAULTS.retryBaseDelayMs,
     fetch: config.fetch ?? undefined,
     onRequest: config.onRequest ?? undefined,
@@ -210,6 +229,7 @@ function checkTransportConfig(config: HttpClientConfig): void {
     );
   }
   checkType('retryWritesOnServerError', config.retryWritesOnServerError, 'boolean');
+  checkType('shareThrottle', config.shareThrottle, 'boolean');
   checkType('fetch', config.fetch, 'function');
   checkType('onRequest', config.onRequest, 'function');
   checkType('onResponse', config.onResponse, 'function');
@@ -227,17 +247,21 @@ export function checkTimeout(option: string, timeout: unknown): void {
   );
 }
 
+const PLAIN_HTTP_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
 function checkBaseUrl(baseUrl: unknown): void {
   const url = typeof baseUrl === 'string' && URL.canParse(baseUrl) ? new URL(baseUrl) : undefined;
   const usable =
     url !== undefined &&
-    (url.protocol === 'https:' || url.protocol === 'http:') &&
+    (url.protocol === 'https:' ||
+      (url.protocol === 'http:' && PLAIN_HTTP_HOSTS.includes(url.hostname))) &&
     url.username === '' &&
     url.password === '' &&
     !/[?#]/.test(baseUrl as string);
   if (!usable) {
     throw new OktopostConfigError(
-      'baseUrl must be an absolute http or https URL without credentials, query or fragment',
+      'baseUrl must be an absolute https URL without credentials, query or fragment ' +
+        '(http only for localhost, 127.0.0.1 or [::1])',
     );
   }
 }

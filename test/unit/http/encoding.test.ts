@@ -9,6 +9,7 @@ import { ConversationsResource } from '../../../src/resources/inbox/conversation
 import { AdvocatesResource } from '../../../src/resources/advocacy/advocates.js';
 import { DashboardsResource } from '../../../src/resources/analytics/dashboards.js';
 import { PostsResource } from '../../../src/resources/publishing/posts.js';
+import { IntegrationsResource } from '../../../src/resources/account/integrations.js';
 
 function createClientWithFetch() {
   const body = { Result: true, Items: [], Total: 0, Item: {}, Post: {}, Tags: [], Users: [] };
@@ -261,6 +262,36 @@ describe('a value the encoder cannot send', () => {
     }
   });
 
+  it('rejects a number that is not finite in the calendar filters, which JSON would send as null', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const calendar = new CalendarResource(client);
+
+    await expect(
+      calendar.get({
+        fromDate: '2026-12-01',
+        toDate: '2026-12-31',
+        filters: { campaigns: ['002000000000001', NaN as never] },
+      }),
+    ).rejects.toThrow(
+      'Cannot send params.filters.campaigns[1] of POST /calendar, which is NaN: pass a finite number',
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects a Set in an integration action payload, which JSON would send as {}', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const integrations = new IntegrationsResource(client);
+
+    await expect(
+      integrations.executeAction('0IN000000000001', 'lead.create', {
+        data: { tags: new Set(['customer']) },
+      }),
+    ).rejects.toThrow(
+      `Cannot send payload.data.tags of POST /integration-action, which is an instance of Set: ${sendable}`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('rejects a parameters object that is not a plain object', async () => {
     const { client, fetch } = createClientWithFetch();
 
@@ -346,6 +377,36 @@ describe('a string with a lone surrogate', () => {
       }),
     ).rejects.toThrow(
       `Cannot send a key of params.customFields of POST /advocate/00A000000000001, which is "0CF\\ud800", ${malformed}`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects one in the calendar filters, which the SDK sends as JSON text', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const calendar = new CalendarResource(client);
+
+    await expect(
+      calendar.get({
+        fromDate: '2026-12-01',
+        toDate: '2026-12-31',
+        filters: { campaigns: ['002000000000001', '002\ud800'] },
+      }),
+    ).rejects.toThrow(
+      `Cannot send params.filters.campaigns[1] of POST /calendar, which is "002\\ud800", ${malformed}`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects one in a key of an integration action payload, which the SDK sends as JSON text', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const integrations = new IntegrationsResource(client);
+
+    await expect(
+      integrations.executeAction('0IN000000000001', 'lead.create', {
+        data: { 'Last\udc00': 'Lovelace' },
+      }),
+    ).rejects.toThrow(
+      `Cannot send a key of payload.data of POST /integration-action, which is "Last\\udc00", ${malformed}`,
     );
     expect(fetch).not.toHaveBeenCalled();
   });
