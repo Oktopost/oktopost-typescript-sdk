@@ -21,13 +21,13 @@ type SentPost = Omit<Post, 'Credentials' | 'Message' | 'Playlists'> & {
   Playlists?: string | string[] | null;
 };
 
-// `GET /post` joins the profile ids with `,` (GROUP_CONCAT in QueryPosts) and every other answer
-// joins them with `|` (Post::getData, PostMapper), so the ids are split on both.
+// `GET /post` joins the profile ids with `,` and every other answer joins them with `|`, so the ids
+// are split on both.
 const CREDENTIAL_SEPARATOR = /[,|]/;
 
-// `GET /post` sends the stored JSON column; the other answers send Post::getPlaylists(), which
-// reads an empty column as null and a value that is not valid JSON as no playlists. A playlist
-// array with keys is stored as a JSON object (Post::setPlaylists), read here as no playlists too.
+// `GET /post` sends the stored JSON text; the other answers send it parsed, and read an empty value
+// as null and one that is not valid JSON as no playlists. A playlist array with keys is stored as a
+// JSON object, read here as no playlists too.
 function parsePlaylists(sent: string | string[] | null): string[] | null {
   if (typeof sent !== 'string') {
     return sent;
@@ -93,6 +93,9 @@ export class PostsResource extends BaseResource {
     );
   }
 
+  /**
+   * Moves the post, sent or not. Its message is copied to the new campaign, so `MessageId` changes.
+   */
   async changeCampaign(
     id: string,
     params: ChangePostCampaignParams,

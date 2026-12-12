@@ -7,7 +7,11 @@ import type { WebhookLogEntry, WebhookLogListParams, WebhookLogOrder } from '../
 const TIE_BREAKERS = ['created,0', 'id,0'];
 
 export class WebhookLogResource extends BaseResource {
-  /** One entry per payload sent, newest first. Fails with a 404 for an unknown webhook. */
+  /**
+   * One entry per payload and attempt, newest first: a payload that failed and was sent again has
+   * an entry for each attempt, all with the same `WebhookPayloadId`. Fails with a 404 for an
+   * unknown webhook.
+   */
   async list(
     webhookId: string,
     params?: WebhookLogListParams,

@@ -16,6 +16,7 @@ export interface Folder {
 }
 
 export interface FolderListParams {
+  /** Lists the folders directly inside this one, not deeper. */
   folderId?: string;
   q?: string;
   /** 0 to 100000. */
@@ -29,6 +30,7 @@ export interface FolderListParams {
 }
 
 export interface CreateFolderParams {
+  /** Up to 64 bytes. */
   name: string;
   folderId?: string;
 }

@@ -3,6 +3,7 @@ import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { NotificationSettings, UpdateNotificationParams } from '../../types/account.js';
 
+/** The email notifications of the API user, not those of other users. */
 export class NotificationsResource extends BaseResource {
   async get(options?: CallOptions): Promise<NotificationSettings> {
     return this.field<{ Items: NotificationSettings }>(

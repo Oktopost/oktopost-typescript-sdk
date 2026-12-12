@@ -47,7 +47,11 @@ export class IntegrationsResource extends BaseResource {
     );
   }
 
-  /** Fails with a 400 when the account's plan does not allow another integration of this type. */
+  /**
+   * Takes no credentials: a CRM integration created here is `valid`, and cannot sign in until it is
+   * connected in the Oktopost app. Fails with a 400 when the account's plan does not allow another
+   * integration of this type.
+   */
   async create(params: CreateIntegrationParams, options?: CallOptions): Promise<Integration> {
     const { settings, ...fields } = params;
     return this.field<{ Integration: Integration }>(
@@ -85,10 +89,9 @@ export class IntegrationsResource extends BaseResource {
    * How it fails:
    * - 400, `OktopostApiError`: the action was refused, and the message says why. The API refuses
    *   it when the integration is not `valid` or `enabled`, when its type does not support the
-   *   action, or when the payload does not fit the action; the CRM's own refusal of the call also
-   *   comes as a 400.
-   * - 401, `OktopostAuthError`: the integration could not sign in to the CRM, for example because
-   *   its token expired. The client's API key is fine; the integration needs to be connected again.
+   *   action, or when the payload does not fit the action. The CRM's own refusal of the call and a
+   *   failed sign-in to the CRM also come as a 400; after a failed sign-in, connect the integration
+   *   again in Oktopost.
    * - 404, `OktopostNotFoundError`: the account has no integration with this id.
    * - 500: anything else. It does not say whether the action ran, so the client does not send the
    *   call again unless `retryWritesOnServerError` is set.

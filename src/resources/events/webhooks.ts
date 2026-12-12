@@ -50,6 +50,7 @@ export class WebhookConfigsResource extends BaseResource {
     );
   }
 
+  /** An unknown id is a 500 with the code `Webhook.NotExists`, where `get()` gives a 404. */
   async update(
     id: string,
     params: UpdateWebhookConfigParams,
@@ -64,6 +65,7 @@ export class WebhookConfigsResource extends BaseResource {
     );
   }
 
+  /** An unknown id is a 500 with the code `Webhook.NotExists`, where `get()` gives a 404. */
   async delete(id: string, options?: CallOptions): Promise<void> {
     await this.send('DELETE', path`/webhook/${id}`, undefined, options);
   }

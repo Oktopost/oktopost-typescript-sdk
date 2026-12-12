@@ -45,6 +45,9 @@ export class Oktopost {
     this.events = new EventsNamespace(httpClient);
   }
 
+  /**
+   * The user of the API key, and the account. Wrong credentials reject with `OktopostAuthError`.
+   */
   async me(options?: CallOptions): Promise<MeResponse> {
     return withoutResult(await this.#httpClient.get<MeResponse>(path`/me`, undefined, options));
   }

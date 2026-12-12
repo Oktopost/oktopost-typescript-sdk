@@ -54,6 +54,7 @@ export class CampaignsResource extends BaseResource {
     );
   }
 
+  /** Also deletes the campaign's posts that were not sent, drafts included. */
   async delete(id: string, options?: CallOptions): Promise<void> {
     await this.send('DELETE', path`/campaign/${id}`, undefined, options);
   }

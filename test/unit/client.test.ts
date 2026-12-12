@@ -153,7 +153,7 @@ describe('Oktopost', () => {
       expect(String(fetch.mock.calls[0][0])).toBe('https://proxy.example.com/v2/me');
     });
 
-    it('treats null options as not set', async () => {
+    it.each([null, undefined])('treats %s options as not set', async (unset) => {
       const fetch = vi
         .fn<typeof globalThis.fetch>()
         .mockResolvedValueOnce(
@@ -164,16 +164,16 @@ describe('Oktopost', () => {
       vi.useFakeTimers();
       try {
         const client = construct({
-          region: null,
-          baseUrl: null,
-          timeout: null,
-          maxRetries: null,
-          maxRateLimitWaitMs: null,
-          retryWritesOnServerError: null,
-          shareThrottle: null,
-          fetch: null,
-          onRequest: null,
-          onResponse: null,
+          region: unset,
+          baseUrl: unset,
+          timeout: unset,
+          maxRetries: unset,
+          maxRateLimitWaitMs: unset,
+          retryWritesOnServerError: unset,
+          shareThrottle: unset,
+          fetch: unset,
+          onRequest: unset,
+          onResponse: unset,
         })();
         const call = client.me();
         await vi.advanceTimersByTimeAsync(2_000);

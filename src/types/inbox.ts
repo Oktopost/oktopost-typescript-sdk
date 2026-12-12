@@ -13,7 +13,7 @@ export interface Comment {
 /**
  * The API returns at most 100 comments per call, newest first. For older ones, pass `beforeDate`
  * (`YYYY-MM-DD HH:MM:SS`) and `beforeActivityId` of the oldest comment received: the API ignores
- * either one alone.
+ * either one alone. A call can return fewer than 100 while older comments remain.
  */
 export type CommentListParams = { network?: string } & (
   | { beforeDate: string; beforeActivityId: string }
@@ -21,9 +21,8 @@ export type CommentListParams = { network?: string } & (
 );
 
 /**
- * The API applies this cursor only to X (Twitter) posts. For a post on any other network it swaps
- * the date and the comment ID, so only the first page (the newest 100 comments) is reliable: the
- * next call comes back empty or wrong.
+ * Use this cursor only for X (Twitter) posts. For a post on any other network only the first page
+ * (the newest 100 comments) is reliable.
  *
  * For an X post a call returns up to 200 comments: up to 100 replies to the post and up to 100
  * replies to those replies, in no guaranteed date order. For older ones, pass `beforeDate`
@@ -109,7 +108,10 @@ export interface Conversation {
   Tags: ConversationTagRef[];
   /** Only for Instagram items other than private conversations. */
   Permalink: string | null;
-  /** The id of the network profile that wrote it. */
+  /**
+   * Oktopost's own id, not the network's, of the profile that wrote it; for a `Post` or a `Reply`,
+   * the account's profile. It is not a `SocialProfile.Id`.
+   */
   ItemAuthor: string | null;
   Language: string | null;
 }
@@ -136,8 +138,8 @@ export interface ConversationTimelineEvent {
 }
 
 export interface ConversationTimeline {
-  /** `null` when the API returns no content for this page of the timeline. */
-  Content: ConversationTimelineContent | null;
+  /** Empty `Replies` or `Messages`, or a `null` `Conversation`, when the API holds no content. */
+  Content: ConversationTimelineContent;
   AuditTrail: ConversationTimelineEvent[];
 }
 
@@ -148,39 +150,60 @@ export interface ConversationAssignment {
 }
 
 export interface ConversationListParams {
+  /** Values of `ConversationItemType`, separated by commas. */
   type?: string;
+  /** `open`, `closed` or both, separated by a comma. Both by default. */
   status?: string;
+  /** Networks, separated by commas. */
   network?: string;
   /**
-   * ISO 639 language codes separated by commas, such as `en,de`; `und` for conversations with no
-   * detected language. An unknown code is a 400.
+   * ISO 639 language codes, separated by commas, such as `en,de`; `und` for conversations with no
+   * detected language.
    */
   language?: string;
+  /** User ids, separated by commas. */
   assignee_id?: string;
+  /** The ids of conversation tags, separated by commas, not their texts. */
   tag?: string;
   q?: string;
+  /**
+   * Defaults to 25. The API takes no page or cursor, so this is all of the list a call can reach.
+   */
   _count?: number;
 }
 
 export interface ConversationTimelineParams {
+  /**
+   * Leave it out: it does not page the timeline, and with a value the answer can miss the newest
+   * entries.
+   */
   last_loaded_id?: string;
 }
 
 export interface AssignConversationParams {
   assignee_id: string;
+  /** Also added to the notes of the conversation. */
   note?: string;
 }
 
 export interface ReplyConversationParams {
   message: string;
+  /** The social profile that replies; defaults to the one that can answer the conversation. */
   credential_id?: string;
+  /**
+   * The id of a comment in the timeline, to reply to it instead of the post. Not used on Twitter or
+   * in private conversations.
+   */
   parent_comment_id?: string;
+  /** Leave it out: replies through the API go out as text only. */
   media?: unknown[];
 }
 
 export interface CreateSalesforceCaseParams {
   integration_id: string;
+  /** The Salesforce id of the owner, not an Oktopost id. */
   case_owner?: string;
+  /** The Salesforce id of the contact, not an Oktopost id. */
   contact_id?: string;
   case_description?: string;
 }
@@ -218,14 +241,14 @@ export type ConversationTagPageSize =
   | 20;
 
 /**
- * `created` or `tag`, optionally followed by `,0` (descending) or `,1` (ascending). Keys joined by
- * `|` sort by each in turn, for example `created,0|tag,1`; the type takes up to three, the API any
- * number.
+ * `created` or `tag`, optionally followed by `,0` (descending, the default) or `,1` (ascending).
+ * Keys joined by `|` sort by each in turn, for example `created,0|tag,1`; the type takes up to
+ * three, the API any number.
  */
 export type ConversationTagOrder = SortOrder<'created' | 'tag'>;
 
 export interface ConversationTagListParams {
-  /** Matches tags whose text contains this string, up to 255 characters. */
+  /** Matches tags whose text contains this string. */
   q?: string;
   _page?: number;
   /** Defaults to 20, because the API's own default of 25 is above its cap. */
@@ -234,6 +257,7 @@ export interface ConversationTagListParams {
 }
 
 export interface UpdateConversationTagParams {
+  /** Up to 64 bytes. */
   tag: string;
 }
 
@@ -253,7 +277,7 @@ export interface CannedResponse {
   Visibility: CannedResponseVisibility;
   Created: string;
   Modified: string;
-  /** When its name, content or visibility last changed. */
+  /** When its name or content last changed. */
   EditDate: string;
   /** A far-future date: the API returns only canned responses that are not deleted. */
   Deleted: string;
@@ -270,11 +294,14 @@ export interface CannedResponseListParams extends Omit<PaginationParams, '_count
    * (descending, the default) or `,1` (ascending). The API sorts by `created` for another key.
    */
   _order?: `${'created' | 'updated' | 'createdBy' | 'name' | 'privacy'}${'' | ',0' | ',1'}`;
+  /** Text in the name or the content. */
   q?: string;
 }
 
 export interface CreateCannedResponseParams {
+  /** Up to 64 bytes. A name already in use is a 409. */
   name: string;
   content: string;
+  /** Defaults to `shared`. */
   visibility?: CannedResponseVisibility;
 }

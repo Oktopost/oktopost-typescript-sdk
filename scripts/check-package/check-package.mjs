@@ -21,17 +21,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 const exportsSnapshotPath = join(here, 'exports.json');
 const declarationsDir = join(here, 'declarations');
+const enginesSnapshotPath = join(here, 'engines.json');
 const updateExports = process.argv.includes('--update-exports');
 const keepTarballIn = process.env.CHECK_PACKAGE_OUT;
 
-const EXPECTED_FAILURES = [
-  {
-    check: 'readme',
-    key: 'TS2379',
-    reason:
-      "OktopostConfig types its optional fields `?: T`, so the Configuration snippet's `baseUrl: undefined` fails under exactOptionalPropertyTypes",
-  },
-];
+const EXPECTED_FAILURES = [];
 
 const DECLARED_NOT_EXPORTED = {
   oktopost: {
@@ -42,6 +36,7 @@ const DECLARED_NOT_EXPORTED = {
 
 const CHECKS = [
   'manifest',
+  'engines',
   'attw',
   'publint',
   'exports',
@@ -51,6 +46,7 @@ const CHECKS = [
   'typecheck',
   'examples',
   'readme',
+  'migration guide',
 ];
 
 const RESOLUTION_MODES = {
@@ -76,9 +72,16 @@ const CONSUMER_OPTIONS = {
   types: ['node'],
 };
 
-// The README and examples collect lists with Array.fromAsync, which TypeScript declares in
-// esnext.array; the package's own declarations still compile with es2022 alone.
+// The README, the migration guide and the examples collect lists with Array.fromAsync, which
+// TypeScript declares in esnext.array; the package's own declarations still compile with es2022
+// alone.
 const SNIPPET_OPTIONS = { lib: ['es2022', 'esnext.array'] };
+
+const MIGRATION_GUIDE = 'docs/migrating-to-3.md';
+const OLD_VERSION_FENCE_MARKER = 'before';
+const OLD_VERSION_FIRST_LINE = '// Before';
+const COMPILED_LANGUAGES = ['ts', 'typescript'];
+const UNCOMPILED_LANGUAGES = ['js', 'javascript', 'jsx', 'mjs', 'cjs', 'tsx', 'mts', 'cts'];
 
 const DEPENDENCY_FIELDS = [
   'dependencies',
@@ -220,6 +223,23 @@ function checkManifest(manifest) {
     }
   }
   summaries.manifest.push(`${manifest.name}@${manifest.version}`);
+}
+
+async function checkEngines({ engines = {} }) {
+  if (updateExports) {
+    await writeFile(enginesSnapshotPath, `${JSON.stringify(engines, null, 2)}\n`);
+    console.log(`  wrote ${relative(root, enginesSnapshotPath)}`);
+  }
+  const recorded = JSON.stringify(JSON.parse(await readFile(enginesSnapshotPath, 'utf8')));
+  const packed = JSON.stringify(engines);
+  if (packed !== recorded) {
+    problem(
+      'engines',
+      'engines',
+      `package.json "engines" is ${packed}, ${relative(root, enginesSnapshotPath)} has ${recorded}; needing a newer Node.js is a breaking change, and --update-exports records the new value`,
+    );
+  }
+  summaries.engines.push(packed);
 }
 
 function checkAttw(tarball) {
@@ -777,33 +797,54 @@ async function checkExamples(consumerDir) {
   summaries.examples.push(`${files.length} files`);
 }
 
-function readmeSnippets(markdown) {
+function codeBlocks(markdown) {
   const lines = markdown.split('\n');
-  const snippets = [];
+  const blocks = [];
   for (let i = 0; i < lines.length; i++) {
-    if (!/^```(ts|typescript)\s*$/.test(lines[i])) continue;
+    const fence = /^\s*```\s*([^\s`]*)\s*(.*?)\s*$/.exec(lines[i]);
+    if (!fence) continue;
     const firstLine = i + 2;
     const code = [];
-    for (i++; i < lines.length && !/^```\s*$/.test(lines[i]); i++) code.push(lines[i]);
-    snippets.push({ firstLine, code: code.join('\n') });
+    for (i++; i < lines.length && !/^\s*```\s*$/.test(lines[i]); i++) code.push(lines[i]);
+    const [, language, marker] = fence;
+    blocks.push({ firstLine, language: language.toLowerCase(), marker, code: code.join('\n') });
   }
-  return snippets;
+  return blocks;
 }
 
-async function checkReadme(consumerDir) {
-  const dir = join(consumerDir, 'readme');
+async function checkSnippets(check, { name, markdown, markers = [], consumerDir }) {
+  const dir = join(consumerDir, basename(name, '.md'));
   await mkdir(dir);
-  const readme = await readFile(join(consumerDir, 'node_modules', 'oktopost', 'README.md'), 'utf8');
-  const snippets = readmeSnippets(readme);
-  if (snippets.length === 0) {
-    problem('readme', 'none', 'the packed README.md has no ```ts snippets to compile');
+  const blocks = codeBlocks(markdown);
+  for (const { firstLine, language } of blocks) {
+    if (UNCOMPILED_LANGUAGES.includes(language)) {
+      const where = `${name}:${firstLine - 1}`;
+      problem(check, 'language', `${where}: a "${language}" snippet is not compiled: use "ts"`);
+    }
+  }
+  const snippets = blocks.filter(({ language }) => COMPILED_LANGUAGES.includes(language));
+  for (const { firstLine, marker, code } of snippets) {
+    const where = `${name}:${firstLine - 1}`;
+    if (marker !== '' && !markers.includes(marker)) {
+      problem(check, 'marker', `${where}: unknown snippet marker "${marker}"`);
+    } else if ((marker === OLD_VERSION_FENCE_MARKER) !== code.startsWith(OLD_VERSION_FIRST_LINE)) {
+      problem(
+        check,
+        'marker',
+        `${where}: the marker "${OLD_VERSION_FENCE_MARKER}" and a first line "${OLD_VERSION_FIRST_LINE}" go together`,
+      );
+    }
+  }
+  const compiled = snippets.filter(({ marker }) => !markers.includes(marker));
+  if (compiled.length === 0) {
+    problem(check, 'none', `${name} has no \`\`\`ts snippets to compile`);
     return;
   }
-  await copyFile(join(here, 'readme-globals.d.ts'), join(dir, 'readme-globals.d.ts'));
-  const files = ['readme-globals.d.ts'];
+  await copyFile(join(here, 'snippet-globals.d.ts'), join(dir, 'snippet-globals.d.ts'));
+  const files = ['snippet-globals.d.ts'];
   const firstLineOf = new Map();
-  for (const { firstLine, code } of snippets) {
-    const file = `README-${firstLine}.ts`;
+  for (const { firstLine, code } of compiled) {
+    const file = `line-${firstLine}.ts`;
     await writeFile(join(dir, file), `${code}\nexport {};\n`);
     files.push(file);
     firstLineOf.set(join(dir, file), firstLine);
@@ -817,14 +858,36 @@ async function checkReadme(consumerDir) {
   for (const diagnostic of compile(tsconfig).diagnostics) {
     const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n');
     const firstLine = diagnostic.file && firstLineOf.get(diagnostic.file.fileName);
-    let where = diagnostic.file ? relative(dir, diagnostic.file.fileName) : 'readme';
+    let where = diagnostic.file ? relative(dir, diagnostic.file.fileName) : name;
     if (firstLine !== undefined) {
       const { line, character } = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start);
-      where = `README.md:${firstLine + line}:${character + 1}`;
+      where = `${name}:${firstLine + line}:${character + 1}`;
     }
-    problem('readme', `TS${diagnostic.code}`, `${where} TS${diagnostic.code}: ${message}`);
+    problem(check, `TS${diagnostic.code}`, `${where} TS${diagnostic.code}: ${message}`);
   }
-  summaries.readme.push(`${snippets.length} snippets`);
+  summaries[check].push(`${compiled.length} snippets`);
+  if (compiled.length < snippets.length) {
+    const skipped = snippets.length - compiled.length;
+    summaries[check].push(`${skipped} marked ${markers.join(' or ')}, not compiled`);
+  }
+}
+
+async function checkReadme(consumerDir) {
+  const packed = join(consumerDir, 'node_modules', 'oktopost', 'README.md');
+  await checkSnippets('readme', {
+    name: 'README.md',
+    markdown: await readFile(packed, 'utf8'),
+    consumerDir,
+  });
+}
+
+async function checkMigrationGuide(consumerDir) {
+  await checkSnippets('migration guide', {
+    name: MIGRATION_GUIDE,
+    markdown: await readFile(join(root, MIGRATION_GUIDE), 'utf8'),
+    markers: [OLD_VERSION_FENCE_MARKER],
+    consumerDir,
+  });
 }
 
 function settle() {
@@ -871,6 +934,7 @@ async function main() {
     console.log(`check:package ${basename(tarball)}`);
 
     checkManifest(manifest);
+    await checkEngines(manifest);
     checkAttw(tarball);
     await checkPublint(tarball);
     const declared = await readDeclaredExports(consumerDir, entries);
@@ -901,6 +965,7 @@ async function main() {
     await checkConsumerTypes(consumerDir, entries, snapshot);
     await checkExamples(consumerDir);
     await checkReadme(consumerDir);
+    await checkMigrationGuide(consumerDir);
 
     passed = settle();
     if (passed && keepTarballIn) {

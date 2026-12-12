@@ -31,8 +31,7 @@ export function unwrapList<B extends object, K extends keyof B & string>(
 
 /**
  * The body of a successful response without its `Result`, which is `true` there: the transport
- * throws for `Result: false`. The API's success answers carry no `Errors` or `Codes` of the
- * envelope (`JsonResponse::response`, `query`); an `Errors` in one is the method's own data, such
+ * throws for `Result: false`. An `Errors` in a successful response is the method's own data, such
  * as the entries a bulk invite refused, and stays.
  */
 export function withoutResult<B extends object>(body: B): Omit<B, 'Result'> {

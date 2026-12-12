@@ -21,6 +21,7 @@ export class SocialProfilesResource extends BaseResource {
     );
   }
 
+  /** Only the profiles the API user can see: without an admin role, those of the same teams. */
   async list(
     params?: SocialProfileListParams,
     options?: CallOptions,
@@ -50,9 +51,9 @@ export class SocialProfilesResource extends BaseResource {
   }
 
   /**
-   * Removes the profile from the account and resolves to it as the API left it: `Status` is
-   * `deleted`, unless the API kept the profile, hidden, for the ad accounts or advocates connected to
-   * it (`Credential::setDeleteFlags`).
+   * Also deletes the profile's streams and the unsent posts that go only to this profile. Resolves
+   * to the profile as the API left it: `Status` is not `deleted` when an ad account or an advocate
+   * still uses the profile.
    */
   async delete(id: string, options?: CallOptions): Promise<SocialProfile> {
     return this.field<{ Credential: SocialProfile }>(
@@ -64,7 +65,9 @@ export class SocialProfilesResource extends BaseResource {
     );
   }
 
-  /** Only a LinkedIn company page has targeting presets: for any other profile the API answers 400. */
+  /**
+   * Only a LinkedIn company page has targeting presets: for any other profile the API answers 400.
+   */
   async listTargetingPresets(
     id: string,
     params?: TargetingPresetListParams,

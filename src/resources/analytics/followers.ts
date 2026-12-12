@@ -4,6 +4,7 @@ import { path } from '../../http/path.js';
 import type { FollowerDataPoint, FollowersParams } from '../../types/analytics.js';
 
 export class FollowersResource extends BaseResource {
+  /** For Facebook, Instagram, LinkedIn, TikTok, X (Twitter) and YouTube profiles. */
   async get(
     credentialId: string,
     params?: FollowersParams,

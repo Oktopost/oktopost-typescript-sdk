@@ -5,6 +5,7 @@ import { WORKFLOW, workflowItem, workflowStep } from '../../../fixtures/approval
 import type {
   WorkflowApprovalAction,
   WorkflowItem,
+  WorkflowItemAuthor,
   WorkflowItemListParams,
 } from '../../../../src/types/approvals.js';
 
@@ -65,6 +66,31 @@ describe('workflowItems.list at the fetch boundary', () => {
       },
     ]);
     expect(result).toEqual({ Total: 5, Items: [item(3), item(4)] });
+  });
+
+  it('returns the authors and steps it is asked for, by their id', async () => {
+    // getAuthors sends User::getMinimumData() (WorkflowItemController.php:111-126, User.php:1132-1142);
+    // getSteps maps each step like workflowSteps.list (WorkflowItemController.php:79-86).
+    const listed = item(1);
+    const author: WorkflowItemAuthor = {
+      Id: listed.CreatedBy,
+      Name: 'Jane Smith',
+      Email: 'jane@example.com',
+      LastLogin: '2026-06-01 08:00:00',
+    };
+    const step = workflowStep(1);
+    const sent = {
+      Total: 1,
+      Items: [listed],
+      Authors: { [author.Id]: author },
+      Steps: { [step.Id]: step },
+    };
+    const api = createFakeApi([{ Result: true, ...sent }]);
+
+    const result = await api.client.approvals.workflowItems.list({ withAuthors: 1, withSteps: 1 });
+
+    expect(api.requests[0]?.url).toBe(`${API}/workflow-item?withAuthors=1&withSteps=1`);
+    expect(result).toEqual(sent);
   });
 
   it('rejects page and count, which the API never reads (WorkflowItemController.php:142-143)', () => {

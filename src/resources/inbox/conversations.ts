@@ -43,6 +43,10 @@ export class ConversationsResource extends BaseResource {
     await this.send('POST', path`/conversation/${id}`, { body: { status } }, options);
   }
 
+  /**
+   * Only the newest part: up to 25 messages, or 10 comment threads, and the events since the oldest
+   * of them. The API has no way to read older ones.
+   */
   async getTimeline(
     id: string,
     params?: ConversationTimelineParams,
@@ -81,6 +85,10 @@ export class ConversationsResource extends BaseResource {
     );
   }
 
+  /**
+   * Replaces all the tags of the conversation; `[]` removes them. Takes the texts of the tags, not
+   * their ids, and creates the tags the account does not have.
+   */
   async updateTags(
     id: string,
     tags: string[],
@@ -95,6 +103,10 @@ export class ConversationsResource extends BaseResource {
     );
   }
 
+  /**
+   * Only to an open conversation. In private conversations it works only on Facebook, LinkedIn and
+   * Twitter. Also assigns the conversation to the API user, in place of its current assignee.
+   */
   async reply(id: string, params: ReplyConversationParams, options?: CallOptions): Promise<void> {
     await this.send('POST', path`/conversation/${id}/reply`, { body: params }, options);
   }

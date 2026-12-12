@@ -42,6 +42,7 @@ export class StreamTabsResource extends BaseResource {
     );
   }
 
+  /** The answer has the new name, but the tab keeps the old one. */
   async update(
     id: string,
     params: UpdateStreamTabParams,
@@ -56,6 +57,7 @@ export class StreamTabsResource extends BaseResource {
     );
   }
 
+  /** The streams on the tab stay, with `StreamTabId` `null`. */
   async delete(id: string, options?: CallOptions): Promise<void> {
     await this.send('DELETE', path`/stream-tab/${id}`, undefined, options);
   }

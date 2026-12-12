@@ -239,8 +239,8 @@ describe('conversations.getTimeline at the fetch boundary', () => {
     ],
   };
 
-  // ItemModule.php:668: a later page with no content returns TimelineContent's defaults.
-  const emptyTimeline = { Content: null, AuditTrail: [] };
+  // A public X conversation the API does not hold (TwitterPublicConversation.php:52-70).
+  const emptyTimeline = { Content: { Conversation: null }, AuditTrail: [] };
 
   it.each([
     ['a note on a post', timeline],

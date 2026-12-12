@@ -23,9 +23,8 @@ export class TopicsResource extends BaseResource {
   }
 
   /**
-   * Adds a topic to a board. If the board already has a topic with this name, the API answers with
-   * that topic and adds none. Resolves to `null` when the API user's role may not create topics: the
-   * API then answers success without adding one.
+   * Resolves to the existing topic when the board already has one with this name, and to `null`,
+   * with nothing added, when the API user may not create topics.
    */
   async create(params: CreateTopicParams, options?: CallOptions): Promise<BoardTopic | null> {
     return this.field<{ BoardTopic: BoardTopic | null }>(
@@ -38,9 +37,8 @@ export class TopicsResource extends BaseResource {
   }
 
   /**
-   * Renames a topic. The API answers with the topic as it was loaded before the rename, so `Name`
-   * is the name sent here (the value the API saves) and `Modified` is the time of the previous
-   * change.
+   * Renames a topic. Resolves with `Name` as sent here and `Modified` still the time of the
+   * previous change.
    */
   async update(id: string, params: UpdateTopicParams, options?: CallOptions): Promise<BoardTopic> {
     const topic = await this.field<{ BoardTopic: BoardTopic }>(

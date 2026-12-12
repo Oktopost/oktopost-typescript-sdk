@@ -36,7 +36,7 @@ export class MediaResource extends BaseResource {
     );
   }
 
-  /** Moves the media to a folder, or to the root with `folderId: ''`. */
+  /** Send `folderId` only to move the media to another folder. */
   async update(id: string, params: UpdateMediaParams, options?: CallOptions): Promise<MediaItem> {
     return this.field<{ Media: MediaItem }>(
       'POST',
@@ -47,6 +47,10 @@ export class MediaResource extends BaseResource {
     );
   }
 
+  /**
+   * Deletes the file too, even when a story, a board or a comment uses it. Media that a message
+   * uses is archived instead, and the message keeps it.
+   */
   async delete(id: string, options?: CallOptions): Promise<void> {
     await this.send('DELETE', path`/media/${id}`, undefined, options);
   }

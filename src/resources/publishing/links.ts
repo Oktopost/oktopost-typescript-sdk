@@ -14,6 +14,7 @@ import type {
 type SentLink = Omit<Link, 'Params'> & { Params: Link['Params'] | [] };
 
 export class LinksResource extends BaseResource {
+  /** `hash` is the 6 characters that end the short URL. */
   async getByHash(hash: string, options?: CallOptions): Promise<Link> {
     const { Params, ...link } = await this.field<{ Link: SentLink }>(
       'GET',

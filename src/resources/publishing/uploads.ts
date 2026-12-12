@@ -14,16 +14,15 @@ type SentVideoValidation = Omit<VideoValidation, 'errors'> & {
   errors: VideoValidation['errors'] | [];
 };
 
-// The API answers a video it is still processing with HTTP 400 and this one message
-// (VideoValidateController::getAction).
+// The API answers a video it is still processing with HTTP 400 and this one message.
 const STILL_PROCESSING = 'Please try again later';
 
 function isStillProcessing(error: unknown): boolean {
   return error instanceof OktopostApiError && error.message === STILL_PROCESSING;
 }
 
-// The API runs urldecode() on `source` once more after PHP has decoded the query string
-// (UploadController::indexAction), and urldecode() changes only `%xx` and `+`.
+// The API decodes `source` once more after the query string has been decoded, which changes only
+// `%xx` and `+`.
 const URLDECODE_ESCAPES: Record<string, string> = { '%': '%25', '+': '%2B' };
 
 function toUploadQuery<P extends { source?: string }>(params: P | undefined): P | undefined {
@@ -49,6 +48,10 @@ export class UploadsResource extends BaseResource {
     yield* this.autoPaginate<Upload>(path`/upload`, toUploadQuery(params), options);
   }
 
+  /**
+   * Starts the download of the file into the media library and resolves at once. Poll `get()` until
+   * `MediaId` is set; give up when `Status` is `failed`, or after a time limit of your own.
+   */
   async create(params: CreateUploadParams, options?: CallOptions): Promise<Upload> {
     return this.field<{ Upload: Upload }>(
       'POST',

@@ -15,6 +15,7 @@ export class UsersResource extends BaseResource {
     return this.field<{ User: User }>('GET', path`/user/${id}`, 'User', undefined, options);
   }
 
+  /** Only the users the API user can see: without an admin role, those in the same teams. */
   async list(params?: UserListParams, options?: CallOptions): Promise<Page<UserListItem>> {
     return this.page<Page<UserListItem>>('GET', path`/user`, { query: params }, options);
   }
@@ -34,6 +35,7 @@ export class UsersResource extends BaseResource {
     return this.field<{ User: User }>('POST', path`/user/${id}`, 'User', { body: params }, options);
   }
 
+  /** Removes the user from this account and ends their session in it. */
   async delete(id: string, options?: CallOptions): Promise<void> {
     await this.send('DELETE', path`/user/${id}`, undefined, options);
   }

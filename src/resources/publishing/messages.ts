@@ -14,8 +14,8 @@ import type {
 
 export type SentMessageListItem = Omit<MessageListItem, 'AltTexts'> & { AltTexts: string | null };
 
-// The list sends the stored column. `get()` sends Message::getAltTexts(), which reads a value that
-// is empty or not valid JSON as no alt texts; list rows are read by the same rule.
+// The list sends the stored JSON text. `get()` sends it parsed, and reads a value that is empty or
+// not valid JSON as no alt texts; list rows are read by the same rule.
 function parseAltTexts(stored: string | null): string[] {
   if (!stored) {
     return [];
@@ -66,6 +66,13 @@ export class MessagesResource extends BaseResource {
     }
   }
 
+  /**
+   * When the campaign already has a message with the same content, resolves to that one and adds
+   * none; `tags` or `tagIds` then replace its tags.
+   *
+   * For a user whose role cannot approve, the message is saved as a draft, and `posts.create()`
+   * refuses a draft.
+   */
   async create(params: CreateMessageParams, options?: CallOptions): Promise<Message> {
     return this.field<{ Message: Message }>(
       'POST',
@@ -76,6 +83,11 @@ export class MessagesResource extends BaseResource {
     );
   }
 
+  /**
+   * For a message that was not sent yet. An update of a sent one can resolve to another message,
+   * with a new `Id`, and delete the posts of the old one that were not sent: create a new message
+   * instead. For a user whose role cannot approve, the message becomes a draft, as in `create()`.
+   */
   async update(id: string, params: UpdateMessageParams, options?: CallOptions): Promise<Message> {
     return this.field<{ Message: Message }>(
       'POST',
@@ -86,6 +98,10 @@ export class MessagesResource extends BaseResource {
     );
   }
 
+  /**
+   * Also deletes the message's posts that were not sent, except shares from an advocacy board.
+   * `get()` and `list()` still return a deleted message, with `IsAppMessage` `0`.
+   */
   async delete(id: string, options?: CallOptions): Promise<void> {
     await this.send('DELETE', path`/message/${id}`, undefined, options);
   }

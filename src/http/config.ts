@@ -35,19 +35,31 @@ export interface OktopostResponseInfo {
 
 /**
  * Client options. The constructor throws `OktopostConfigError` for a missing or invalid one,
- * before any request is sent. `null` counts as not set.
+ * before any request is sent. An option that is `undefined` or `null` counts as not set.
  */
 export interface OktopostConfig {
+  /**
+   * With `apiKey`, from My Profile > API in Oktopost. The calls run as the user of the key, with
+   * the permissions of that user.
+   */
   accountId: string;
   apiKey: string;
-  region?: 'us' | 'eu';
   /**
-   * An absolute https URL, without credentials, query or fragment, such as
-   * `https://api.oktopost.com/v2`; plain http only for `localhost`, `127.0.0.1` or `[::1]`, since
-   * every request carries the credentials. Trailing slashes are removed and `/v2` is not added.
-   * Overrides `region`, which is then not checked.
+   * The data center that hosts the account: `us`, the default, or `eu`. The other one does not know
+   * the account and answers 401.
    */
-  baseUrl?: string;
+  region?: 'us' | 'eu' | undefined;
+  /**
+   * The address of the API with its version, such as `https://api.oktopost.com/v2`. It must end
+   * with `/v2`: the client appends paths such as `/me` to it and adds no version of its own, so
+   * without it the calls go to addresses the API does not have. Overrides `region`, which is then
+   * not checked.
+   *
+   * An absolute https URL, without credentials, query or fragment; plain http only for `localhost`,
+   * `127.0.0.1` or `[::1]`, since every request carries the credentials. Trailing slashes are
+   * removed.
+   */
+  baseUrl?: string | undefined;
   /**
    * Milliseconds one attempt may take, reading the response body included: a number from 1 to
    * 2147483647, the longest delay Node.js timers support (a longer one fires after 1 ms). Default
@@ -56,15 +68,17 @@ export interface OktopostConfig {
    * `OktopostResponseBodyError`; a longer `timeout` does not extend those. A call's own `timeout`
    * (`CallOptions`) replaces it for that call.
    */
-  timeout?: number;
+  timeout?: number | undefined;
   /** How many times a request may be sent again: a whole number, 0 or more. Default 3. */
-  maxRetries?: number;
+  maxRetries?: number | undefined;
   /**
-   * The longest `Retry-After` wait, in milliseconds, before a rate-limited request is sent again:
-   * a number, 0 or more. `0` turns waiting off; `Infinity` waits as long as a Node.js timer can,
-   * 2147483647 ms, and a longer `Retry-After` throws `OktopostRateLimitError`. Default 60000.
+   * The longest `Retry-After` wait, in milliseconds, before a rate-limited request is sent again: a
+   * number, 0 or more. `0` turns waiting off; `Infinity` waits as long as a Node.js timer can,
+   * 2147483647 ms, and a longer `Retry-After` throws `OktopostRateLimitError`. Default 60000. The
+   * API sends no `Retry-After` with its limits, so a limit it answers with throws at once whatever
+   * this is set to; it matters when something between the client and the API sends one.
    */
-  maxRateLimitWaitMs?: number;
+  maxRateLimitWaitMs?: number | undefined;
   /**
    * Send a POST, PUT or DELETE again after a 5xx answer, as a GET is. Default `false`: the API can
    * answer 5xx after it has saved the write (a post it created, an integration action it ran), so
@@ -73,7 +87,7 @@ export interface OktopostConfig {
    * was never opened, and after any rate-limit answer (`OktopostRateLimitError`) whose
    * `Retry-After` fits `maxRateLimitWaitMs`.
    */
-  retryWritesOnServerError?: boolean;
+  retryWritesOnServerError?: boolean | undefined;
   /**
    * Share one throttle with the other clients in this process that send to the same account and
    * `baseUrl` (README, Retry & Rate Limiting). Default `true`: the API blocks the account for 15
@@ -81,29 +95,29 @@ export interface OktopostConfig {
    * throttle of its own, with the same spacing and rates, as in 2.x: for a test suite whose clients
    * of one account must not wait for each other, or for calls that are throttled elsewhere.
    */
-  shareThrottle?: boolean;
+  shareThrottle?: boolean | undefined;
   /**
    * The implementation should honor the supplied AbortSignal through the response body read, so a
    * request that times out or is aborted is cancelled. One that does not is abandoned all the same,
-   * at the attempt's timeout (the client's `timeout`, or the call's own) or when the call's `signal`
-   * aborts: the call rejects with `OktopostTimeoutError` or `OktopostAbortError` and ignores what
-   * that fetch does later. An error it throws on its own, an `AbortError` or `TimeoutError`
-   * included, is reported as `OktopostConnectionError`, or as `OktopostAbortError` once the call's
-   * `signal` has aborted; only the attempt's timeout gives `OktopostTimeoutError`.
+   * at the attempt's timeout (the client's `timeout`, or the call's own) or when the call's
+   * `signal` aborts: the call rejects with `OktopostTimeoutError` or `OktopostAbortError` and
+   * ignores what that fetch does later. An error it throws on its own, an `AbortError` or
+   * `TimeoutError` included, is reported as `OktopostConnectionError`, or as `OktopostAbortError`
+   * once the call's `signal` has aborted; only the attempt's timeout gives `OktopostTimeoutError`.
    * Without it, the client calls `globalThis.fetch` as it is at the time of each request, and a
    * request throws `OktopostConfigError` when there is none.
    */
-  fetch?: typeof globalThis.fetch;
+  fetch?: typeof globalThis.fetch | undefined;
   /**
    * Called before each attempt is sent, retries included. An error it throws fails the call with
    * `OktopostHookError`, which is not sent again.
    */
-  onRequest?: (info: OktopostRequestInfo) => void;
+  onRequest?: ((info: OktopostRequestInfo) => void) | undefined;
   /**
    * Called for every response whose body was read, whatever its status (`OktopostResponseInfo`).
    * An error it throws fails the call with `OktopostHookError`, which is not sent again.
    */
-  onResponse?: (info: OktopostResponseInfo) => void;
+  onResponse?: ((info: OktopostResponseInfo) => void) | undefined;
 }
 
 export interface HttpClientConfig {

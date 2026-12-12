@@ -9,6 +9,7 @@ export class BoardsResource extends BaseResource {
     return this.field<{ Board: Board }>('GET', path`/board/${id}`, 'Board', undefined, options);
   }
 
+  /** The active boards the API user can see, at most 100. */
   async list(options?: CallOptions): Promise<Page<Board>> {
     return this.page<Page<Board>>('GET', path`/board`, undefined, options);
   }

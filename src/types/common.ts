@@ -21,16 +21,21 @@ export interface Page<T> {
 }
 
 export interface PaginationParams {
+  /** Zero-based: `0` is the first page. */
   _page?: number;
   _count?: 25 | 50 | 100;
+  /**
+   * A key the list sorts by, optionally followed by `,0` (descending, the default) or `,1`
+   * (ascending).
+   */
   _order?: string;
 }
 
 /**
  * `_order` of a list the API sorts in a database query: one of the list's `Key`s, optionally
- * followed by `,0` (descending) or `,1` (ascending), or up to three of them joined by `|`, which
- * sort by each in turn, such as `name,1|email,1`. The API answers 400 for a key the list does not
- * sort by, and takes any number of keys; a fourth needs a cast.
+ * followed by `,0` (descending, the default) or `,1` (ascending), or up to three of them joined by
+ * `|`, which sort by each in turn, such as `name,1|email,1`. The API answers 400 for a key the list
+ * does not sort by, and takes any number of keys; a fourth needs a cast.
  */
 export type SortOrder<Key extends string> =
   | `${Key}${'' | ',0' | ',1'}`
@@ -42,6 +47,7 @@ export interface MeResponse {
     Id: string;
     Name: string;
     Email: string;
+    /** `0000-00-00 00:00:00` for never. */
     LastLogin: string;
   };
   Account: {
@@ -50,6 +56,7 @@ export interface MeResponse {
   };
 }
 
+/** The API writes YouTube as `Youtube`, in what it returns and what it takes. */
 export type Network =
   | 'Twitter'
   | 'LinkedIn'
@@ -66,6 +73,11 @@ export type Network =
 
 export type CampaignStatus = 'active' | 'paused' | 'archived' | 'complete';
 
+/**
+ * `inqueue` waits for a slot of its queue. `draft` and `inqueue-draft` are not sent; an approval
+ * turns them into `pending` and `inqueue`. `incomplete`: some of its profiles failed. `error`: all
+ * of them did, or the post was not approved in time.
+ */
 export type PostStatus =
   | 'pending'
   | 'inqueue'
@@ -92,11 +104,7 @@ export type MediaType = 'Image' | 'Video' | 'ImageUrl' | 'PDF' | 'Audio';
 
 export type UploadStatus = 'pending' | 'failed' | 'complete';
 
-/**
- * The integration types the API serves: `cd` is ClickDimensions and `ga` Google Analytics. Others
- * that an account may have, such as Proofpoint, are left out of `account.integrations` and refused
- * as a `type`.
- */
+/** `cd` is ClickDimensions and `ga` is Google Analytics. */
 export type IntegrationType =
   | 'cd'
   | 'pardot'

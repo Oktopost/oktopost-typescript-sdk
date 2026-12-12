@@ -60,7 +60,9 @@ export class RateLimiter {
     });
   }
 
-  /** Whether nothing waits and nothing was let through within the window: a new limiter is the same. */
+  /**
+   * Whether nothing waits and nothing was let through within the window: a new limiter is the same.
+   */
   isIdle(): boolean {
     this.forgetOutsideWindow(this.now());
     return this.waiting.length === 0 && this.releaseTimes.length === 0;
@@ -156,8 +158,8 @@ function currentClockLimiters(): SharedLimiters {
 /**
  * The key of the limiter that the clients sending to `baseUrl` for `accountId` share. The API
  * blocks an account for 15 minutes once it gets more than 120 calls in 5 seconds, whichever user
- * or key sends them (APILimiter.php, called with the account id from OktoRestController::init).
- * `baseUrl` is compared as a URL, so a different case or an explicit default port is one server.
+ * or key sends them. `baseUrl` is compared as a URL, so a different case or an explicit default
+ * port is one server.
  */
 export function rateLimiterKey(baseUrl: string, accountId: string): string {
   return JSON.stringify([new URL(baseUrl).href.replace(/\/+$/, ''), accountId]);

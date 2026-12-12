@@ -19,7 +19,7 @@ import type {
   BoardCustomField,
 } from '../../types/advocacy.js';
 
-// The API sends Errors only when it refused an entry (AdvocateController::respondBulkResult).
+// The API sends Errors only when it refused an entry.
 type SentBulkResult = Pick<BulkUpdateAdvocatesResponse, 'Users'> & {
   Errors?: BulkUpdateAdvocatesResponse['Errors'];
 };
@@ -50,6 +50,12 @@ export class AdvocatesResource extends BaseResource {
     yield* this.autoPaginate<AdvocateListItem>(path`/advocate`, params, options);
   }
 
+  /**
+   * Invites a person to a board and emails them. An email that is already on the board gets no new
+   * email, its role is replaced (by the default one when `role` is left out), and so are all its
+   * custom field answers when `customFields` is sent. Send `userId` to invite such an advocate
+   * again.
+   */
   async invite(
     params: InviteAdvocateParams,
     options?: CallOptions,
@@ -63,6 +69,10 @@ export class AdvocatesResource extends BaseResource {
     return { Users: unwrapList(response, 'Users') };
   }
 
+  /**
+   * Invites up to 100 people, as `invite()` does each. It resolves even when the API refused some
+   * of them: those are in `Errors`.
+   */
   async bulkInvite(
     params: BulkInviteAdvocatesParams,
     options?: CallOptions,
@@ -73,9 +83,8 @@ export class AdvocatesResource extends BaseResource {
   }
 
   /**
-   * Changes a board advocate's role, custom field answers, or both, and returns the advocate. The
-   * API saves the role before the answers: when it then fails to save them, the call rejects with
-   * a 400 and the role is changed all the same.
+   * Changes a board advocate's role, custom field answers, or both, and returns the advocate. After
+   * a 400 the role may already be changed.
    */
   async update(id: string, params: UpdateAdvocateParams, options?: CallOptions): Promise<Advocate> {
     return this.field<{ Advocate: Advocate }>(
@@ -117,6 +126,9 @@ export class AdvocatesResource extends BaseResource {
     );
   }
 
+  /**
+   * Removes the advocate from this board, and from the account when it was their last active board.
+   */
   async delete(id: string, boardId: string, options?: CallOptions): Promise<void> {
     await this.send('DELETE', path`/advocate/${id}`, { query: { boardId } }, options);
   }

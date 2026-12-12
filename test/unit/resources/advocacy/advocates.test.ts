@@ -100,9 +100,12 @@ const advocateOnBoard = {
   // AdvocateTopicsModule.php:80-94.
   Topics: [{ Id: 'TPC000000000001', Name: 'Product' }],
   LatestShares: [],
-  // The ClickHouse ranks of a board without leaderboards: [] for a score with no data
-  // (AdvocateModule.php:118-159).
-  Leaderboard: { share: { Rank: 3, TotalRanks: 12, Metric: 7 }, click: [] },
+  // The ClickHouse ranks of a board without leaderboards: for no activity, Metric 0 and the last
+  // rank (AdvocateModule.php:118-159, LeaderboardModule.php:127-134).
+  Leaderboard: {
+    share: { Rank: 3, TotalRanks: 12, Metric: 7 },
+    click: { Rank: 12, TotalRanks: 12, Metric: 0 },
+  },
   CustomFields: [
     {
       FieldId: '0CF000000000001',

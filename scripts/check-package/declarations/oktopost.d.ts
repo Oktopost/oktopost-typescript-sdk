@@ -100,7 +100,7 @@ interface AdvocateLeaderboardRank {
   TotalRanks: number;
 }
 type AdvocateListAllParams = {
-  _order?: `${'name' | 'email' | 'lastboardlogin' | 'lastseen' | 'shares' | 'role' | `0CF${string}`}${'' | ',0' | ',1'}`;
+  _order?: `${'name' | 'email' | 'lastboardlogin' | 'lastseen' | 'shares' | 'role'}${'' | ',0' | ',1'}`;
   q?: string;
   email?: string;
 } & (
@@ -176,22 +176,16 @@ interface AdvocateProfile {
   NetworkUsername: string;
 }
 interface AdvocateRanks {
-  share:
-    | {
-        Rank: number;
-        TotalRanks: number;
-        Metric: number;
-      }
-    | []
-    | null;
-  click:
-    | {
-        Rank: number;
-        TotalRanks: number;
-        Metric: number;
-      }
-    | []
-    | null;
+  share: {
+    Rank: number;
+    TotalRanks: number;
+    Metric: number;
+  } | null;
+  click: {
+    Rank: number;
+    TotalRanks: number;
+    Metric: number;
+  } | null;
 }
 interface AdvocateShare {
   Id: string;
@@ -540,6 +534,7 @@ interface CalendarPost {
   Network: string;
   Source: string;
   StartDateTime: string;
+  StartDateTimeUTC: string;
   Status: string;
   ApproveStatus: string;
   TotalCount: number;
@@ -931,7 +926,7 @@ declare class ConversationTagsResource extends BaseResource {
   delete(id: string, options?: CallOptions): Promise<void>;
 }
 interface ConversationTimeline {
-  Content: ConversationTimelineContent | null;
+  Content: ConversationTimelineContent;
   AuditTrail: ConversationTimelineEvent[];
 }
 type ConversationTimelineContent =
@@ -1906,16 +1901,16 @@ declare class OktopostAuthError extends OktopostApiError {
 interface OktopostConfig {
   accountId: string;
   apiKey: string;
-  region?: 'us' | 'eu';
-  baseUrl?: string;
-  timeout?: number;
-  maxRetries?: number;
-  maxRateLimitWaitMs?: number;
-  retryWritesOnServerError?: boolean;
-  shareThrottle?: boolean;
-  fetch?: typeof globalThis.fetch;
-  onRequest?: (info: OktopostRequestInfo) => void;
-  onResponse?: (info: OktopostResponseInfo) => void;
+  region?: 'us' | 'eu' | undefined;
+  baseUrl?: string | undefined;
+  timeout?: number | undefined;
+  maxRetries?: number | undefined;
+  maxRateLimitWaitMs?: number | undefined;
+  retryWritesOnServerError?: boolean | undefined;
+  shareThrottle?: boolean | undefined;
+  fetch?: typeof globalThis.fetch | undefined;
+  onRequest?: ((info: OktopostRequestInfo) => void) | undefined;
+  onResponse?: ((info: OktopostResponseInfo) => void) | undefined;
 }
 declare class OktopostConfigError extends OktopostError {
   constructor(message: string);
@@ -2404,7 +2399,7 @@ interface Stream {
   Name: string;
   Network: string;
   Type: string;
-  StreamTabId: string;
+  StreamTabId: string | null;
   CredentialId: string;
   Position: number;
 }
@@ -2928,9 +2923,9 @@ type WorkflowItem = {
 );
 interface WorkflowItemAuthor {
   Id: string;
-  Created: string;
   Name: string;
   Email: string;
+  LastLogin: string;
 }
 interface WorkflowItemListParams {
   _page?: number;

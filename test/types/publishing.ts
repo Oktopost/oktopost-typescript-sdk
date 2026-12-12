@@ -631,7 +631,9 @@ const postByIds: Post = {
         MessageId: '005000000000001',
         Network: 'LinkedIn',
         Source: 'UI',
+        // PostsMediatorDAO.php:223-224.
         StartDateTime: '2026-08-10 10:00:00',
+        StartDateTimeUTC: '2026-08-10 08:00:00',
         Status: 'pending',
         ApproveStatus: 'pending',
         TotalCount: 1,

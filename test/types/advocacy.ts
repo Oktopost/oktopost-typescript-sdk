@@ -142,14 +142,13 @@ const advocate: Advocate = {
       AdvocateBoardAgentSettings: null,
     },
   };
-  // Without leaderboards: the ClickHouse ranks send [] for a score with no data (:118-159), the
-  // older ones null (:208-267).
+  // Without leaderboards: for no activity the ClickHouse ranks send Metric 0 and the last rank
+  // (LeaderBoardClickHouseDAO.php:165, LeaderboardModule.php:127-134), the older ones null (:208-267).
   const clickhouse: Advocate = {
     ...onBoard,
-    Leaderboard: { share: { Rank: 3, TotalRanks: 12, Metric: 7 }, click: [] },
+    Leaderboard: { share: { Rank: 3, TotalRanks: 12, Metric: 7 }, click: { Rank: 12, TotalRanks: 12, Metric: 0 } },
     Agent: null,
   };
-  const noActivity: Advocate = { ...onBoard, Leaderboard: { share: [], click: [] } };
   const legacy: Advocate = { ...onBoard, Leaderboard: { share: null, click: null } };
 
   // @ts-expect-error - the API sends the boards as Boards, never BoardIds
@@ -163,7 +162,7 @@ const advocate: Advocate = {
       ? clickhouse.Leaderboard.share
       : null;
 
-  void [clickhouse, noActivity, legacy, boardIds, topicNames, unchecked, share];
+  void [clickhouse, legacy, boardIds, topicNames, unchecked, share];
 }
 
 // An update needs a role or custom fields: with neither the API answers 400

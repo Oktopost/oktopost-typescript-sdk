@@ -11,7 +11,9 @@ export interface User {
   Email: string;
   Gender: string | null;
   PictureUrl: string;
+  /** `0000-00-00 00:00:00` for never, and `''` on a user the call has just created. */
   LastLogin: string;
+  /** `0000-00-00 00:00:00` for never, and `''` on a user the call has just created. */
   LastBoardLogin: string;
   /** `''` on a user the call has just created. */
   HasBrowserExtension: number | '';
@@ -28,7 +30,7 @@ export interface User {
   Timezone: string;
   /** The user's app language, such as `en` or `de`. */
   Language: string;
-  /** Only from `get()`, and only when the user belongs to a team. */
+  /** Only from `get()`, and only when the user belongs to a team the API user can see. */
   Teams?: Array<{ Id: string; Name: string }>;
 }
 
@@ -36,6 +38,7 @@ export interface UserListItem {
   Id: string;
   Name: string;
   Email: string;
+  /** `0000-00-00 00:00:00` for never. */
   LastLogin: string;
   /**
    * A built-in role's id, such as `owner`, `admin`, `publisher`, `contributor` or `read`, or the
@@ -47,13 +50,14 @@ export interface UserListItem {
 }
 
 /**
- * `name` or `email`, optionally followed by `,0` (descending) or `,1` (ascending). Keys joined by
- * `|` sort by each in turn, for example `name,1|email,1`; the type takes up to three, the API any
- * number. Without `_order` users come in no set order.
+ * `name` or `email`, optionally followed by `,0` (descending, the default) or `,1` (ascending).
+ * Keys joined by `|` sort by each in turn, for example `name,1|email,1`; the type takes up to
+ * three, the API any number. Without `_order` users come in no set order.
  */
 export type UserOrder = SortOrder<'name' | 'email'>;
 
 export interface UserListParams extends Omit<PaginationParams, '_order'> {
+  /** Text in the user's name; the email is not searched. */
   q?: string;
   _order?: UserOrder;
 }
@@ -61,24 +65,35 @@ export interface UserListParams extends Omit<PaginationParams, '_order'> {
 export type UserLanguage = 'de' | 'en' | 'es' | 'fr' | 'ja' | 'nl' | 'pt';
 
 export interface CreateUserParams {
+  /** Up to 32 bytes. */
   firstName: string;
+  /** Up to 32 bytes. */
   lastName: string;
   email: string;
-  /** 1 to 31 characters, within the account's password policy. Without it the API sets a random one. */
+  /** Up to 31 bytes. Without it the API sets a random one. */
   password?: string;
   /** A built-in role, or the id of a custom role (`020…`). `owner` and `approver` are refused. */
   role: UserRole | `020${string}`;
-  /** An IANA time zone name, such as `America/New_York`. */
+  /**
+   * A current IANA time zone name, such as `America/New_York`: the API answers 400 for an old one,
+   * such as the `Asia/Calcutta` that Node's `Intl` returns for India.
+   */
   timezone?: string;
   language?: UserLanguage;
 }
 
 export interface UpdateUserParams {
+  /** Up to 32 bytes. */
   firstName?: string;
+  /** Up to 32 bytes. */
   lastName?: string;
   email?: string;
+  /** Up to 31 bytes. */
   password?: string;
-  /** An IANA time zone name, such as `America/New_York`. */
+  /**
+   * A current IANA time zone name, such as `America/New_York`: the API answers 400 for an old one,
+   * such as the `Asia/Calcutta` that Node's `Intl` returns for India.
+   */
   timezone?: string;
   language?: UserLanguage;
 }
@@ -99,14 +114,17 @@ export interface UpdateTeamParams {
 }
 
 export interface CreateTeamEntitiesParams {
+  /** Team ids separated by commas. */
   teamIds: string;
 }
 
 export interface DeleteTeamEntitiesParams {
+  /** Team ids separated by commas. */
   teamIds: string;
 }
 
 export interface SocialProfile {
+  /** The id that other methods and results call `credentialId` or `CredentialId`. */
   Id: string;
   Created: string;
   Name: string;
@@ -120,8 +138,8 @@ export interface SocialProfile {
   /** The profile's id on its network. Not on the items of `list()`. */
   NetworkAccountId?: string;
   /**
-   * Only from `get()`, `update()` and `delete()`, and only when the profile belongs to a team the API
-   * user can see.
+   * Only from `get()`, `update()` and `delete()`, and only when the profile belongs to a team the
+   * API user can see.
    */
   Teams?: Array<{ Id: string; Name: string }>;
   /**
@@ -132,6 +150,7 @@ export interface SocialProfile {
 }
 
 export interface SocialProfileListParams {
+  /** One network, such as `LinkedIn`. */
   network?: string;
   includeInvalid?: 0 | 1;
   /** Adds `IsAdvocateAttached` to each profile. Not in the API docs. */
@@ -145,6 +164,7 @@ export interface SocialProfileListParams {
 
 export interface UpdateSocialProfileParams {
   displayName?: string;
+  /** `1` also loads the posts published on the network itself, as posts with `Source: 'Native'`. */
   nativePostsEnabled?: 0 | 1;
 }
 
@@ -194,10 +214,14 @@ export interface Cname {
 }
 
 export interface CreateCnameParams {
+  /**
+   * A host name, such as `links.example.com`, whose DNS CNAME record already points to `okt.to`.
+   */
   cname: string;
 }
 
 export interface UpdateCnameParams {
+  /** A host name whose DNS CNAME record already points to `okt.to`. */
   cname: string;
 }
 
@@ -212,13 +236,14 @@ export interface ConversionTag {
   Tag: string;
   Value: string;
   Status: 'active' | 'inactive';
+  /** Conversions in the last 7 days, not in total. */
   Conversions: number;
 }
 
 /**
- * `tag`, `value` or `status`, optionally followed by `,0` (descending) or `,1` (ascending). Keys
- * joined by `|` sort by each in turn, for example `status,1|tag,1`; the type takes up to three, the
- * API any number. Without `_order` they come in no set order.
+ * `tag`, `value` or `status`, optionally followed by `,0` (descending, the default) or `,1`
+ * (ascending). Keys joined by `|` sort by each in turn, for example `status,1|tag,1`; the type
+ * takes up to three, the API any number. Without `_order` they come in no set order.
  */
 export type ConversionTagOrder = SortOrder<'tag' | 'value' | 'status'>;
 
@@ -229,7 +254,9 @@ export interface ConversionTagListParams {
   _order?: ConversionTagOrder;
 }
 
-/** `deleted` integrations are left out of `account.integrations.list()`. */
+/**
+ * `account.integrations.list()` leaves out `deleted` integrations, and `get()` answers 404 for one.
+ */
 export type IntegrationStatus = 'valid' | 'invalid' | 'not-verified' | 'deleted';
 
 export type IntegrationState = 'enabled' | 'disabled';
@@ -248,7 +275,10 @@ export interface IntegrationListItem {
   CnameId: string | null;
   /** The type's settings, keyed by setting name, such as `AccountKey`. */
   SettingsData: Record<string, unknown>;
-  /** The type's stored credentials; absent when the integration has none. */
+  /**
+   * What the integration stores about its connection, such as Salesforce's `InstanceUrl`; often
+   * empty. Read it from `get()`: `list()` does not send the same.
+   */
   AuthData?: Record<string, unknown>;
 }
 
@@ -281,7 +311,10 @@ export interface IntegrationListParams {
   _page?: number;
   /** Defaults to 25. */
   _count?: 25 | 50 | 100;
-  /** By creation date. Without `_order` they come in no set order. */
+  /**
+   * By creation date, newest first unless `,1` is added. Without `_order` they come in no set
+   * order.
+   */
   _order?: 'created' | 'created,0' | 'created,1';
 }
 

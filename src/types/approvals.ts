@@ -21,6 +21,7 @@ export interface Workflow {
   Created: string;
   Name: string;
   Status: 'active' | 'inactive';
+  /** Only with `withSteps: 1`, in the order an item goes through them. */
   Steps?: WorkflowStep[];
 }
 
@@ -51,8 +52,13 @@ export interface WorkflowApprovalAction {
 
 /** An item in a workflow: a post, a message or a story, named by exactly one of the three ids. */
 export type WorkflowItem = {
+  /**
+   * The item's own id. `approve()`, `reject()`, `delete()` and the notes do not take it: they take
+   * `PostId`, `MessageId` or `StoryId`.
+   */
   Id: string;
   CreatedBy: string;
+  /** `pending`, `approved`, `rejected` or `expired`. */
   Status: string;
   StepId: string;
   WorkflowId: string;
@@ -70,13 +76,13 @@ export type WorkflowItem = {
 
 export interface WorkflowItemAuthor {
   Id: string;
-  Created: string;
   Name: string;
   Email: string;
+  LastLogin: string;
 }
 
 export interface WorkflowItemListParams {
-  /** Zero-based. The API ignores it for an account that has no workflows. */
+  /** Zero-based. Leave it out for an account that has no workflows. */
   _page?: number;
   /** 1 to 1000; the API defaults to 20. */
   _count?: number;
@@ -93,12 +99,21 @@ export interface WorkflowItemListResponse extends Page<WorkflowItem> {
 }
 
 export interface CreateWorkflowItemParams {
+  /**
+   * The id of a post or a message. A story enters a workflow with `workflowId` of
+   * `advocacy.stories.create()`.
+   */
   entityId: string;
   workflowId: string;
 }
 
 export interface ApproveRejectParams {
+  /** Up to 999 bytes. */
   note?: string;
+  /**
+   * Only for `reject()`: rejects the item only while it is on this step, and does nothing once it
+   * moved on. `approve()` ignores it.
+   */
   stepId?: string;
 }
 

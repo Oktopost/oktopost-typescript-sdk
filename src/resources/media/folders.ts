@@ -52,6 +52,10 @@ export class FoldersResource extends BaseResource {
     );
   }
 
+  /**
+   * Also deletes the folders inside it, at every level, and all the media in it and in them, media
+   * that messages use included.
+   */
   async delete(id: string, options?: CallOptions): Promise<void> {
     await this.send('DELETE', path`/media-folder/${id}`, undefined, options);
   }

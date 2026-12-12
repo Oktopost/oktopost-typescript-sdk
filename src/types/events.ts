@@ -30,7 +30,9 @@ export interface WebhookConfigListItem {
   Description: string;
   Event: string;
   Url: string;
-  /** When a payload was last sent, or `'-'` when none was, and always `'-'` in a lookup by `url`. */
+  /**
+   * When a payload was last sent, or `'-'` when none was, and always `'-'` in a lookup by `url`.
+   */
   LastExecutionDate: string;
   IsEnabled: 0 | 1;
   /** The key Oktopost signs each delivery with (`X-Oktopost-Secret`). */
@@ -41,9 +43,9 @@ export interface WebhookConfigListItem {
 
 /**
  * `name`, `description`, `lastExecutionDate`, `isEnabled`, `created` or `modified`, optionally
- * followed by `,0` (descending) or `,1` (ascending). Keys joined by `|` sort by each in turn, for
- * example `isEnabled,0|name,1`; the type takes up to three, the API any number. Defaults to
- * `created,0`, newest first.
+ * followed by `,0` (descending, the default) or `,1` (ascending). Keys joined by `|` sort by each
+ * in turn, for example `isEnabled,0|name,1`; the type takes up to three, the API any number.
+ * Defaults to `created,0`, newest first.
  */
 export type WebhookOrder = SortOrder<
   'name' | 'description' | 'lastExecutionDate' | 'isEnabled' | 'created' | 'modified'
@@ -57,21 +59,25 @@ export interface WebhookConfigListParams {
    * Finds the webhooks at exactly this URL, hidden ones (`isHidden: 1`) included, which the list
    * otherwise leaves out: with `event`, the one webhook for that event, if any; without it, every
    * webhook at the URL. The lookup is not paged and ignores `name`, `_page`, `_count` and
-   * `_order`. An unknown `event` fails with a 400.
+   * `_order`. An unknown `event` fails with a 400. Not in the API docs.
    */
   url?: string;
   _order?: WebhookOrder;
   _page?: number;
+  /** Defaults to 25. */
   _count?: 20 | 25 | 50 | 100;
 }
 
 export interface CreateWebhookConfigParams {
+  /** The name of an event, one of `events.webhookEvents.list()`. */
   event: string;
   name: string;
   url: string;
   description?: string;
   isEnabled?: 0 | 1;
-  /** A hidden webhook is left out of `list()` (but not of a lookup by `url`) and the Oktopost app. */
+  /**
+   * A hidden webhook is left out of `list()` (but not of a lookup by `url`) and the Oktopost app.
+   */
   isHidden?: 0 | 1;
 }
 
@@ -88,6 +94,10 @@ export interface WebhookLogEntry {
   WebhookPayloadId: string;
   WebhookRequestId: string;
   Created: string;
+  /**
+   * The HTTP status your endpoint answered with; `0` when the API got no answer, which does not
+   * prove that the endpoint did not get the delivery.
+   */
   ResponseCode: number;
   ExecutionTime: number;
   /** The error of the delivery, such as a timeout; `null` when there was none. */
@@ -101,9 +111,9 @@ export interface WebhookLogEntry {
 
 /**
  * `id` (the payload's id), `created`, `responseCode` or `executionTime`, optionally followed by
- * `,0` (descending) or `,1` (ascending). Keys joined by `|` sort by each in turn, for example
- * `created,0|id,0`; the type takes up to three, the API any number. Defaults to `created,0`, newest
- * first.
+ * `,0` (descending, the default) or `,1` (ascending). Keys joined by `|` sort by each in turn, for
+ * example `created,0|id,0`; the type takes up to three, the API any number. Defaults to
+ * `created,0`, newest first.
  */
 export type WebhookLogOrder = SortOrder<'id' | 'created' | 'responseCode' | 'executionTime'>;
 

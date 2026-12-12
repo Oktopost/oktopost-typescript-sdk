@@ -1,22 +1,39 @@
 import type { Page, PaginationParams, SortOrder } from './common.js';
 
+/**
+ * Totals since the post went out. A metric the network does not report is `0`, and so is every
+ * metric of a post that was not sent.
+ */
 export interface PostAnalyticsStats {
   LinkClicks: number;
   Conversions: number;
   Comments: number;
   Likes: number;
   Shares: number;
+  /** A total like the others, despite the name. */
   ImpressionsAdded: number;
 }
 
+/**
+ * One day of a profile's followers. Except on TikTok, `-1` means the API has no number for that
+ * day: leave such values out of sums and charts.
+ */
 export interface FollowerDataPoint {
   Followers: number;
+  /**
+   * The followers gained. A day with a loss is `0` or `-1`, except on TikTok, where it is negative.
+   */
   FollowersAdded: number;
   HistoryDate: string;
 }
 
 export interface FollowersParams {
+  /**
+   * `YYYY-MM-DD`, included. Defaults to 30 days before today: send it together with an earlier
+   * `toDate`.
+   */
   fromDate?: string;
+  /** `YYYY-MM-DD`, included. Defaults to today. */
   toDate?: string;
 }
 
@@ -27,6 +44,7 @@ export interface Click {
   MessageId: string;
   PostId: string;
   PostlogId: string;
+  /** `''` when the click is of a visitor without a known email. */
   LeadId: string;
   ConversionTagId: string | null;
   CredentialId: string;
@@ -38,6 +56,7 @@ export interface Click {
   ImageUrl: string;
   Picture: number;
   RemoteUrl: string;
+  /** When the click converted; `0000-00-00 00:00:00` when it did not. */
   ConvertedDate: string;
   Network: string;
   UserAgent: string;
@@ -50,8 +69,8 @@ export interface Click {
 
 /**
  * `created`, `campaignName`, `credentialName` or `convertedDate`, optionally followed by `,0`
- * (descending) or `,1` (ascending). Keys joined by `|` sort by each in turn, for example
- * `campaignName,1|created,0`; the type takes up to three, the API any number. Defaults to
+ * (descending, the default) or `,1` (ascending). Keys joined by `|` sort by each in turn, for
+ * example `campaignName,1|created,0`; the type takes up to three, the API any number. Defaults to
  * `created,0`, newest first.
  */
 export type ClickOrder = SortOrder<'created' | 'campaignName' | 'credentialName' | 'convertedDate'>;
@@ -66,7 +85,15 @@ export interface ClickListParams {
   leadId?: string;
   campaignId?: string;
   visitorId?: string;
+  /**
+   * Clicks made before this moment, itself left out: `YYYY-MM-DD HH:MM:SS` in UTC. With `_order`,
+   * always send the direction too (`campaignName,1`).
+   */
   before?: string;
+  /**
+   * Clicks made at this moment or later, in the same form as `before`. With `_order`, always send
+   * the direction too.
+   */
   after?: string;
 }
 
@@ -105,6 +132,7 @@ export interface ExportItem {
   DestinationType: string;
   Destination: ExportDestination;
   Type: string;
+  /** In words, such as `Every Monday at 09:00 AM`. The hour is in UTC. */
   Frequency: string;
   TimeRange: string;
   Status: 'active' | 'inactive';
@@ -113,22 +141,27 @@ export interface ExportItem {
 export interface ExportDetail extends Omit<ExportItem, 'Status'> {
   /** `hidden` for an export that `list()` leaves out. */
   Status: 'active' | 'inactive' | 'hidden';
-  /** When the last file was made. Absent until the export has made one. */
+  /**
+   * When the last file expires, not when it was made: by default seven days after. Absent when the
+   * export made no file in the past year.
+   */
   LastRunDate?: string;
-  /** A download link to the last file. Absent until the export has made one. */
+  /**
+   * A download link to the last file, good for 15 minutes: call `get()` again for a new one. Absent
+   * when the export made no file in the past year.
+   */
   LastRunFile?: string;
 }
 
 /**
  * `type`, `displayType`, `status`, `dest`, `last` (the last run) or `freq`, optionally followed by
- * `,0` (descending) or `,1` (ascending). Keys joined by `|` sort by each in turn, for example
- * `status,1|last,0`; the type takes up to three, the API any number.
+ * `,0` (descending, the default) or `,1` (ascending). Keys joined by `|` sort by each in turn, for
+ * example `status,1|last,0`; the type takes up to three, the API any number.
  */
 export type ExportOrder = SortOrder<'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'>;
 
 export interface ExportListParams {
   _page?: number;
-  /** Another key gets an empty list, not an error: `list()` resolves to `Items: []`, `Total: -1`. */
   _order?: ExportOrder;
   status?: 'active' | 'inactive';
 }
@@ -238,7 +271,22 @@ export interface DashboardListResponse extends Page<DashboardListItem> {
 }
 
 export interface DashboardReportParams {
+  /**
+   * The `Id` of a report widget, from `Widgets` of `get()`, not of the dashboard. A text widget has
+   * no data: its id is a 400.
+   */
   id: string;
+  /**
+   * Applied on top of the filters of the dashboard and the widget. A condition on the same
+   * dimension or date range, on the same metric or tag column with the same operator, or on custom
+   * fields with the same operator, replaces theirs; the others are added.
+   *
+   * Its keys, each optional: `dimensions: [{ column, values }]`,
+   * `metrics: [{ metric, operator, value }]`, `tags: [{ column, operator, value }]`,
+   * `customFields: [{ operator, value }]` and `dateRange: { column, datePeriod: { type } }` or
+   * `{ column, datePeriod: { from, to } }`. Write them in lower camel case, also when you copy a
+   * filter of a widget.
+   */
   filter?: Record<string, unknown>;
 }
 

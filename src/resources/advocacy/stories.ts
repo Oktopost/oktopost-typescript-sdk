@@ -34,10 +34,7 @@ export class StoriesResource extends BaseResource {
     );
   }
 
-  /**
-   * `Count` is the number of stories on the page. `Offset` is `0`: the API sends a position only
-   * when it pages by sequence, which these params do not offer.
-   */
+  /** `Count` is the number of stories on the page; `Offset` is always `0`. */
   async list(
     params?: StoryListParams,
     options?: CallOptions,
@@ -69,6 +66,10 @@ export class StoriesResource extends BaseResource {
     );
   }
 
+  /**
+   * Keeps every value left out, except with `link`: send `title` and `description` too, or the
+   * texts of the page replace them.
+   */
   async update(id: string, params: UpdateStoryParams, options?: CallOptions): Promise<Story> {
     return toStory(
       await this.field<{ Item: SentStory }>(

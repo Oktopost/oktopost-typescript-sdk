@@ -222,7 +222,7 @@ describe('calendar.get', () => {
 
   it('resolves to every collection as the API fills it: maps by id, and lists of sends and events', async () => {
     // Loader::load (library/Oktopost/Calendar/DAO/Collection/Loader.php:397-437) fills the maps with
-    // the columns of Fields/*.php. A post has the account's time with StartDateTimeUTC beside it
+    // the columns of Fields/*.php. A post has the API user's time with StartDateTimeUTC beside it
     // (PostsMediatorDAO.php:223-224), an image its thumbnail (Loader.php:368-391), and CustomEvents
     // keeps the fields an event has empty (CalendarFacadeDAO.php:64-67).
     const collections = {

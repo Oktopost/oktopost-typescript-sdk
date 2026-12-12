@@ -4,7 +4,6 @@ export interface LeadProfile {
 }
 
 export interface LeadRemoteLink {
-  /** `null` when the integration no longer exists. */
   IntegrationID: string | null;
   RemoteIdentifier: string | null;
   LinkedLeadId: string;
@@ -28,10 +27,7 @@ export interface Lead {
   Company: string | null;
   Location: string | null;
   Website: string | null;
-  /**
-   * Such as `new`, `saved`, `linked`, `ignored`, `dismissed`, `targeted`, `pending` or
-   * `anonymous`.
-   */
+  /** Such as `new`, `pending`, `linked`, `ignored` or `dismissed`, or `targeted` for a company. */
   Status: string;
   Profiles: LeadProfile[];
   /** Only when the lead is linked to a record in an integration. */
@@ -39,9 +35,12 @@ export interface Lead {
 }
 
 export interface LeadListParams {
+  /** Text in the email when it contains `@` or is a host name, otherwise text in the name. */
   search?: string;
   _page?: number;
+  /** 1 to 100; defaults to 25. */
   _count?: number;
+  /** `true` adds the leads without an email; the list has only those with one otherwise. */
   all_leads?: boolean;
 }
 
@@ -75,6 +74,8 @@ export interface LeadActivityListResponse {
 
 export interface ReplaceLeadLinkParams {
   integrationId: string;
+  /** The CRM's id of the record the lead is linked to now, not an Oktopost id. */
   linkedRecordId: string;
+  /** The CRM's id of the record to link the lead to, not an Oktopost id. */
   newLinkedRecordId: string;
 }

@@ -25,14 +25,17 @@ export class TagsResource extends BaseResource {
     yield* this.autoPaginate<Tag>(path`/tag`, params, options);
   }
 
+  /** Resolves to the existing tag when the account has one with this name, whatever the case. */
   async create(params: CreateTagParams, options?: CallOptions): Promise<Tag> {
     return this.field<{ Tag: Tag }>('POST', path`/tag`, 'Tag', { body: params }, options);
   }
 
+  /** For a user whose role may not edit tags, changes nothing and resolves to the tag as it was. */
   async update(id: string, params: UpdateTagParams, options?: CallOptions): Promise<Tag> {
     return this.field<{ Tag: Tag }>('POST', path`/tag/${id}`, 'Tag', { body: params }, options);
   }
 
+  /** For a user whose role may not delete tags, resolves and deletes nothing. */
   async delete(id: string, options?: CallOptions): Promise<void> {
     await this.send('DELETE', path`/tag/${id}`, undefined, options);
   }

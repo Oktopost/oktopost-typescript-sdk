@@ -7,6 +7,7 @@ import type {
   DeleteTeamEntitiesParams,
 } from '../../types/account.js';
 
+/** `entityId` is the id of a campaign, a user, a board, a workflow or a social profile. */
 export class TeamEntitiesResource extends BaseResource {
   async list(entityId: string, options?: CallOptions): Promise<Team[]> {
     return this.field<{ Items: Team[] }>(

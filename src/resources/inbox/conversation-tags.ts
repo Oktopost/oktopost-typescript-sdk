@@ -54,6 +54,7 @@ export class ConversationTagsResource extends BaseResource {
     await this.send('POST', path`/conversation-tag/${id}`, { body: params }, options);
   }
 
+  /** Also takes the tag off its conversations. */
   async delete(id: string, options?: CallOptions): Promise<void> {
     await this.send('DELETE', path`/conversation-tag/${id}`, undefined, options);
   }

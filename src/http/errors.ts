@@ -2,6 +2,7 @@ import type { OktopostApiCodes, OktopostApiErrors } from '../types/common.js';
 
 export type { OktopostApiCodes, OktopostApiErrors };
 
+/** Which limit refused the call; see `OktopostRateLimitError.limit`. */
 export type OktopostRateLimitKind = 'plan' | 'burst';
 
 export const BODY_EXCERPT_LENGTH = 200;
@@ -202,7 +203,10 @@ export class OktopostPermissionError extends OktopostApiError {
   }
 }
 
-/** 404: no such route, or no such entity. */
+/**
+ * 404: no such route, or, from some methods, no such entity. Most methods answer 400 to an id the
+ * API does not know, an `OktopostApiError`.
+ */
 export class OktopostNotFoundError extends OktopostApiError {
   constructor(
     message: string = 'The requested resource was not found',
@@ -214,30 +218,37 @@ export class OktopostNotFoundError extends OktopostApiError {
 }
 
 export interface OktopostRateLimitErrorOptions extends OktopostApiErrorOptions {
+  /** Defaults to 429. */
   statusCode?: number;
+  /** Defaults to `burst`. */
   limit?: OktopostRateLimitKind;
+  /** Seconds. */
   retryAfter?: number;
 }
 
 /**
- * The API refused the call for a rate limit. The client throws it for a 429, and for any other
- * answer below 500 whose body carries `Errors.API.RateLimit` (the plan limit); `statusCode` is the
- * status the answer had. A 5xx is an `OktopostApiError` whatever its body says. The client sends a
- * rate-limited request again, whatever its method, only when the answer sends a `Retry-After` that
- * fits `maxRateLimitWaitMs`: the API checks its limits before it runs the call.
+ * The API refused the call for a rate limit: a 429, or another answer below 500 whose body carries
+ * `Errors.API.RateLimit` (the plan limit, a 400). `statusCode` is the status the answer had. A 5xx
+ * is an `OktopostApiError` whatever its body says. The API checks its limits before it runs the
+ * call, so a refused write saved nothing.
+ *
+ * The client sends a refused call again, whatever its method, only when the answer carries a
+ * `Retry-After` that fits `maxRateLimitWaitMs`. The API sends none with either limit, so the call
+ * rejects at once, and the caller decides when to call again: see `limit`.
  */
 export class OktopostRateLimitError extends OktopostApiError {
   /**
-   * `plan`: the user's API plan (`Errors.API.RateLimit`), either its quota for the period or its
-   * calls per second. When the answer sends `Retry-After`, `retryAfter` is 1 for the per-second
-   * rate and the time until the quota resets otherwise.
-   * `burst`: too many calls in a short time (`Errors.API.BurstLimit`, or a 429 without a known
-   * code): a block of the user or IP, or the account-wide ceiling.
+   * - `plan`: a 400. The API user is over their calls per second, which are free again a second
+   *   later, or over their quota for the period, which starts anew when the period ends: for a day,
+   *   at midnight UTC. The API answers the same for both: when it still refuses calls a few
+   *   seconds later, the quota is used up.
+   * - `burst`: a 429. The API blocks the account, or the caller's IP address, for 15 minutes after
+   *   120 calls in 5 seconds. Calls made meanwhile are refused and do not prolong the block.
    */
   readonly limit: OktopostRateLimitKind;
   /**
-   * Seconds to wait before retrying, from the answer's `Retry-After` header; undefined when the
-   * answer sends none.
+   * Seconds to wait before calling again, from the `Retry-After` header of the answer; undefined
+   * when it has none, as the answers of the API do.
    */
   readonly retryAfter?: number;
 
@@ -290,6 +301,11 @@ export class OktopostAbortError extends OktopostError {
   }
 }
 
+/**
+ * The response headers arrived, but the connection failed while the client read the body. The API
+ * has handled the call, so a POST, PUT or DELETE may have saved its write. `cause` is what the read
+ * rejected with.
+ */
 export class OktopostResponseBodyError extends OktopostError {
   constructor(message: string, statusCode: number, options?: OktopostErrorOptions) {
     super(message, statusCode, options);
@@ -299,6 +315,11 @@ export class OktopostResponseBodyError extends OktopostError {
 
 export type OktopostHook = 'onRequest' | 'onResponse';
 
+/**
+ * A hook of the client threw; `cause` is what it threw. The call is not sent again. When `hook` is
+ * `onRequest` nothing was sent in this attempt; when it is `onResponse` the API has answered, so a
+ * write may have been saved, and `statusCode` is its status.
+ */
 export class OktopostHookError extends OktopostError {
   readonly hook: OktopostHook;
 

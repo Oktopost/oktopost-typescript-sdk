@@ -18,8 +18,8 @@ export interface StreamTabListParams {
   /** 1 to 100; defaults to 25. */
   _count?: number;
   /**
-   * `name` or `created`, optionally followed by `,0` (descending) or `,1` (ascending). Defaults to
-   * `created,0`, newest first.
+   * `name` or `created`, optionally followed by `,0` (descending, the default) or `,1`
+   * (ascending). Defaults to `created,0`, newest first.
    */
   _order?: `${'name' | 'created'}${'' | ',0' | ',1'}`;
 }
@@ -29,8 +29,13 @@ export interface Stream {
   Created: string;
   Name: string;
   Network: string;
+  /**
+   * The network and the type, such as `tw.keyword`, `li.page`, `fb.page.tags` or `in.tag`, not the
+   * `type` that `create()` takes.
+   */
   Type: string;
-  StreamTabId: string;
+  /** `null` when its tab was deleted. */
+  StreamTabId: string | null;
   CredentialId: string;
   Position: number;
 }
@@ -42,16 +47,16 @@ export interface StreamListParams {
   /** 1 to 100; defaults to 25. */
   _count?: number;
   /**
-   * `position` or `created`, optionally followed by `,0` (descending) or `,1` (ascending). Defaults
-   * to `created,0`, newest first.
+   * `position` or `created`, optionally followed by `,0` (descending, the default) or `,1`
+   * (ascending). Defaults to `created,0`, newest first.
    */
   _order?: `${'position' | 'created'}${'' | ',0' | ',1'}`;
 }
 
 /**
  * The stream types the API accepts. Which ones a profile can use depends on its network: Twitter
- * takes `keyword`, `mention`, `feed`, `favorite` and `home`; LinkedIn `page`; Facebook `page` and
- * `tags`; Instagram `page` and `keyword`.
+ * takes `keyword`, `mention`, `feed`, `favorite` and `home`; LinkedIn `page`, for a company page
+ * only; Facebook `page` and `tags`, for a page only; Instagram `page` and `keyword`.
  */
 export type StreamType = 'keyword' | 'mention' | 'feed' | 'favorite' | 'home' | 'page' | 'tags';
 
@@ -59,6 +64,10 @@ export type CreateStreamParams = {
   streamTabId: string;
   /** The social profile ID. The API takes the stream's network from this profile. */
   credential: string;
+  /**
+   * Defaults to `0`. The stream with the lowest position of its tab is first, and a position may be
+   * negative. When another stream has this position, the streams from it on move one down.
+   */
   position?: number;
 } & (
   | { type: 'keyword'; keyword: string }
@@ -71,5 +80,9 @@ export type CreateStreamParams = {
 );
 
 export interface UpdateStreamPositionParams {
+  /**
+   * The stream with the lowest position of its tab is first, and a position may be negative. When
+   * another stream has this position, the streams from it on move one down.
+   */
   position: number;
 }

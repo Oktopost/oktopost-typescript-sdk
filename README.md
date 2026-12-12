@@ -13,6 +13,8 @@ npm install oktopost
 - Node.js 24.22.3 or later
 - An Oktopost account with API access
 
+Upgrading from 2.x or 1.x? The [migration guide](https://github.com/Oktopost/oktopost-typescript-sdk/blob/main/docs/migrating-to-3.md) says what to change in your code. The [changelog](https://github.com/Oktopost/oktopost-typescript-sdk/blob/main/CHANGELOG.md) lists every change, and [Versioning](https://github.com/Oktopost/oktopost-typescript-sdk/blob/main/docs/versioning.md) says what a minor or patch version may change.
+
 ## Quick Start
 
 ```typescript
@@ -34,7 +36,7 @@ const client = new Oktopost({
   accountId: 'your-account-id',
   apiKey: 'your-api-key',
   region: 'us', // 'us' (default) or 'eu'
-  baseUrl: undefined, // Override base URL for testing, /v2 included; trailing slashes are removed
+  baseUrl: undefined, // Another address for the API, ending with /v2 (default: from region)
   timeout: 30_000, // Timeout of each attempt in ms, body included (default: 30s)
   maxRetries: 3, // Max retry attempts (default: 3)
   maxRateLimitWaitMs: 60_000, // Longest Retry-After wait before a retry (default: 60s)
@@ -46,7 +48,9 @@ const client = new Oktopost({
 });
 ```
 
-The constructor throws `OktopostConfigError` for a missing or invalid option, such as a `timeout` that is not a number from 1 to 2147483647 or a `baseUrl` that is not an absolute https URL. Every request carries the API key, so a `baseUrl` may use plain http only for `localhost`, `127.0.0.1` or `[::1]`. An option set to `null` counts as not set, and `region` is not checked when `baseUrl` is given.
+The constructor throws `OktopostConfigError` for a missing or invalid option, such as a `timeout` that is not a number from 1 to 2147483647 or a `baseUrl` that is not an absolute https URL. Every request carries the API key, so a `baseUrl` may use plain http only for `localhost`, `127.0.0.1` or `[::1]`. An option that is `undefined` or `null` counts as not set, and `region` is not checked when `baseUrl` is given.
+
+`baseUrl` must include the API's version, as in `https://proxy.example.com/v2`: the client appends paths such as `/me` to it and adds no `/v2` of its own. Trailing slashes are removed.
 
 `onRequest` receives the method, URL, headers, body and attempt number of each attempt. Its headers are every one sent but `Authorization`, which carries the credentials. `onResponse` receives the status, headers, body, duration and attempt number, with its own copy of the parsed body: the call's result, and whether it fails, are settled before the hook runs, so what the hook changes reaches neither. The client keeps the API key in private fields: no property of the client, its namespaces or resources, or `getHttpClient()` holds it, and `JSON.stringify`, `util.inspect` and `console.log` of them do not show it.
 
@@ -73,12 +77,11 @@ The SDK mirrors the Oktopost API documentation structure:
 
 ## API Coverage
 
-The SDK covers the [Oktopost REST API](https://developers.oktopost.com/docs/rest) as documented up to version 2.23.1, with the CRM integrations and webhooks APIs. Not covered:
+The SDK covers the [Oktopost REST API](https://developers.oktopost.com/docs/rest) as documented up to version 2.23.1 (November 2026), with the CRM integrations and webhooks APIs. To see whether something newer is covered, look it up in the [API changelog](https://developers.oktopost.com/docs/rest/changelog): this release has what the entries up to 2.23.1 describe, apart from the list below, and nothing from later ones. The version of the SDK does not follow the version of the API. Not covered:
 
-- **Partner and browser APIs, left out on purpose.** Social Authorization (`/v2/social-authorization`) and SSO login tokens (`/v2/auth-token`) need an application Oktopost has authorized; call them through `client.getHttpClient()` (see [Endpoints the SDK does not cover](#endpoints-the-sdk-does-not-cover)). The reseller accounts API (`reseller.oktopost.com`), SCIM provisioning (`/scim/v2`) and the conversion pixel (`okt.to`) run on other hosts.
+- **Partner and browser APIs, left out on purpose.** Social Authorization (`/v2/social-authorization`) and SSO login tokens (`/v2/auth-token`) are for Oktopost's partners; call them through `client.getHttpClient()` (see [Endpoints the SDK does not cover](#endpoints-the-sdk-does-not-cover)). The reseller accounts API (`reseller.oktopost.com`), SCIM provisioning (`/scim/v2`) and the conversion pixel (`okt.to`) run on other hosts.
 - **`postlogId` on `inbox.comments.list()`, left out on purpose.** The API ignores it; use `inbox.comments.listByPostlog()`.
-- **Undocumented endpoints, left out on purpose.** The API answers routes its docs do not list: internal and partner ones (`/v2/apply`, `/v2/credits`, `/v2/looker`, `/v2/mcp-feedback`, `/v2/ping`, `/v2/post-console`, `/v2/raw-export`, `/v2/zapier`, `/v2/media-validate`, `/v2/social-listening-pipeline`, `/v2/webhook-payload`), single-item reads (`GET /v2/cname/:id`, `GET /v2/stream/:id`, `GET /v2/workflow-item/:entityId`), and older routes: `/v2/campaign/:id/messages` and `/posts`, which lead to the message and post lists, and `/v2/campaign/:id/conversions`, `/v2/boardlogin` and `/v2/boardviews`, which lead to no v2 controller.
-- **Undocumented parameters, left out on purpose.** The API reads these too, but its docs do not describe them: `id` on `account.users.list()`; `q` and `status` on `account.conversionTags.list()`; `include-entities`, `page` and `limit` on `account.teams.get()`; `_page` and `_order` on `advocacy.boards.list()`; `idempotencyKey` and `messages` (new messages written with the story) on `advocacy.stories.create()`; `note` on `approvals.workflowItems.delete()`; `status` on `leads.leads.list()`; `_page` on `leads.activities.list()`; `maxFileSize` on `media.media.list()`; `title` and `description` on `media.media.create()` and `update()`; `forceType` on `media.folders.list()`; `id` and `tag` on `publishing.campaigns.list()`; `before`, `after` and `postlogId` on `publishing.links.list()`; `ids` on `publishing.posts.list()`; and `link` in the `firstComment` of `publishing.posts.create()` and `update()`.
+- **Most endpoints and parameters the API docs do not describe, left out on purpose.** The API may change them without notice. The few that are covered say so in their comment.
 
 ## Endpoints the SDK Does Not Cover
 
@@ -97,9 +100,9 @@ const page = await http.get<{ Result: boolean; Items: unknown[]; Total: number }
 );
 // POST sends them form-encoded, in the API's bracket notation
 await http.post('/some-action', { ids: ['001', '002'] });
-// Any method with query and body; the API reads a body only on a POST and on PUT /calendar/custom-events
+// Any method with query and body; the API reads a body only on a POST and on /calendar/custom-events
 await http.request('PUT', '/calendar/custom-events', {
-  body: { id: '0CE000000000001', title: 'Launch' },
+  body: { id: '0ce000000000001', title: 'Launch' },
 });
 ```
 
@@ -119,7 +122,26 @@ import type { CampaignListItem, Page } from 'oktopost';
 const page: Page<CampaignListItem> = await client.publishing.campaigns.list({ _count: 25 });
 console.log(`${page.Items.length} of ${page.Total} campaigns`);
 
-await client.publishing.tags.delete('00E000000000001');
+await client.publishing.tags.delete('0AF000000000001');
+```
+
+## Dates and Units
+
+The values are the API's own; the SDK does not convert them.
+
+- **Dates in results** are strings, `YYYY-MM-DD HH:MM:SS` in UTC, without a zone, unless the type or its comment says otherwise. JavaScript reads such a string as local time, so name the zone when you parse it, as below. `0000-00-00 00:00:00` means "never".
+- **Calendar results are in the time zone of the API user.** `StartDateTime` of a post from `publishing.calendar.get()` is local to that user, with the same moment in UTC in `StartDateTimeUTC`. The days of a custom calendar event are local to the user too. The range you ask for, `fromDate` and `toDate`, is in UTC.
+- **Dates in parameters** are Unix time in seconds, not the milliseconds of `Date.now()`, or a string. The type and the comment of each parameter say which: `startDateTime` of a post is Unix seconds, `fromDate` of a calendar query is `YYYY-MM-DD`. A `Date` throws.
+- **Text limits** given in bytes count UTF-8: a Hebrew or Cyrillic letter takes 2 bytes, an emoji 4. A text over its limit is a 400.
+- **Numbers the API does not have.** In `analytics.followers`, `-1` stands for a day the API has no number for, except on TikTok, where a negative `FollowersAdded` is a loss. In `analytics.postAnalytics`, a metric that the network does not report is `0`, the same as no activity.
+
+```typescript
+const post = await client.publishing.posts.get('004000000000001');
+const goesOutAt = new Date(`${post.StartDateTime.replace(' ', 'T')}Z`);
+
+const inAnHour = Math.floor(Date.now() / 1000) + 3600;
+await client.publishing.posts.update(post.Id, { startDateTime: inAnHour });
+console.log(`Moved from ${goesOutAt.toISOString()}`);
 ```
 
 ## Pagination
@@ -148,6 +170,8 @@ Every error the SDK throws, from `new Oktopost(...)`, its methods and the `oktop
 
 When the API answers with an error, the SDK throws an `OktopostApiError`, or the subclass for the status: `OktopostAuthError` (401), `OktopostPermissionError` (403) or `OktopostNotFoundError` (404); a rate limit throws `OktopostRateLimitError` (a 429, or an answer below 500 whose body carries `Errors.API.RateLimit`). Its `message` is the first message the API sent and `messages` holds them all. `errors` and `codes` are the response's `Errors` and `Codes` as sent, or `undefined` when the API sent them empty. When no response arrives (a refused or dropped connection, a DNS or TLS failure, or an error thrown by a custom `fetch`), it throws an `OktopostConnectionError` whose `cause` is what `fetch` threw.
 
+An id the API does not know is a 404 from some methods, such as `publishing.tags.get()`, and a 400 from most, such as `get()` of campaigns, messages, posts and users: do not rely on `OktopostNotFoundError` alone to find a missing entity.
+
 ```typescript
 import {
   OktopostApiError,
@@ -160,7 +184,7 @@ import {
 } from 'oktopost';
 
 try {
-  await client.publishing.campaigns.get('invalid-id');
+  await client.publishing.tags.get('0AF000000000001');
 } catch (err) {
   if (err instanceof OktopostNotFoundError) {
     console.log('Not found:', err.message);
@@ -168,9 +192,9 @@ try {
     // The API's reason, such as 'Your license does not include Publishing'
     console.log('Refused:', err.message, err.codes);
   } else if (err instanceof OktopostRateLimitError) {
-    // limit: 'plan' (your API plan limit) or 'burst' (too many calls in a short time);
-    // retryAfter: seconds to wait, when the API sent Retry-After
-    console.log('Rate limited:', err.limit, err.retryAfter);
+    // 'plan': over the user's calls per second or quota for the period (a 400);
+    // 'burst': blocked for 15 minutes after too many calls in a few seconds (a 429)
+    console.log('Rate limited:', err.limit);
   } else if (err instanceof OktopostApiError) {
     console.log('API error:', err.statusCode, err.messages, err.requestId);
   } else if (err instanceof OktopostConnectionError) {
@@ -188,7 +212,7 @@ try {
 
 `oktopost/webhooks` checks that a delivery came from Oktopost. It is a separate entry point, so `node:crypto` stays out of the main one.
 
-Oktopost sends a webhook's payloads in a `POST` whose body is a JSON array: one delivery carries up to 100 payloads, the oldest waiting, each up to 64 KB of JSON, so a body can reach about 6.5 MB. `constructEvents` checks the signature and returns that array. Give it the body as the bytes that arrived: the signature covers those bytes, and a body that was parsed and serialised again no longer matches, since Oktopost usually writes `/` as `\/` and non-ASCII characters as `\uXXXX`. In Express, mount `express.raw()` on the route, ahead of any `express.json()`, with a body limit above that size. A lower limit, such as Express's default of 100 KB, answers 413 to a large delivery, and Oktopost retries it and then drops its payloads (see Replays below):
+Oktopost sends a webhook's payloads in a `POST` whose body is a JSON array: one delivery carries up to 100 payloads, the oldest waiting, each up to 64 KB of JSON, so a body can reach about 6.5 MB. `constructEvents` checks the signature and returns that array. Give it the body as the bytes that arrived: the signature covers those bytes, and a body that was parsed and serialised again no longer matches. In Express, mount `express.raw()` on the route, ahead of any `express.json()`, with a body limit above that size. A lower limit, such as Express's default of 100 KB, answers 413 to a large delivery, and Oktopost retries it and then drops its payloads (see Replays below):
 
 ```typescript
 import express from 'express';
@@ -246,7 +270,7 @@ Both take the body as a `string`, hashed as UTF-8, or as a `Uint8Array` (a `Buff
 
 The signature covers only the body. The other headers are not signed: `X-Oktopost-Webhook` can pick the secret to check with, since a wrong id only makes the check fail, but read nothing else from them that the body does not confirm. A delivery does not name its event; each webhook has one event, so give each webhook its own URL or tell them apart by `X-Oktopost-Webhook`.
 
-**Replays.** The signature has no timestamp, so a delivery that someone captured verifies again when they send it again. Oktopost itself sends a payload again when a delivery fails: no 2xx answer within 5 seconds (it follows no redirect). The payload goes out again with the webhook's next delivery, or within about 10 minutes, possibly in one body with newer payloads, and after 5 failed retries Oktopost drops it. Make the handling idempotent: key it on values inside each payload, such as its ids, which the signature covers, rather than on `X-Oktopost-Payload`, which it does not. For an event that can fire more than once for the same object, the object's id alone is not enough of a key.
+**Replays.** The signature has no timestamp, so a delivery that someone captured verifies again when they send it again. Oktopost itself sends a payload again when a delivery fails: no 2xx answer within a few seconds (it follows no redirect). The payload goes out again with the webhook's next delivery, or within about 10 minutes, possibly in one body with newer payloads, and after several failed retries Oktopost drops it. Make the handling idempotent: key it on values inside each payload, such as its ids, which the signature covers, rather than on `X-Oktopost-Payload`, which it does not. For an event that can fire more than once for the same object, the object's id alone is not enough of a key.
 
 **Rotating the secret.** The API has no call that renews a secret; `client.events.webhooks.get(id)` returns the current one.
 
@@ -258,10 +282,14 @@ The signature covers only the body. The other headers are not signed: `X-Oktopos
 
 ## Retry & Rate Limiting
 
-- **Rate limits**: A 429, and an answer below 500 whose body carries `Errors.API.RateLimit`, throws `OktopostRateLimitError`; a 5xx stays an `OktopostApiError` whatever its body says. A 429 is a rate limit even if reading its body times out; another status is one only when its body arrives and carries `Errors.API.RateLimit`. The SDK sends the request again, whatever its method, when retries remain and the answer sends a `Retry-After` that fits `maxRateLimitWaitMs`; the API checks its limits before it runs the call. Without `Retry-After` the error is thrown at once, with `retryAfter` undefined. The error's `statusCode` is the answer's status, and its `limit` is `plan` for `Errors.API.RateLimit`, the plan's quota or calls per second (with `Retry-After`, `retryAfter` is 1 for the per-second rate and the time until the quota resets otherwise), and `burst` for other 429s.
+- **Rate limits**: The API limits calls in two ways, and the SDK throws `OktopostRateLimitError` for both. Its `limit` tells them apart; its `statusCode` is the answer's own.
+  - `plan`: the API user is over their calls per second or their quota for the period. The API answers 400 with `Errors.API.RateLimit`, and the same for both, so the error cannot tell which. Calls over the rate work again a second later; a used-up quota starts anew when the period ends, at midnight UTC for a daily one.
+  - `burst`: more than 120 calls in 5 seconds from one account or IP address. The API answers 429, and refuses every call for 15 minutes.
+  - The API sends no `Retry-After` with either, so `retryAfter` is `undefined` and the error is thrown at once: choose the wait by `limit`. If something between you and the API, such as a proxy, answers with a `Retry-After` in seconds, `retryAfter` holds it, and the SDK waits and sends the request again, whatever its method, when retries remain and the wait fits `maxRateLimitWaitMs`. The API checks its limits before it runs a call, so a refused write was not saved.
+  - A 5xx is never a rate limit, whatever its body says. A 429 is one even when its body cannot be read.
 - **5xx responses**: The SDK retries a GET with exponential backoff. It does not send a POST, PUT or DELETE again, since the API can answer 5xx after it saved the write, and a second send can repeat it. Set `retryWritesOnServerError: true` to retry writes as well, when every write the client sends is safe to repeat.
 - **Other responses**: A request that got no answer (a timeout before the headers, or an `OktopostConnectionError`) is retried only for a GET, or when the connection was never opened, so a POST the server may still be running is not sent twice. After an answer below 500, other than a rate limit, it sends nothing again, except a GET whose 2xx or 3xx body could not be read. An error thrown by `onRequest` or `onResponse` is wrapped in `OktopostHookError` and never retried. JSON parse errors include up to 200 characters of the body.
-- **Client throttle**: The clients of one account and `baseUrl` in a process share one throttle, whatever API key each uses, so a process that builds a client per call is throttled as one. It lets requests through, parallel ones included, in the order they ask: one every 20 ms (at most 50 per second, below 85% of the API's 60) and at most 102 in 6 s (85% of 120 per 5 seconds, with 1 s to spare for network delay). The API blocks an account for 15 minutes after 120 calls in 5 seconds, counting the calls of every process and machine, and limits each IP address to 120 calls in 5 seconds across accounts: those calls also count. `shareThrottle: false` gives a client a throttle of its own, with the same spacing and rates, for calls that something else already throttles; there is no option to turn the throttle off.
+- **Client throttle**: The clients of one account and `baseUrl` in a process share one throttle, whatever API key each uses, so a process that builds a client per call is throttled as one. It lets requests through, parallel ones included, in the order they ask: one every 20 ms (at most 50 per second, below the 60 per second the API documents) and at most 102 in 6 s (85% of 120 per 5 seconds, with 1 s to spare for network delay). The API blocks an account for 15 minutes after 120 calls in 5 seconds, counting the calls of every process and machine, and limits each IP address to 120 calls in 5 seconds across accounts: those calls also count. `shareThrottle: false` gives a client a throttle of its own, with the same spacing and rates, for calls that something else already throttles; there is no option to turn the throttle off.
 - **Throttle in tests**: The clients of one account share the throttle across the tests of a file as well. With real timers, a call can start up to 20 ms after it is made, behind a call an earlier test made (later once 102 calls fill the 6 s window), so a test should wait for its `fetch` to start on real time rather than for a few turns of the event loop. A call a test leaves unawaited can be sent during a later test, through the `fetch` that test installs: await every call. Under fake timers, the second call on an account waits 20 ms of fake time, whichever client makes it: a test whose code builds a client per call must advance the clock (`advanceTimersByTimeAsync(20)`) between calls, also when the fake timers leave `performance` real. Each fake clock that replaces `performance` or `setTimeout` (`useFakeTimers()` replaces both by default in jest and vitest) starts with an empty throttle: the real clock and earlier tests do not hold its calls, calls still waiting on the real clock go out on real timers, and a call left waiting when a test removes its fake clock is never sent. With `performance` faked and the timers left real, the 20 ms are waited in real time. `shareThrottle: false` on the test's clients removes the waits and the late calls between clients; the calls of one client are still spaced.
 
 ## Cancelling a Call and Per-Call Timeouts
@@ -311,7 +339,7 @@ async function activeCampaigns(campaigns: CampaignsResource): Promise<CampaignLi
 const networks: Network[] = ['LinkedIn', 'Twitter'];
 ```
 
-A list's `_order` type, such as `CampaignOrder`, is `SortOrder<Key>` over the keys that list sorts by: one key, optionally followed by `,0` (descending) or `,1` (ascending), or up to three joined by `|`.
+A list's `_order` type, such as `CampaignOrder`, is `SortOrder<Key>` over the keys that list sorts by: one key, optionally followed by `,0` (descending, the default) or `,1` (ascending), or up to three joined by `|`.
 
 ## ESM and CommonJS
 

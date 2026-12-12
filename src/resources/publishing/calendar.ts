@@ -23,9 +23,8 @@ type SentCustomEvent = Omit<CustomCalendarEvent, 'Description' | 'Campaigns'> & 
   Campaigns?: SentCampaign[];
 };
 
-// These endpoints answer with Narrow::toArray($event), which drops every empty value, so an event
-// without a description or campaigns, or a campaign without a URL, comes without the key.
-// calendar.get() keeps them (Narrow::toArray($event, true)).
+// These endpoints drop every empty value from the answer, so an event without a description or
+// campaigns, or a campaign without a URL, comes without the key. calendar.get() keeps them.
 function withEmptyFields(event: SentCustomEvent): CustomCalendarEvent {
   return {
     ...event,
@@ -103,7 +102,7 @@ export class CalendarCustomEventsResource extends BaseResource {
         : { ...rest, campaignIds: campaignIds.length ? campaignIds : '' };
     // This endpoint picks its action from the HTTP method, so an update must be a PUT. Its
     // controller parses the raw body (mergeRawBodyParams), and a description of up to 3000
-    // characters is too long for a URL.
+    // bytes is too long for a URL.
     return withEmptyFields(
       await this.field<{ Item: SentCustomEvent }>(
         'PUT',
@@ -133,6 +132,10 @@ export class CalendarResource extends BaseResource {
     this.customEvents = new CalendarCustomEventsResource(httpClient);
   }
 
+  /**
+   * The calendar of a range of up to 60 days, in one answer: at most 10000 posts, the earliest
+   * first. Posts shared from an advocacy board are left out.
+   */
   async get(params: CalendarParams, options?: CallOptions): Promise<CalendarResponse> {
     const { filters, ...rest } = params;
     const body = filters
