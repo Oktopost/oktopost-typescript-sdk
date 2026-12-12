@@ -510,7 +510,7 @@ These types have new members, so an exhaustive `switch` over one of them needs t
 
 The types of these fields now allow a missing value. Handle it where the compiler points.
 
-- **May be `null`**: `Campaign.LastCommentFound`; `Conversation.AssigneeId`; `DashboardListItem.Name`, `Description`, `CreatedBy` and `CreatorName`; `FirstComment.Text` and `CampaignId`; `Lead.Name`, `FirstName` and `LastName`; `LeadActivity.ProfileId`; `LeadProfile.Url`; `LeadRemoteLink.IntegrationID` and `RemoteIdentifier`; `LinkListItem.MessageId`, `PostlogId` and `CredentialId`; `Story.Description`, `ModifiedBy` and `PostlogId` (`null` rather than missing on a story that is not a repost); `StoryMessage.VideoPreview`, `VideoTitle` and `VideoSubtitle`; `Stream.StreamTabId`, when its tab was deleted; each list of `TargetingPreset`.
+- **May be `null`**: `Campaign.LastCommentFound`; `Conversation.AssigneeId`; `DashboardListItem.Name`, `Description`, `CreatedBy` and `CreatorName`; `FirstComment.Text` and `CampaignId`; `Lead.Name`, `FirstName` and `LastName`; `LeadActivity.ProfileId`; `LeadProfile.Url`; `LeadRemoteLink.RemoteIdentifier`; `LinkListItem.MessageId`, `PostlogId` and `CredentialId`; `Story.Description`, `ModifiedBy` and `PostlogId` (`null` rather than missing on a story that is not a repost); `StoryMessage.VideoPreview`, `VideoTitle` and `VideoSubtitle`; `Stream.StreamTabId`, when its tab was deleted, and `CredentialId`, when `updatePosition()` moves a stream whose profile the API user may no longer use; each list of `TargetingPreset`.
 - **May be missing**: `DashboardListItem.LinkSharingVisibility`; `DashboardReportData.Entities`; `ExportDetail.LastRunDate` and `LastRunFile`; `Lead.RemoteLeads`; `NotificationSettings.EmailOnNewAssignment`, `EmailOnNoteAdded`, `EmailOnNoteMention`, `EmailOnStatusChange` and `SendDailyEmailReport`; `PostlogStats.LinkClicks`.
 
 ## Errors
@@ -540,7 +540,13 @@ function isConnectionFailure(err: unknown): boolean {
 function isHostUnknown(err: unknown): boolean {
   return err instanceof OktopostConnectionError && err.code === 'ENOTFOUND';
 }
+
+function cannotHaveRun(err: unknown): boolean {
+  return err instanceof OktopostConnectionError && err.requestNotSent;
+}
 ```
+
+`requestNotSent` is `true` when the connection was never opened, so a write did not go out. When it is `false`, a POST, PUT or DELETE may have saved its write although no answer arrived. It replaces a list of system codes of your own. With `retryWritesOnServerError` it speaks of the last attempt only: an earlier one may have saved the write.
 
 `OktopostConnectionError` extends `OktopostError`, so a branch on `instanceof OktopostError` that meant "the API answered" now takes connection failures too. Its `statusCode` is `undefined` for them.
 
@@ -684,13 +690,13 @@ const client = new Oktopost({
 
 ### Values the SDK refuses to send
 
-Each of these throws before anything is sent, with a message that names the parameter or the path. 2.0.0 sent something else than you passed, or nothing:
+Each of these throws an `OktopostArgumentError` before anything is sent, with a message that names the parameter or the path. 2.0.0 sent something else than you passed, or nothing:
 
 - **An id that is empty, `undefined`, `null`, `'.'`, `'..'`, or not a string or a number.** `publishing.campaigns.delete('')` sent `DELETE /v2/campaign/`, and `get(undefined)` asked for a campaign called "undefined". Check the id before the call. An id is also encoded as one path segment now, so one that holds `/` or `?` no longer reaches another endpoint: remove your own `encodeURIComponent()` around an id you pass to a method, which would encode it twice.
 - **A `Date`, `Map`, `Set`, `URL`, class instance, function, symbol, `NaN` or `Infinity` as a parameter**, at any depth. 2.0.0 left a `Date` out without a word. Pass the string or Unix time that the parameter's type names, and spread a class instance into a plain object (`{ ...params }`). In the `filters` of `publishing.calendar.get()`, which go out as JSON, a `Date` is still sent as its ISO text.
 - **A string with half of a surrogate pair**, as left by cutting an emoji in two. Cut text by code points, or call `toWellFormed()` on it.
 
-Such a call did not run, so nothing has to be undone: correct the value and call again. Code that reports a failed write as "may have gone through" should not say so here. `instanceof OktopostError` does not tell this error from the others, since every error of the SDK extends that class.
+Such a call did not run, so nothing has to be undone: correct the value and call again. Code that reports a failed write as "may have gone through" should not say so here. Check for it with `instanceof OktopostArgumentError`.
 
 ```ts before
 // Before

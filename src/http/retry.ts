@@ -24,13 +24,6 @@ export interface RetryConfig {
 const MAX_BACKOFF_MS = 60_000;
 const FIRST_CLIENT_ERROR_STATUS = 400;
 const FIRST_SERVER_ERROR_STATUS = 500;
-// Node.js and undici codes for a connection that was never opened, so the request was not sent.
-const CONNECTION_NOT_OPENED_CODES = new Set([
-  'ECONNREFUSED',
-  'ENOTFOUND',
-  'EAI_AGAIN',
-  'UND_ERR_CONNECT_TIMEOUT',
-]);
 
 export async function retryWithBackoff<T>(
   fn: (attempt: number) => Promise<T>,
@@ -81,7 +74,7 @@ function mayResend(
 ): boolean {
   const statusCode = error instanceof OktopostError ? error.statusCode : undefined;
   if (statusCode === undefined) {
-    return idempotent || connectionNotOpened(error);
+    return idempotent || (error instanceof OktopostConnectionError && error.requestNotSent);
   }
   if (statusCode >= FIRST_SERVER_ERROR_STATUS) {
     return idempotent || retryWritesOnServerError;
@@ -89,14 +82,6 @@ function mayResend(
   const bodyUnread =
     error instanceof OktopostTimeoutError || error instanceof OktopostResponseBodyError;
   return idempotent && bodyUnread && statusCode < FIRST_CLIENT_ERROR_STATUS;
-}
-
-function connectionNotOpened(error: unknown): boolean {
-  return (
-    error instanceof OktopostConnectionError &&
-    error.code !== undefined &&
-    CONNECTION_NOT_OPENED_CODES.has(error.code)
-  );
 }
 
 function rateLimitWaitMs(

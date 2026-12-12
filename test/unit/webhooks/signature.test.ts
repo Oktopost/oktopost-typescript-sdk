@@ -189,7 +189,7 @@ describe('constructEvents', () => {
     const { body, signature } = delivery('not-json');
     const error = thrownBy(() => constructEvents(body, signature, secret));
     expect(error).toBeInstanceOf(OktopostError);
-    expect(error).not.toBeInstanceOf(OktopostWebhookSignatureError);
+    expect((error as Error).name).toBe('OktopostError');
     expect((error as Error).cause).toBeInstanceOf(SyntaxError);
   });
 
@@ -215,7 +215,7 @@ describe('constructEvents', () => {
     const { body, signature } = delivery('object');
     const error = thrownBy(() => constructEvents(body, signature, secret));
     expect(error).toBeInstanceOf(OktopostError);
-    expect(error).not.toBeInstanceOf(OktopostWebhookSignatureError);
+    expect((error as Error).name).toBe('OktopostError');
     expect((error as Error).message).toContain('not a JSON array');
     expect((error as Error).cause).toBeUndefined();
   });

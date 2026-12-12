@@ -4,6 +4,7 @@
       "Oktopost",
       "OktopostAbortError",
       "OktopostApiError",
+      "OktopostArgumentError",
       "OktopostAuthError",
       "OktopostConfigError",
       "OktopostConnectionError",

@@ -19,6 +19,7 @@ export {
   OktopostResponseBodyError,
   OktopostHookError,
   OktopostConnectionError,
+  OktopostArgumentError,
   OktopostConfigError,
 } from './http/errors.js';
 export type {

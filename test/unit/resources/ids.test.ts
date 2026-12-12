@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Oktopost } from '../../../src/client.js';
-import { OktopostError } from '../../../src/http/errors.js';
+import { OktopostArgumentError } from '../../../src/http/errors.js';
 import { createFakeApi } from '../../helpers/fake-api.js';
 import { callByName, publicMethodNames } from '../../helpers/public-methods.js';
 
@@ -552,9 +552,9 @@ describe('ids in request paths', () => {
 
         const error = await call(client, value as string).catch((e: unknown) => e);
 
-        expect(error, method).toBeInstanceOf(OktopostError);
+        expect(error, method).toBeInstanceOf(OktopostArgumentError);
         expect(error, method).toMatchObject({
-          name: 'OktopostError',
+          name: 'OktopostArgumentError',
           message: `Cannot build the request path ${templateOf(request)}: the value is ${problem}`,
         });
         expect(requests, method).toEqual([]);
@@ -571,7 +571,7 @@ describe('ids in request paths', () => {
         .delete(value() as string)
         .catch((e: unknown) => e);
 
-      expect(error).toBeInstanceOf(OktopostError);
+      expect(error).toBeInstanceOf(OktopostArgumentError);
       expect(error).toMatchObject({
         message: `Cannot build the request path /post/{}: the value is ${kind}: ${ID_RULE}`,
       });
@@ -600,7 +600,7 @@ describe('ids in request paths', () => {
         expect(url, name).not.toMatch(/a\/b|a%2Fb/i);
       }
       if (
-        error instanceof OktopostError &&
+        error instanceof OktopostArgumentError &&
         error.message.startsWith('Cannot build the request path ')
       ) {
         fromArguments.push(name);
@@ -635,9 +635,9 @@ describe('ids in the query', () => {
 
       const error = await call(client, value as string).catch((e: unknown) => e);
 
-      expect(error, method).toBeInstanceOf(OktopostError);
+      expect(error, method).toBeInstanceOf(OktopostArgumentError);
       expect(error, method).toMatchObject({
-        name: 'OktopostError',
+        name: 'OktopostArgumentError',
         message: `Cannot send ${argument} of ${request.split('?')[0]}: the value is ${problem}`,
       });
       expect(requests, method).toEqual([]);

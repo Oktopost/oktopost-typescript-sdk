@@ -36,7 +36,8 @@ export interface Stream {
   Type: string;
   /** `null` when its tab was deleted. */
   StreamTabId: string | null;
-  CredentialId: string;
+  /** `null` when `updatePosition()` moves a stream whose profile the API user may no longer use. */
+  CredentialId: string | null;
   Position: number;
 }
 

@@ -4,7 +4,7 @@ export interface LeadProfile {
 }
 
 export interface LeadRemoteLink {
-  IntegrationID: string | null;
+  IntegrationID: string;
   RemoteIdentifier: string | null;
   LinkedLeadId: string;
   IntegrationType: string;

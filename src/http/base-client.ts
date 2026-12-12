@@ -15,6 +15,7 @@ import { describeValue, isDate } from './describe-value.js';
 import { LONE_SURROGATE } from './path.js';
 import {
   OktopostError,
+  OktopostArgumentError,
   OktopostAbortError,
   OktopostConfigError,
   OktopostTimeoutError,
@@ -155,8 +156,8 @@ export class BaseHttpClient {
    * only from the query string and a POST form body; `/calendar/custom-events` is the one
    * endpoint that also parses a PUT body, which is what `request('PUT', path, { body })` is for.
    * `path` starts with `/`, as in `/post`. A GET with a body, or a path without the leading `/`, is
-   * rejected with an `OktopostError` before anything is sent. `signal` and `timeout` apply as in
-   * `CallOptions`.
+   * rejected with an `OktopostArgumentError` before anything is sent. `signal` and `timeout` apply
+   * as in `CallOptions`.
    */
   async request<T>(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<T> {
     const { query, body } = options ?? {};
@@ -172,12 +173,12 @@ export class BaseHttpClient {
   ): Promise<ApiResponse<B>> {
     const { query, body } = content;
     if (!path.startsWith('/')) {
-      throw new OktopostError(
+      throw new OktopostArgumentError(
         `Cannot send ${method} ${path}: the path must start with /, since it is appended to baseUrl`,
       );
     }
     if (body && method === 'GET') {
-      throw new OktopostError(
+      throw new OktopostArgumentError(
         `A GET cannot carry a body: send the parameters of GET ${path} as query`,
       );
     }
@@ -355,8 +356,8 @@ function abortError(
 }
 
 /**
- * `value` as JSON text, for a parameter the API reads with `json_decode`. Throws an `OktopostError`
- * naming the parameter before anything is sent, by the rule of the form encoder, for a string or
+ * `value` as JSON text, for a parameter the API reads with `json_decode`. Throws an
+ * `OktopostArgumentError` naming the parameter, by the rule of the form encoder, for a string or
  * key with a lone surrogate (`JSON.stringify` writes it as `\udXXX`, which `json_decode` rejects, so
  * the API reads the whole parameter as `null`), a number that is not finite (written as `null`), a
  * function or symbol (left out), and an object other than an array, a plain object or one with
@@ -386,11 +387,11 @@ export function encodeJson(value: unknown, path: string, request: string): strin
   try {
     return JSON.stringify(value, checked);
   } catch (error) {
-    if (error instanceof OktopostError) {
+    if (error instanceof OktopostArgumentError) {
       throw error;
     }
     const reason = error instanceof Error ? error.message : String(error);
-    throw new OktopostError(`Cannot send ${path} of ${request} as JSON: ${reason}`, undefined, {
+    throw new OktopostArgumentError(`Cannot send ${path} of ${request} as JSON: ${reason}`, {
       cause: error,
     });
   }
@@ -404,7 +405,8 @@ function encodeForm(body: object, request: string): string {
 
 /**
  * Appends `params` in the API's bracket notation (`ids[]=a`, `users[0][email]=b`), skipping `null`
- * and `undefined`. Throws an `OktopostError` naming the parameter for a value it cannot send.
+ * and `undefined`. Throws an `OktopostArgumentError` naming the parameter for a value it cannot
+ * send.
  */
 function appendParams(target: URLSearchParams, params: object, request: string): void {
   const append = (key: string, value: unknown, path: string): void => {
@@ -485,9 +487,9 @@ function isSendableScalar(value: unknown): boolean {
   );
 }
 
-function unsendableError(path: string, request: string, value: unknown): OktopostError {
+function unsendableError(path: string, request: string, value: unknown): OktopostArgumentError {
   if (typeof value === 'string') {
-    return new OktopostError(
+    return new OktopostArgumentError(
       `Cannot send ${path} of ${request}, which is ${describeValue(value)}, a string with a lone ` +
         'surrogate: pass well-formed Unicode',
     );
@@ -497,7 +499,7 @@ function unsendableError(path: string, request: string, value: unknown): Oktopos
     : typeof value === 'number'
       ? 'pass a finite number'
       : 'pass a string, a finite number, a bigint, a boolean, or an array or plain object of those';
-  return new OktopostError(
+  return new OktopostArgumentError(
     `Cannot send ${path} of ${request}, which is ${describeValue(value)}: ${remedy}`,
   );
 }

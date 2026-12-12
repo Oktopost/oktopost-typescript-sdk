@@ -5,7 +5,7 @@
 // type: a field the type lacks, a required field the API leaves out, or a value outside a union
 // fails the typecheck.
 import { expectTypeOf } from 'vitest';
-import type { Lead, LeadActivity } from '../../src/types/leads.js';
+import type { Lead, LeadActivity, LeadRemoteLink } from '../../src/types/leads.js';
 
 // Leads
 // A lead without a name or a linked record (OutboundLead.php:35-50, LeadController.php:77-126)
@@ -30,13 +30,14 @@ import type { Lead, LeadActivity } from '../../src/types/leads.js';
     // ProfileProperty.php:206 may leave the URL out.
     Profiles: [{ Network: 'LinkedIn', Url: null }],
   };
-  // RemoteDataLoader.php:108-128,206-213: the integration id is null once it is gone.
+  // RemoteDataLoader.php:108-145 may find no identifier; LeadController.php:104-115 sends no link
+  // without an integration.
   const linked: Lead = {
     ...anonymous,
     Status: 'linked',
     RemoteLeads: [
       {
-        IntegrationID: null,
+        IntegrationID: '014000000000001',
         RemoteIdentifier: null,
         LinkedLeadId: '00Q000000000001',
         IntegrationType: 'salesforce',
@@ -44,6 +45,7 @@ import type { Lead, LeadActivity } from '../../src/types/leads.js';
     ],
   };
 
+  expectTypeOf<LeadRemoteLink['IntegrationID']>().toEqualTypeOf<string>();
   void [anonymous, linked];
 }
 

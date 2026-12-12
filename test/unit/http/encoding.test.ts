@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm';
 import { BaseHttpClient } from '../../../src/http/base-client.js';
-import { OktopostError } from '../../../src/http/errors.js';
+import { OktopostArgumentError } from '../../../src/http/errors.js';
 import {
   CalendarCustomEventsResource,
   CalendarResource,
@@ -161,7 +161,7 @@ describe('a value the encoder cannot send', () => {
       startDateTime: new Date('2026-12-08T10:00:00Z') as unknown as number,
     });
 
-    await expect(sent).rejects.toThrow(OktopostError);
+    await expect(sent).rejects.toThrow(OktopostArgumentError);
     await expect(sent).rejects.toThrow(
       "Cannot send params.startDateTime of POST /post, which is a Date: pass the date string or Unix time the parameter's type names",
     );
@@ -254,7 +254,7 @@ describe('a value the encoder cannot send', () => {
 
       await vi.advanceTimersByTimeAsync(0);
 
-      expect(error).toBeInstanceOf(OktopostError);
+      expect(error).toBeInstanceOf(OktopostArgumentError);
       expect(fetch).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(1_000);
       await Promise.all(queued);
@@ -311,7 +311,7 @@ describe('a value the encoder cannot send', () => {
           filters: { campaigns: [value as never] },
         }),
       ).rejects.toMatchObject({
-        name: 'OktopostError',
+        name: 'OktopostArgumentError',
         message: `Cannot send params.filters.campaigns[0] of POST /calendar, which is ${kind}: ${sendable}`,
       });
       await expect(
@@ -319,7 +319,7 @@ describe('a value the encoder cannot send', () => {
           data: { campaign: value },
         }),
       ).rejects.toMatchObject({
-        name: 'OktopostError',
+        name: 'OktopostArgumentError',
         message: `Cannot send payload.data.campaign of POST /integration-action, which is ${kind}: ${sendable}`,
       });
       expect(fetch).not.toHaveBeenCalled();
@@ -370,7 +370,7 @@ describe('a string with a lone surrogate', () => {
       customFields: { '0CF000000000001': ['0CO000000000001', '\udc00'] },
     });
 
-    await expect(sent).rejects.toThrow(OktopostError);
+    await expect(sent).rejects.toThrow(OktopostArgumentError);
     await expect(sent).rejects.toThrow(
       `Cannot send params.customFields.0CF000000000001[1] of GET /advocate, which is "\\udc00", ${malformed}`,
     );

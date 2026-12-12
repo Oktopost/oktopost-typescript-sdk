@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import { unwrap } from '../../http/unwrap.js';
+import { unwrap, unwrapList } from '../../http/unwrap.js';
 import type { WebhookEventSample } from '../../types/events.js';
 
 /** The events a new webhook may subscribe to, and a sample payload of each. */
@@ -11,13 +11,13 @@ export class WebhookEventsResource extends BaseResource {
    * deprecated ones.
    */
   async list(options?: CallOptions): Promise<string[]> {
-    return this.field<{ Events: string[] }>(
+    const response = await this.send<{ Events: string[] }>(
       'GET',
       path`/webhook/events`,
-      'Events',
       undefined,
       options,
     );
+    return unwrapList(response, 'Events');
   }
 
   /**

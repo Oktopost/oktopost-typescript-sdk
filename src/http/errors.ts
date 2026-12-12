@@ -347,6 +347,14 @@ export function systemErrorCode(fetchError: unknown): string | undefined {
   );
 }
 
+// Node.js and undici codes for a connection that was never opened, so the request was not sent.
+const CONNECTION_NOT_OPENED_CODES = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
 /**
  * No response arrived: `fetch` rejected before the response headers, other than on `timeout`.
  * For example a refused or reset connection, a DNS or TLS failure, or an error thrown by a custom
@@ -358,11 +366,32 @@ export class OktopostConnectionError extends OktopostError {
    * `ENOTFOUND` or `UND_ERR_SOCKET`; undefined when there is none.
    */
   readonly code?: string;
+  /**
+   * `true` when the `code` says the connection was never opened: the request did not leave, so it
+   * cannot have run. `false` for every other failure, an unknown one included: a POST, PUT or
+   * DELETE may have saved its write. This is about the last attempt; with
+   * `retryWritesOnServerError`, a write that an earlier attempt sent may have been saved.
+   */
+  readonly requestNotSent: boolean;
 
   constructor(message: string, options: { cause?: unknown } = {}) {
     super(message, undefined, options);
     this.name = 'OktopostConnectionError';
     this.code = systemErrorCode(options.cause);
+    this.requestNotSent = this.code !== undefined && CONNECTION_NOT_OPENED_CODES.has(this.code);
+  }
+}
+
+/**
+ * The SDK refused an argument of the call, such as an empty id, a `Date` as a parameter or a path
+ * without its leading `/`. Nothing was sent, so a POST, PUT or DELETE did not run. `message` names
+ * the argument. `cause` is set when `JSON.stringify` threw on a value the SDK sends as JSON. An
+ * invalid `timeout` or `signal` of a call throws `OktopostConfigError` instead.
+ */
+export class OktopostArgumentError extends OktopostError {
+  constructor(message: string, options: { cause?: unknown } = {}) {
+    super(message, undefined, options);
+    this.name = 'OktopostArgumentError';
   }
 }
 

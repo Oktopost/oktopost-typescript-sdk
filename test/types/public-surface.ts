@@ -7,6 +7,9 @@ import { expectTypeOf } from 'vitest';
 import * as oktopost from '../../src/index.js';
 import {
   Oktopost,
+  OktopostArgumentError,
+  OktopostConnectionError,
+  OktopostError,
   type BaseHttpClient,
   type CampaignOrder,
   type CampaignsResource,
@@ -52,4 +55,20 @@ import {
   const http = client.httpClient;
 
   void [media, http];
+}
+
+{
+  const describeFailure = (err: OktopostError) => {
+    if (err instanceof OktopostArgumentError) {
+      expectTypeOf(err).toExtend<OktopostError>();
+    } else if (err instanceof OktopostConnectionError) {
+      expectTypeOf(err.requestNotSent).toEqualTypeOf<boolean>();
+      // @ts-expect-error - the client sets it
+      err.requestNotSent = true;
+    } else {
+      expectTypeOf(err).toEqualTypeOf<OktopostError>();
+    }
+  };
+
+  void describeFailure;
 }

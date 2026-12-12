@@ -5,6 +5,7 @@ import { BaseHttpClient } from '../../../src/http/base-client.js';
 import { version } from '../../../package.json';
 import {
   OktopostError,
+  OktopostArgumentError,
   OktopostAuthError,
   OktopostPermissionError,
   OktopostNotFoundError,
@@ -230,7 +231,7 @@ describe('BaseHttpClient', () => {
 
     const sent = client.request('GET', '/campaign', { body: { status: 'active' } });
 
-    await expect(sent).rejects.toThrow(OktopostError);
+    await expect(sent).rejects.toThrow(OktopostArgumentError);
     await expect(sent).rejects.toThrow(
       'A GET cannot carry a body: send the parameters of GET /campaign as query',
     );
@@ -258,7 +259,7 @@ describe('BaseHttpClient', () => {
 
       const sent = call(client);
 
-      await expect(sent).rejects.toThrow(OktopostError);
+      await expect(sent).rejects.toThrow(OktopostArgumentError);
       await expect(sent).rejects.toThrow(
         `Cannot send ${request}: the path must start with /, since it is appended to baseUrl`,
       );

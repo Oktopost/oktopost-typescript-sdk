@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { OktopostError } from '../../../../src/http/errors.js';
+import { OktopostArgumentError } from '../../../../src/http/errors.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 import { upload } from '../../../fixtures/media/uploads.js';
 
@@ -220,7 +220,7 @@ describe('media.uploads.list source', () => {
       .catch((e: unknown) => e);
 
     for (const rejected of [error, fromListAll]) {
-      expect(rejected).toBeInstanceOf(OktopostError);
+      expect(rejected).toBeInstanceOf(OktopostArgumentError);
       expect(rejected).toMatchObject({
         message: expect.stringMatching(
           /^Cannot send params\.source of GET \/upload, which is .*, a string with a lone surrogate/,

@@ -53,6 +53,37 @@ describe('a request that got no response', () => {
     });
   });
 
+  const withCause = (code: string) =>
+    new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) });
+
+  it.each([
+    ['ECONNREFUSED', withCause('ECONNREFUSED'), true],
+    ['ENOTFOUND', withCause('ENOTFOUND'), true],
+    ['EAI_AGAIN', withCause('EAI_AGAIN'), true],
+    ['UND_ERR_CONNECT_TIMEOUT', withCause('UND_ERR_CONNECT_TIMEOUT'), true],
+    [
+      'ECONNREFUSED on the error itself',
+      Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+      true,
+    ],
+    ['ECONNRESET', withCause('ECONNRESET'), false],
+    ['UND_ERR_SOCKET', withCause('UND_ERR_SOCKET'), false],
+    ['a code the SDK does not know', withCause('ERR_PROXY_TUNNEL'), false],
+    ['no code', new TypeError('fetch failed'), false],
+  ])(
+    'after %s, requestNotSent says whether the write left, and only one that did not is resent',
+    async (_cause, thrown, requestNotSent) => {
+      vi.useFakeTimers();
+      const api = createFakeApi([thrown, thrown], { maxRetries: 1 });
+
+      const outcome = api.client.publishing.tags.delete('0AF000000000001').catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(await outcome).toMatchObject({ name: 'OktopostConnectionError', requestNotSent });
+      expect(api.requests).toHaveLength(requestNotSent ? 2 : 1);
+    },
+  );
+
   it('resends a POST once the real fetch finds the port closed', async () => {
     const port = await closedPort();
     let refused = 0;
@@ -87,7 +118,7 @@ describe('a request that got no response', () => {
     const error = await outcome;
 
     expect(error).toBeInstanceOf(OktopostConnectionError);
-    expect(error).toMatchObject({ code: 'ECONNREFUSED' });
+    expect(error).toMatchObject({ code: 'ECONNREFUSED', requestNotSent: true });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(['POST', 'POST']);
   });

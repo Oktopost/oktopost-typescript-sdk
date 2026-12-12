@@ -1,4 +1,4 @@
-import { OktopostApiError, OktopostError } from '../../../../src/http/errors.js';
+import { OktopostApiError, OktopostArgumentError } from '../../../../src/http/errors.js';
 import { createFakeApi, form } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
@@ -231,11 +231,13 @@ describe('account.integrations.executeAction at the fetch boundary', () => {
       .executeAction('', 'lead.create', { data: { LastName: 'Lovelace' } })
       .catch((e: unknown) => e);
 
-    expect(notJson).toBeInstanceOf(OktopostError);
-    expect((notJson as Error).message).toMatch(
-      /^Cannot send payload of POST \/integration-action as JSON: /,
-    );
+    expect(notJson).toBeInstanceOf(OktopostArgumentError);
+    expect(notJson).toMatchObject({
+      message: expect.stringMatching(/^Cannot send payload of POST \/integration-action as JSON: /),
+      cause: expect.any(TypeError),
+    });
     expect(noId).toMatchObject({
+      name: 'OktopostArgumentError',
       message:
         'Cannot send id of POST /integration-action: the value is an empty string: pass a non-empty string, a finite number or a bigint',
     });

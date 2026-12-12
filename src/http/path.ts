@@ -1,5 +1,5 @@
 import { describeValue } from './describe-value.js';
-import { OktopostError } from './errors.js';
+import { OktopostArgumentError } from './errors.js';
 
 export const LONE_SURROGATE = /\p{Surrogate}/u;
 
@@ -42,6 +42,6 @@ function segment(value: unknown, strings: TemplateStringsArray): string {
   return encodeURIComponent(String(requireId(value, action)));
 }
 
-function idError(action: string, problem: string): OktopostError {
-  return new OktopostError(`Cannot ${action}: the value is ${problem}`);
+function idError(action: string, problem: string): OktopostArgumentError {
+  return new OktopostArgumentError(`Cannot ${action}: the value is ${problem}`);
 }

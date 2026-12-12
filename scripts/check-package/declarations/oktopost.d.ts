@@ -1598,7 +1598,7 @@ interface LeadProfile {
   Url: string | null;
 }
 interface LeadRemoteLink {
-  IntegrationID: string | null;
+  IntegrationID: string;
   RemoteIdentifier: string | null;
   LinkedLeadId: string;
   IntegrationType: string;
@@ -1895,6 +1895,14 @@ interface OktopostApiErrorOptions extends OktopostErrorOptions {
   messages?: string[];
 }
 type OktopostApiErrors = Record<string, string | string[] | Record<string, string>> | string[];
+declare class OktopostArgumentError extends OktopostError {
+  constructor(
+    message: string,
+    options?: {
+      cause?: unknown;
+    },
+  );
+}
 declare class OktopostAuthError extends OktopostApiError {
   constructor(message?: string, options?: OktopostApiErrorOptions);
 }
@@ -1917,6 +1925,7 @@ declare class OktopostConfigError extends OktopostError {
 }
 declare class OktopostConnectionError extends OktopostError {
   readonly code?: string;
+  readonly requestNotSent: boolean;
   constructor(
     message: string,
     options?: {
@@ -2400,7 +2409,7 @@ interface Stream {
   Network: string;
   Type: string;
   StreamTabId: string | null;
-  CredentialId: string;
+  CredentialId: string | null;
   Position: number;
 }
 interface StreamListParams {
@@ -3212,6 +3221,7 @@ export {
   OktopostApiError,
   type OktopostApiErrorOptions,
   type OktopostApiErrors,
+  OktopostArgumentError,
   OktopostAuthError,
   type OktopostConfig,
   OktopostConfigError,

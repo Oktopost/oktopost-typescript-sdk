@@ -15,6 +15,15 @@ describe('events.webhookEvents at the fetch boundary', () => {
     expect(result).toEqual(events);
   });
 
+  it('list throws when Events is not a list', async () => {
+    const api = createFakeApi([{ Result: true, Events: { 1: 'postSent' } }]);
+
+    await expect(api.client.events.webhookEvents.list()).rejects.toMatchObject({
+      name: 'OktopostError',
+      message: "The response from GET /webhook/events (status 200) has no list in 'Events'",
+    });
+  });
+
   it('get returns the event and its sample payload', async () => {
     // WebhookEventController.php:50-66; the click sample is one payload object, trimmed here
     // (WebhookEventSampleCatalog.php:324-353).

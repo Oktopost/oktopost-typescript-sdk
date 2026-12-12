@@ -1,7 +1,6 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 import { id } from '../../../helpers/id.js';
-import { OktopostError } from '../../../../src/http/errors.js';
 import type { LeadActivity, LeadActivityListResponse } from '../../../../src/types/leads.js';
 
 const API = 'https://api.oktopost.com/v2/lead-activity';
@@ -114,11 +113,12 @@ describe('leads.activities at the fetch boundary', () => {
 
     const error = await iterate().catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(OktopostError);
-    expect((error as OktopostError).message).toBe(
-      'GET /lead-activity did not apply next: the page after activities dated 2026-12-01 11:59:10 ' +
+    expect(error).toMatchObject({
+      name: 'OktopostError',
+      message:
+        'GET /lead-activity did not apply next: the page after activities dated 2026-12-01 11:59:10 ' +
         'starts at 2026-12-01 12:00:00, so the API started the list over',
-    );
+    });
     expect(api.requests).toHaveLength(2);
     expect(collected).toEqual(firstPage);
   });
