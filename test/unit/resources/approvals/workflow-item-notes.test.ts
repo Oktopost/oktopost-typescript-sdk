@@ -5,7 +5,6 @@ import { id } from '../../../helpers/id.js';
 
 const API = 'https://api.oktopost.com/v2';
 
-// Mapper::getArrayFor($note) of a workflow note (WorkflowItemNoteController.php:93,121).
 function note(n: number) {
   return {
     Id: id('0nt', n),
@@ -22,7 +21,6 @@ function note(n: number) {
 
 describe('approvals.workflowItemNotes.create at the fetch boundary', () => {
   it('resolves to the note the API created', async () => {
-    // WorkflowItemNoteController.php:100-122 answers ['Notes' => [Mapper::getArrayFor($note)]].
     const created = note(2);
     const api = createFakeApi([{ Result: true, Notes: [created] }]);
 
@@ -45,8 +43,7 @@ describe('approvals.workflowItemNotes.create at the fetch boundary', () => {
 
 describe('approvals.workflowItemNotes.list at the fetch boundary', () => {
   it('an item without notes has no authors, as an empty map', async () => {
-    // WorkflowItemNoteController.php:87 starts from ['Authors' => [], 'Notes' => []] and fills them
-    // only when there are notes, so PHP's empty array arrives as [].
+    // The API sends an empty map as a list.
     const api = createFakeApi([{ Result: true, Authors: [], Notes: [] }]);
 
     const result = await api.client.approvals.workflowItemNotes.list('004000000000001');
@@ -58,7 +55,6 @@ describe('approvals.workflowItemNotes.list at the fetch boundary', () => {
   });
 
   it('keeps the authors of an item with notes, keyed by user id', async () => {
-    // getNotesAuthors keys User::getMinimumData() by user id (WorkflowItemNoteController.php:57-70).
     const author = {
       Id: '00A000000000001',
       Name: 'Ann Lee',

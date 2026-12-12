@@ -3,8 +3,6 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('advocacy.boardMessages', () => {
   it('create posts the pin dates, the important flag and the topics, and resolves to undefined', async () => {
-    // BoardMessageController::postAction reads startDate, expireDate, important and topicIds from
-    // the form body and answers success() (BoardMessageController.php:42-80).
     const api = createFakeApi([{ Result: true }]);
 
     const result = await api.client.advocacy.boardMessages.create({

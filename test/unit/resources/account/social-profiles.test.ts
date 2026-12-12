@@ -6,7 +6,6 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 const API = 'https://api.oktopost.com/v2';
 const ID = '003000000000001';
 
-// QueryCredentials.php:34-44 selects these columns for a list row.
 const row = {
   Id: ID,
   Created: '2026-11-01 09:00:00',
@@ -19,10 +18,6 @@ const row = {
   NativePostsEnabled: 0,
 };
 
-// CredentialController::map (CredentialController.php:26-42): CredentialMapper::map
-// (CredentialMapper.php:12-26), with the teams the API user sees (OktoRestController.php:334-353).
-// IsNativeEnabled is a bool field, which BaseObject::__set stores as 0 or 1 (Credential.php:259,
-// BaseObject.php:711-714).
 const credential = {
   ...row,
   NetworkAccountId: '2414183',
@@ -31,7 +26,6 @@ const credential = {
 
 describe('account.socialProfiles at the fetch boundary', () => {
   it('get sends GET /credential/:id and resolves to the Credential', async () => {
-    // CredentialController.php:101-106.
     const api = createFakeApi([{ Result: true, Credential: credential }]);
 
     const result = await api.client.account.socialProfiles.get(ID);
@@ -50,7 +44,6 @@ describe('account.socialProfiles at the fetch boundary', () => {
       '/credential?network=LinkedIn&includeInvalid=1',
     ],
   ])('list with %s sends its query and resolves to the page', async (_, params, path) => {
-    // CredentialController.php:44-60,87-99 answers JsonResponse::query().
     const api = createFakeApi([{ Result: true, Items: [row], Total: 1 }]);
 
     const page = await api.client.account.socialProfiles.list(params);
@@ -60,8 +53,6 @@ describe('account.socialProfiles at the fetch boundary', () => {
   });
 
   it('list asks for IsAdvocateAttached and returns it on each profile', async () => {
-    // CredentialController.php:88-99 reads the flag with (bool), so it is sent as 1; with it,
-    // QueryCredentials::loadAllData (:90-116) adds IsAdvocateAttached as a boolean to each row.
     const items = [
       { ...row, IsAdvocateAttached: true },
       { ...row, Id: '003000000000002', IsAdvocateAttached: false },
@@ -78,8 +69,6 @@ describe('account.socialProfiles at the fetch boundary', () => {
   });
 
   it('update posts the display name to /credential/:id and resolves to the Credential', async () => {
-    // A POST to /credential/:id reaches putAction (Zend/Rest/Route.php:209-212,
-    // CredentialController.php:108-129), which reads displayName and nativePostsEnabled.
     const updated = { ...credential, DisplayName: 'Oktopost EMEA', NativePostsEnabled: 1 };
     const api = createFakeApi([{ Result: true, Credential: updated }]);
 
@@ -99,8 +88,6 @@ describe('account.socialProfiles at the fetch boundary', () => {
   });
 
   it('delete sends DELETE /credential/:id and resolves to the Credential as the API left it', async () => {
-    // CredentialController.php:131-145; Credential::setDeleteFlags turns native posts off and
-    // marks the profile deleted (Credential.php:144-176).
     const deleted = { ...credential, Status: 'deleted', NativePostsEnabled: 0 };
     const api = createFakeApi([{ Result: true, Credential: deleted }]);
 
@@ -120,7 +107,7 @@ describe('account.socialProfiles at the fetch boundary', () => {
       '?_page=0&_count=50',
     ],
     [
-      // CredentialTargetingPresetController.php:52-53 takes any _count from 1 to 100.
+      // The API takes any _count from 1 to 100 here.
       'a page size outside the usual 25, 50 and 100',
       (c: Oktopost) => c.account.socialProfiles.listTargetingPresets(ID, { _count: 10 }),
       '?_count=10',
@@ -128,7 +115,6 @@ describe('account.socialProfiles at the fetch boundary', () => {
   ])(
     'listTargetingPresets with %s sends GET /credential/:id/targeting-presets and resolves to the page',
     async (_, call, query) => {
-      // CredentialTargetingPresetController.php:38-68.
       const api = createFakeApi([{ Result: true, Items: [targetingPreset(1)], Total: 1 }]);
 
       const page = await call(api.client);

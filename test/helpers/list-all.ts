@@ -14,13 +14,12 @@ export interface PagedList {
   url: string;
   pageSize?: number;
   row: (index: number) => Row;
-  /** How the endpoint wraps a page, when it is not JsonResponse::query(). */
+  /** How the endpoint wraps a page, when it is not Items with a Total. */
   page?: (rows: Row[], total: number) => object;
   /** The item the SDK yields for a row, when it is not the row as sent. */
   item?: (row: Row) => Row;
 }
 
-// JsonResponse::query() (library/Oktopost/Web/JsonResponse.php:240-256).
 const itemsAndTotal = (rows: Row[], total: number) => ({ Result: true, Items: rows, Total: total });
 
 export function describeListAll(lists: PagedList[]): void {

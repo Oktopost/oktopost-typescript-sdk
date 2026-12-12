@@ -67,7 +67,6 @@ describe('OktopostApiError', () => {
     });
 
     it('uses default message for a failure without errors', () => {
-      // JsonResponse::failSilently() (library/Oktopost/Web/JsonResponse.php:159-162).
       const error = errorFromResponse({
         request: 'GET /me',
         statusCode: 400,
@@ -77,8 +76,6 @@ describe('OktopostApiError', () => {
     });
 
     it('uses default message for an empty Errors list', () => {
-      // ErrorController (api/modules/default/controllers/ErrorController.php:40-43) after an
-      // exception that added no error.
       const error = errorFromResponse({
         request: 'GET /me',
         statusCode: 500,
@@ -88,7 +85,6 @@ describe('OktopostApiError', () => {
     });
 
     it('creates a plan OktopostRateLimitError for a body carrying Errors.API.RateLimit', () => {
-      // OktoRestController::validateApiLimit (OktoRestController.php:180-192) answers 400.
       const error = errorFromResponse({
         request: 'GET /me',
         statusCode: 400,

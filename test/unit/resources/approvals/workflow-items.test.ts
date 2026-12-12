@@ -18,9 +18,6 @@ describe('workflowItems.create at the fetch boundary', () => {
   ] as const)(
     'posts the entity and the workflow and resolves to the Data for %s',
     async (_entity, entityId, named) => {
-      // WorkflowItemController::postAction reads entityId and workflowId, adds a post by its id
-      // prefix and anything else as a message, and answers json('Data', WorkflowItemMapper::map())
-      // (WorkflowItemController.php:185-219).
       const created = workflowItem(1, named);
       const api = createFakeApi([{ Result: true, Data: created }]);
 
@@ -41,8 +38,6 @@ describe('workflowItems.create at the fetch boundary', () => {
   );
 });
 
-// WorkflowItemController.php:167-182 answers response(['Total', 'Items']), to which response() adds
-// Result; WorkflowItemMapper.php:14-33 maps each item, with MessageId for a message item.
 function item(n: number) {
   return workflowItem(n, { MessageId: id('005', n) });
 }
@@ -69,8 +64,6 @@ describe('workflowItems.list at the fetch boundary', () => {
   });
 
   it('returns the authors and steps it is asked for, by their id', async () => {
-    // getAuthors sends User::getMinimumData() (WorkflowItemController.php:111-126, User.php:1132-1142);
-    // getSteps maps each step like workflowSteps.list (WorkflowItemController.php:79-86).
     const listed = item(1);
     const author: WorkflowItemAuthor = {
       Id: listed.CreatedBy,
@@ -93,7 +86,7 @@ describe('workflowItems.list at the fetch boundary', () => {
     expect(result).toEqual(sent);
   });
 
-  it('rejects page and count, which the API never reads (WorkflowItemController.php:142-143)', () => {
+  it('rejects page and count, which the API never reads', () => {
     // @ts-expect-error - the API reads _page
     const page: WorkflowItemListParams = { page: 1 };
     // @ts-expect-error - the API reads _count
@@ -105,8 +98,6 @@ describe('workflowItems.list at the fetch boundary', () => {
 
 describe('workflowItems.approve at the fetch boundary', () => {
   it('sends the note and the step with isApprove=1 and resolves to the Data', async () => {
-    // WorkflowItemController::putAction reads isApprove, stepId and the note (getNote) and answers
-    // json('Data', WorkflowItemMapper::map()) (WorkflowItemController.php:253-315).
     const approved = {
       ...workflowItem(1, { MessageId: '005000000000001' }),
       StepId: workflowStep(2).Id,
@@ -129,9 +120,7 @@ describe('workflowItems.approve at the fetch boundary', () => {
   });
 
   it('resolves to undefined when the API answers an approval with no item', async () => {
-    // Completing a post item: processSingleItem returns null and loadItemByEntityId finds no row,
-    // because ItemQuery.php:470 keys the post's row by its MessageId, so putAction ends in
-    // success() (WorkflowItemController.php:304-312).
+    // The API sends no item for a post that no longer waits for the API user's approval.
     const api = createFakeApi([{ Result: true }]);
 
     const result = await api.client.approvals.workflowItems.approve('004000000000001');
@@ -147,9 +136,7 @@ describe('workflowItems.approve at the fetch boundary', () => {
     expectTypeOf(result).toEqualTypeOf<WorkflowItem | undefined>();
   });
 
-  it('resolves to the item the API maps, with the one id it names', async () => {
-    // WorkflowItemController.php:314 with WorkflowItemMapper.php:14-33: a post item carries PostId
-    // and no MessageId, without the history fields.
+  it('resolves to the item, with the one id it names', async () => {
     const approved = {
       ...workflowItem(1, { PostId: '004000000000001' }),
       StepId: workflowStep(2).Id,
@@ -167,7 +154,6 @@ describe('workflowItems.approve at the fetch boundary', () => {
 
 describe('workflowItems.reject at the fetch boundary', () => {
   it('sends isApprove=0 and resolves to the Data', async () => {
-    // WorkflowItemController.php:285-289 rejects when isApprove is false; :314 answers the item.
     const rejected = { ...workflowItem(1, { MessageId: '005000000000001' }), Status: 'rejected' };
     const api = createFakeApi([{ Result: true, Data: rejected }]);
 
@@ -186,10 +172,7 @@ describe('workflowItems.reject at the fetch boundary', () => {
   });
 
   it('resolves to undefined when the API answers a rejection with no item', async () => {
-    // Rejecting a post item back to a step the user does not approve: rejectItems keeps only
-    // items on a step the user approves (Reject.php:132-142), so processSingleItem returns null
-    // (:183-217), loadItemByEntityId misses the post's row (ItemQuery.php:470) and putAction ends
-    // in success() (WorkflowItemController.php:304-312).
+    // The API sends no item for a post that no longer waits for the API user's approval.
     const api = createFakeApi([{ Result: true }]);
 
     const result = await api.client.approvals.workflowItems.reject('004000000000001', {
@@ -209,7 +192,7 @@ describe('workflowItems.reject at the fetch boundary', () => {
 });
 
 describe('WorkflowItem', () => {
-  it('names a post, a message or a story by exactly one id (WorkflowItemMapper.php:22-33)', () => {
+  it('names a post, a message or a story by exactly one id', () => {
     const base = {
       Id: 'cwi000000000001',
       CreatedBy: '00A000000000001',
@@ -219,16 +202,14 @@ describe('WorkflowItem', () => {
     };
     const post: WorkflowItem = { ...base, PostId: '004000000000001' };
     const story: WorkflowItem = { ...base, StoryId: '0AS000000000001' };
-    // @ts-expect-error - the mapper sends only PostId for a post item
+    // @ts-expect-error - a post item has only PostId
     const both: WorkflowItem = { ...base, PostId: '004000000000001', MessageId: '005000000000001' };
 
     void [post, story, both];
   });
 
-  it('carries the last approver and the history only from list (WorkflowItemMapper.php:35-65)', () => {
-    // WorkflowItemController.php:88-111,169: History by step id, each action ApprovalHistory
-    // (ApprovalHistory.php:24-27). HistoryPath.php:38-55 cuts it at the last add or remove, so only
-    // approvals and rejections remain.
+  it('carries the last approver and the history only from list', () => {
+    // History is keyed by step id.
     const row: WorkflowItem = {
       Id: 'cwi000000000001',
       CreatedBy: '00A000000000001',
@@ -255,7 +236,7 @@ describe('WorkflowItem', () => {
       },
     };
 
-    // @ts-expect-error - the cut leaves no add or remove in the history
+    // @ts-expect-error - the history has only approvals and rejections
     const added: WorkflowApprovalAction['State'] = 'item-added';
 
     void [row, added];

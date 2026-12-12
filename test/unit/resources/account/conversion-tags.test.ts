@@ -3,8 +3,6 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
 
-// QueryConversionTags.php:46-51 selects these columns, and loadData (:86-91) adds the
-// conversions of the last 7 days.
 const tag = {
   Id: '029000000000001',
   Tag: 'signup',
@@ -14,8 +12,7 @@ const tag = {
 };
 
 describe('account.conversionTags at the fetch boundary', () => {
-  it('list sends GET /conversion-tag and resolves to the page JsonResponse::query() answers', async () => {
-    // ConversionTagController.php:12-18.
+  it('list sends GET /conversion-tag and resolves to the page', async () => {
     const api = createFakeApi([{ Result: true, Items: [tag], Total: 1 }]);
 
     const page = await api.client.account.conversionTags.list();

@@ -13,7 +13,6 @@ import { version } from '../../../package.json';
 const TRACE_ID = 'r7Kq2xPa';
 const TAG_ID = '0AF000000000001';
 
-// OktoRestController::basicInit sends X-Trace-ID on every response (OktoRestController.php:94).
 function apiResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -21,24 +20,18 @@ function apiResponse(status: number, body: unknown): Response {
   });
 }
 
-// Auth::validateUserAccount (common/controllers/helpers/Auth.php:74-89), answered by throwError401
-// (OktoRestController.php:152-155,279-282) through JsonResponse::fail().
 const NOT_SIGNED_IN = {
   Result: false,
   Errors: { Auth: { NotFound: 'Could not find user or account' } },
   Codes: { Auth: { NotFound: -1 } },
 };
 
-// TagController::getTag (api/modules/v2/controllers/TagController.php:37-51) for an unknown id:
-// throwError404 (OktoRestController.php:294-301) through JsonResponse::fail().
 const TAG_NOT_FOUND = {
   Result: false,
   Errors: { API: { Error: 'The page you are looking for was not found' } },
   Codes: { API: { Error: -1 } },
 };
 
-// TagController::getAction (TagController.php:72-76) through json('Tag', ...), with the fields of
-// Oktopost\Objects\Tag\Tag (library/Oktopost/Objects/Tag/Tag.php:24-31).
 const TAG = {
   Result: true,
   Tag: {
@@ -51,16 +44,12 @@ const TAG = {
   },
 };
 
-// OktoRestController::validateApiLimit (OktoRestController.php:180-192) answers the plan limit 400
-// through JsonResponse::fail() (JsonResponse.php:68-74,175-185).
 const PLAN_LIMIT = {
   Result: false,
   Errors: { API: { RateLimit: 'Rate limit exceeded' } },
   Codes: { API: { RateLimit: -1 } },
 };
 
-// ErrorController (api/modules/default/controllers/ErrorController.php:24-25,40-43) answers an
-// uncaught exception with a 500 and the errors added so far.
 const SERVER_ERROR = { Result: false, Errors: [] };
 
 const BAD_GATEWAY_PAGE = '<html><body><h1>502 Bad Gateway</h1></body></html>';
@@ -104,7 +93,6 @@ describe('onResponse', () => {
     ['a 404', () => apiResponse(404, TAG_NOT_FOUND), TAG_NOT_FOUND, OktopostNotFoundError],
     [
       'a 429 with a plain-text body',
-      // The account block of OktoRestController::init (OktoRestController.php:410-419).
       () => new Response('Too Many Requests', { status: 429, headers: { 'X-Trace-ID': TRACE_ID } }),
       'Too Many Requests',
       OktopostRateLimitError,
@@ -237,7 +225,6 @@ it('an error status whose body cannot be read reaches no hook, and the call thro
 });
 
 it('a 403 that onResponse rejects fails the call with OktopostHookError', async () => {
-  // PostController::validatePublishingLicense (PostController.php:739-745) through throwError403.
   const license = {
     Result: false,
     Errors: { Post: { License: 'Your license does not include Publishing' } },
@@ -285,8 +272,6 @@ describe('onResponse gets its own copy of the body', () => {
   });
 
   it('so a hook cannot change the error of a 400', async () => {
-    // MediaController::assertValidFolder (api/modules/v2/controllers/MediaController.php:38-49)
-    // adds the error and answers throwError400 (OktoRestController.php:269-277).
     const invalidFolder = {
       Result: false,
       Errors: { Media: { Folder: 'Invalid folderId' } },
@@ -310,8 +295,6 @@ describe('onResponse gets its own copy of the body', () => {
   });
 
   it('so a hook cannot turn a 200 with Result false into a success', async () => {
-    // MediaController::deleteAction (MediaController.php:166-171) answers a failed delete through
-    // returnIfSuccess, which keeps the status 200 (common/controllers/helpers/JsonResponse.php:97-104).
     const failedDelete = { Result: false, Errors: [], Codes: [] };
     const client = clientWhoseHookEdits(apiResponse(200, failedDelete), (body) => {
       body.Result = true;

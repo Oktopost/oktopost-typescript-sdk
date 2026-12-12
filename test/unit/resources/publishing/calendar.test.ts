@@ -5,11 +5,7 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 const API = 'https://api.oktopost.com/v2';
 
 describe('calendar.customEvents.list', () => {
-  // CustomCalendarEventsController.php:248 answers Items => Narrow::toArray($events): the events keyed
-  // by ID in the query's order (CustomEventsModule.php:303-313), with empty fields such as
-  // Description '' and Campaigns [] dropped. Each campaign is Campaign::getRelevantFields()
-  // (library/Oktopost/Campaign.php:837-846); CustomEventsModule::save stores whole days. Event ids
-  // carry 0ce (AppIds.php:100).
+  // The API keys Items by event ID, in the order of the list, and leaves out empty values.
   const retro = {
     ID: '0ce000000000003',
     Title: 'Quarter retro',
@@ -71,7 +67,7 @@ describe('calendar.customEvents.list', () => {
   });
 
   it('returns an empty array when no event matches', async () => {
-    // CustomCalendarEventsController.php:246 sends a literal [] for no events.
+    // The API sends [] when no event matches.
     const api = createFakeApi([{ Result: true, Items: [], Total: 0 }]);
 
     const page = await api.client.publishing.calendar.customEvents.list();
@@ -81,10 +77,8 @@ describe('calendar.customEvents.list', () => {
 });
 
 describe('calendar.customEvents single events', () => {
-  // get, create and update answer Item => Narrow::toArray($event) (CustomCalendarEventsController.php
-  // :216,310,364), which drops empty values at every depth: an event without a description or
-  // campaigns has neither key, and a campaign without a URL or a color (Campaign::getRelevantFields,
-  // Campaign.php:837-846; Color defaults to '', 01_Stracture.sql:1059) has no Url or Color.
+  // The API leaves out empty values: an event's Description and Campaigns, and a campaign's Url and
+  // Color.
   const bare = {
     ID: '0ce000000000004',
     Title: 'Office closed',
@@ -115,8 +109,6 @@ describe('calendar.customEvents single events', () => {
   };
 
   it('get reads the event its id names, and fills the description and campaigns it comes without', async () => {
-    // GET /calendar/custom-events with id reaches getEvent (CustomCalendarEventsController.php
-    // :284-290, 200-217).
     const api = createFakeApi([{ Result: true, Item: bare }]);
 
     const event = await api.client.publishing.calendar.customEvents.get(bare.ID);
@@ -128,8 +120,6 @@ describe('calendar.customEvents single events', () => {
   });
 
   it('create posts the event with its campaigns as the list the API reads, and fills the URL or color a campaign comes without', async () => {
-    // CustomCalendarEventsController.php:169-181 reads title, description, startDate and
-    // campaignIds with getArray.
     const api = createFakeApi([{ Result: true, Item: withCampaign }]);
 
     const event = await api.client.publishing.calendar.customEvents.create({
@@ -151,9 +141,6 @@ describe('calendar.customEvents single events', () => {
     expect(event).toEqual(withCampaignFilled);
   });
 
-  // PUT /calendar/custom-events reaches putAction (CustomCalendarEventsController.php:257-282,
-  // 313-365), which keeps the stored campaigns only when campaignIds is absent (:355) and reads an
-  // empty campaignIds as no campaigns.
   it.each([
     {
       change: 'sends the campaigns as a list',
@@ -170,7 +157,7 @@ describe('calendar.customEvents single events', () => {
       result: filled,
     },
     {
-      change: 'leaves campaignIds out to keep the stored campaigns',
+      change: 'leaves campaignIds out to keep the campaigns',
       campaignIds: undefined,
       body: 'id=0ce000000000004',
       reply: withCampaign,
@@ -212,8 +199,7 @@ describe('calendar.customEvents single events', () => {
 });
 
 describe('calendar.get', () => {
-  // CalendarController.php:83-85 answers ObjectsCollection::toArray(): every collection, empty when
-  // no post matches (ObjectsCollection.php:25-38).
+  // The API sends every collection, [] for an empty one.
   const nothing = {
     Posts: [],
     Messages: [],
@@ -227,7 +213,6 @@ describe('calendar.get', () => {
   };
 
   it('posts only the dates when there are no filters', async () => {
-    // CalendarController.php:51-54 reads fromDate, toDate and filters, which defaults to '{}'.
     const api = createFakeApi([{ Result: true, ...nothing }]);
 
     const result = await api.client.publishing.calendar.get({
@@ -242,10 +227,8 @@ describe('calendar.get', () => {
   });
 
   it('resolves to every collection as the API fills it: maps by id, and lists of sends and events', async () => {
-    // Loader::load (library/Oktopost/Calendar/DAO/Collection/Loader.php:397-437) fills the maps with
-    // the columns of Fields/*.php. A post has the API user's time with StartDateTimeUTC beside it
-    // (PostsMediatorDAO.php:223-224), an image its thumbnail (Loader.php:368-391), and CustomEvents
-    // keeps the fields an event has empty (CalendarFacadeDAO.php:64-67).
+    // StartDateTime is in the API user's time zone, and CustomEvents keeps the empty fields of an
+    // event.
     const collections = {
       Posts: {
         '004000000000001': {
@@ -413,9 +396,6 @@ describe('calendar.get', () => {
   });
 
   it('sends the tag, team, first comment, promotion and archive filters under the names the API reads', async () => {
-    // CalendarController.php:18-39 reads campaignTags, messageTags and teams as id lists,
-    // hasFirstComment as true/false/absent, promotion as a list and showArchived as a flag. Tags are
-    // 0AF ids and teams 025 ids (ObjectIds.php:125,161).
     const api = createFakeApi([{ Result: true, ...nothing }]);
 
     await api.client.publishing.calendar.get({

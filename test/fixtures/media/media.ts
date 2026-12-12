@@ -1,9 +1,6 @@
 import type { MediaItem } from '../../../src/types/publishing.js';
 
-// A media item as every /media answer sends it: Media::getData() for one (MediaController.php:78,
-// 113, 160) and the table's rows for a page (QueryMedia.php:144-152), both every Media column:
-// BaseObject's Id, Created and Modified (BaseObject.php:55-57), then Media::_initData
-// (Objects/Media.php:167-194).
+// A media item, as every /media answer sends it.
 export const mediaItem = {
   Id: '026000000000001',
   Created: '2026-11-01 09:00:00',

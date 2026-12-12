@@ -17,8 +17,6 @@ describe('publishing.campaigns', () => {
   });
 
   it('get sends withTags, and keeps the tag names and the teams of a campaign in a team', async () => {
-    // CampaignController.php:65-82: Teams for a campaign in a team (OktoRestController::getTeams,
-    // :334-353), and the tag names with withTags.
     const tagged = {
       ...campaign,
       Teams: [{ Id: '025000000000001', Name: 'EMEA' }],
@@ -35,8 +33,6 @@ describe('publishing.campaigns', () => {
   });
 
   it('list sends its search, filters, paging and order', async () => {
-    // CampaignController.php:87-106 reads withTags and status and hands every other parameter to
-    // QueryCampaignIndex, which adds the tag names with withTags (QueryCampaignIndex.php:71-80).
     const row = { ...campaignRow, Tags: ['Launch'] };
     const api = createFakeApi([{ Result: true, Items: [row], Total: 61 }]);
 
@@ -60,7 +56,6 @@ describe('publishing.campaigns', () => {
   });
 
   it('list sends several statuses as the comma list the docs show', async () => {
-    // CampaignController.php:90-98 splits status on commas and keeps the known statuses.
     const archived = { ...campaignRow, Status: 'archived' as const };
     const paused = {
       ...campaignRow,
@@ -79,7 +74,6 @@ describe('publishing.campaigns', () => {
   });
 
   it('create posts the name, URL and tag ids, and returns the campaign as the API built it', async () => {
-    // CampaignController.php:108-117 reads name and url; :41-48 reads tagIds as a comma list.
     const api = createFakeApi([{ Result: true, Campaign: createdCampaign }]);
 
     const result = await api.client.publishing.campaigns.create({
@@ -98,9 +92,7 @@ describe('publishing.campaigns', () => {
     expect(result).toEqual(createdCampaign);
   });
 
-  it('update posts what changes to the campaign, and returns the stored campaign', async () => {
-    // POST /campaign/:id reaches putAction (CampaignController.php:119-133), which reads name, url
-    // and status and answers the campaign it loaded and saved.
+  it('update posts what changes to the campaign, and returns the campaign', async () => {
     const paused = { ...campaign, Status: 'paused' as const, Name: 'Product launch 2026' };
     const api = createFakeApi([{ Result: true, Campaign: paused }]);
 

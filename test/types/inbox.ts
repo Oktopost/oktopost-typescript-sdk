@@ -1,9 +1,8 @@
 // Type-level checks: `npm run typecheck` (`tsc --noEmit` over `test/`) compiles this file and
 // vitest does not run it, so each check is a typed fixture, an `expectTypeOf` or an expected
 // type error.
-// Each fixture is what the API sends, shaped from the PHP cited next to it, assigned to the SDK
-// type: a field the type lacks, a required field the API leaves out, or a value outside a union
-// fails the typecheck.
+// Each fixture is what the API sends, assigned to the SDK type: a field the type lacks, a required
+// field the API leaves out, or a value outside a union fails the typecheck.
 import { expectTypeOf } from 'vitest';
 import type { Oktopost } from '../../src/client.js';
 import type {
@@ -15,7 +14,6 @@ import type {
   ConversationTagRef,
 } from '../../src/types/inbox.js';
 
-// engagement/src/Engagement/Tag.php:24-28, as TagDAO.php:217-227 loads a conversation's tags.
 const tag: ConversationTagRef = {
   Id: 'etg000000000001',
   Created: '2026-11-01 09:00:00',
@@ -24,7 +22,6 @@ const tag: ConversationTagRef = {
   Value: 'urgent',
 };
 
-// AuditTrail.php:29-35 with LogNote (Log/AbstractLog.php:23-25, Log/LogNote.php:23-26).
 const note: ConversationNote = {
   Id: 'eat000000000001',
   Created: '2026-12-01 09:00:00',
@@ -38,14 +35,13 @@ const note: ConversationNote = {
     Modified: '2026-12-01 09:00:00',
     AuditTrailId: 'eat000000000001',
     Message: 'Escalated to support',
-    // NoteMentions.php:21-24, NoteMentionsIndices.php:21-24.
     AdditionalData: { Mentions: [{ id: '00A000000000002', indices: { start: 0, length: 4 } }] },
     IsDeleted: false,
   },
 };
 
 // Conversations
-// Get and list send every Item field, and never ProfileName (engagement/src/Engagement/Item.php:54-77)
+// Get and list send the same fields, and never ProfileName
 {
   const unassigned: Conversation = {
     Id: 'eit000000000001',
@@ -73,7 +69,7 @@ const note: ConversationNote = {
     ItemAuthor: null,
     Language: null,
   };
-  // E/Assignment.php:25-30; get can return a deleted item (ItemDAO::getItem has no status filter).
+  // Get can return a deleted conversation.
   const assigned: Conversation = {
     ...unassigned,
     Status: 'deleted',
@@ -92,12 +88,12 @@ const note: ConversationNote = {
 
   expectTypeOf<Conversation>().not.toHaveProperty('ProfileName');
   expectTypeOf<ConversationTagRef>().not.toHaveProperty('Name');
-  // Item.php always sends Tags, [] when there are none.
+  // Tags is always there, [] when there are none.
   const tags: ConversationTagRef[] = unassigned.Tags;
   void [unassigned, assigned, tags];
 }
 
-// Assign answers the assigned ids (engagement/src/Engagement/AssignResult.php:20-23)
+// Assign answers the assigned ids
 {
   const assignment: ConversationAssignment = {
     Ids: ['eit000000000001'],
@@ -108,7 +104,7 @@ const note: ConversationNote = {
   void assignment;
 }
 
-// AddNote answers the note and updateTags the full tags (ConversationNoteController.php:59, ConversationItemTagController.php:43-45)
+// AddNote answers the note and updateTags the full tags
 {
   expectTypeOf<
     Oktopost['inbox']['conversations']['addNote']
@@ -119,7 +115,7 @@ const note: ConversationNote = {
 }
 
 // Conversation tags
-// A list row has no InboxId; get adds it (QueryConversationTags.php:16-21, TagDAO.php:34-38)
+// A list row has no InboxId; get adds it
 {
   const row: ConversationTag = {
     Id: tag.Id,
@@ -133,7 +129,7 @@ const note: ConversationNote = {
 }
 
 // Canned responses
-// A row is every CannedResponse column with the authors joined (CannedResponseQuery.php:49-70,93-117)
+// ModifiedBy is null until the first edit
 {
   const neverEdited: CannedResponse = {
     ID: 'cnr000000000001',
@@ -149,9 +145,7 @@ const note: ConversationNote = {
     ModifiedBy: null,
   };
   const edited: CannedResponse = { ...neverEdited, ModifiedBy: neverEdited.CreatedBy };
-  // The authors' users are never missing: the foreign keys cascade on delete
-  // (squids/db/2024/05/01/CannedResponse/create.sql), and a missing one would be a TypeError in
-  // getUserData(?User) (CannedResponseQuery.php:37,64,68), not [].
+  // CreatedBy is always there.
   const name: string = neverEdited.CreatedBy.Name;
 
   void [edited, name];

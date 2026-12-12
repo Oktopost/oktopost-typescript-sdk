@@ -4,8 +4,7 @@
 import { expectTypeOf } from 'vitest';
 import type { Oktopost, Workflow, WorkflowDetail } from '../../src/index.js';
 
-// Get reads a workflow of any status, and deleting one only changes its status; the list keeps the
-// active and inactive ones (WorkflowDAO.php:94-142).
+// Get returns a deleted workflow too; the list leaves it out
 {
   type Workflows = Oktopost['approvals']['workflows'];
   const deleted: WorkflowDetail = {

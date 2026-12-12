@@ -3,15 +3,12 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2/bi-export';
 
-// ExportResponseFormatter::format (ExportResponseFormatter.php:231-242): the type and time range by
-// their display names, the schedule as a sentence, and an S3 destination with its key and secret
-// blanked (:206-227) from the stored S3Config (S3Config.php:23-31).
 const exportItem = {
   Id: '032000000000001',
   DestinationType: 'S3_bucket',
   Destination: {
-    Key: '',
-    Secret: '',
+    Key: 'placeholder',
+    Secret: 'placeholder',
     BucketName: 'reports',
     Path: '/oktopost/weekly',
     Region: 'us-east-1',
@@ -24,8 +21,7 @@ const exportItem = {
 
 describe('analytics.exports at the fetch boundary', () => {
   it('get resolves to the Export with the date and link of its last file', async () => {
-    // BiExportController::getAction adds LastRunDate and LastRunFile once a file is valid
-    // (BiExportController.php:21-48, 69-91).
+    // LastRunDate and LastRunFile come only once the export has made a file.
     const lastRun = {
       LastRunDate: '2026-12-07 09:04:12',
       LastRunFile: 'https://exports.example.com/032000000000001/posts.csv',
@@ -47,7 +43,6 @@ describe('analytics.exports at the fetch boundary', () => {
   });
 
   it('list sends the status, page and order it is given and gives the Exports as Items', async () => {
-    // BiExportController::indexAction answers Total and Exports (BiExportController.php:50-67).
     const api = createFakeApi([{ Result: true, Total: 21, Exports: [exportItem] }]);
 
     const page = await api.client.analytics.exports.list({

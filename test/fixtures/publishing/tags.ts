@@ -1,8 +1,6 @@
 import type { Tag } from '../../../src/types/publishing.js';
 
-// A tag as GET, POST and POST /tag/:id send it: the whole Oktopost\Objects\Tag\Tag
-// (Objects/Tag/Tag.php:22-31) through the mapper or toArray() (TagController.php:75, 93, 111).
-// Tags live in the Tag table, whose ids start 0AF (ObjectIds.php:75).
+// A tag, as get, create and update answer it.
 export const tag = {
   Id: '0AF000000000001',
   Created: '2026-11-01 09:00:00',
@@ -12,7 +10,7 @@ export const tag = {
   LastUsedDate: '2026-12-01 10:00:00',
 } satisfies Tag;
 
-// A row of GET /tag: the four columns QueryMessageTags selects (QueryMessageTags.php:19-24).
+// A row of GET /tag, which has fewer fields.
 export const tagRow = {
   Id: tag.Id,
   Created: tag.Created,

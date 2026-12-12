@@ -5,11 +5,8 @@ import { createFakeApi, form } from '../../../helpers/fake-api.js';
 const API = 'https://api.oktopost.com/v2';
 const ID = '00A000000000002';
 
-// JsonResponse::success() (library/Oktopost/Web/JsonResponse.php:200-203).
 const SUCCESS = { Result: true };
 
-// UserController.php:139 answers with getData($user): User::getData (User.php:194-218,
-// 1120-1130) with Timezone and Language (UserController.php:69-78).
 const createdUser = {
   Id: ID,
   Created: '2026-12-01 09:00:00',
@@ -40,7 +37,6 @@ const createdUser = {
 
 describe('account.users at the fetch boundary', () => {
   it('get sends GET /user/:id and resolves to the User with their teams', async () => {
-    // UserController.php:86-103 adds the teams the API user sees (OktoRestController.php:334-353).
     const user = {
       ...createdUser,
       LastLogin: '2026-12-05 08:00:00',
@@ -65,7 +61,6 @@ describe('account.users at the fetch boundary', () => {
       '/user?q=okto&_order=name%2C1&_count=50&_page=0',
     ],
   ])('list with %s sends its query and resolves to the page', async (_, params, path) => {
-    // UserController.php:105-108 answers JsonResponse::query().
     const rows = [userRow(1), userRow(2)];
     const api = createFakeApi([{ Result: true, Items: rows, Total: 2 }]);
 
@@ -76,7 +71,6 @@ describe('account.users at the fetch boundary', () => {
   });
 
   it('create sends the docs example as written', async () => {
-    // UserController.php:33-39 (names, email, password), 20-31 (role), 55-66 (timezone).
     const api = createFakeApi([{ Result: true, User: createdUser }]);
 
     const user = await api.client.account.users.create({
@@ -101,8 +95,6 @@ describe('account.users at the fetch boundary', () => {
   });
 
   it('create takes a custom role id and a language, and leaves out password and time zone', async () => {
-    // UserController.php:38 and User.php:815-818 give a user sent without a password a random
-    // one; :20-22 reads a role id (Id020.php: a built-in role or a 020 id); :41-53 the language.
     const api = createFakeApi([{ Result: true, User: { ...createdUser, Language: 'de' } }]);
 
     const user = await api.client.account.users.create({
@@ -123,9 +115,7 @@ describe('account.users at the fetch boundary', () => {
     expect(user.Language).toBe('de');
   });
 
-  it('update posts to /user/:id, which the API routes to putAction, and resolves to the User', async () => {
-    // Zend/Rest/Route.php:209-212; UserController.php:142-170 reads the same fields as create,
-    // without the role.
+  it('update posts to /user/:id and resolves to the User', async () => {
     const updated = { ...createdUser, FirstName: 'Janet', Name: 'Janet Smith', Language: 'fr' };
     const api = createFakeApi([{ Result: true, User: updated }]);
 
@@ -138,7 +128,6 @@ describe('account.users at the fetch boundary', () => {
   });
 
   it('delete sends DELETE /user/:id and resolves to undefined', async () => {
-    // UserController.php:173-189.
     const api = createFakeApi([SUCCESS]);
 
     const result = await api.client.account.users.delete(ID);

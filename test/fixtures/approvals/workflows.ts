@@ -1,10 +1,7 @@
 import { id } from '../../helpers/id.js';
 
-// Workflow, step and item ids carry the AppIds prefixes cwf, cws and cwi
-// (application/src/App/DAO/Utils/AppIds.php:57-59).
 export const WORKFLOW = 'cwf000000000001';
 
-// WorkflowStepsMapper::map (api/lib/Mappers/WorkflowStepsMapper.php:13-21,40-50).
 export function workflowStep(index: number) {
   return {
     Id: id('cws', index),
@@ -23,7 +20,7 @@ export function workflowStep(index: number) {
   };
 }
 
-// WorkflowMapper::map (api/lib/Mappers/WorkflowMapper.php:11-26) without Steps.
+// A workflow without Steps, which come only with withSteps.
 export const workflow = {
   Id: WORKFLOW,
   Created: '2026-11-01 09:00:00',
@@ -31,8 +28,7 @@ export const workflow = {
   Status: 'active',
 };
 
-// WorkflowItemMapper::map (api/lib/Mappers/WorkflowItemMapper.php:12-33): the item names its post,
-// message or story by one id, without the history fields.
+// A workflow item, which names its post, message or story by one id.
 export function workflowItem(index: number, entity: { PostId: string } | { MessageId: string }) {
   return {
     Id: id('cwi', index),

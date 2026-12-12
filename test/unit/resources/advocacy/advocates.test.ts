@@ -62,8 +62,6 @@ describe('InviteAdvocateParams (type-level)', () => {
 const API = 'https://api.oktopost.com/v2';
 const ADVOCATE = '00A000000000001';
 
-// AdvocateController.php:110-115 without a board: AdvocateModule.php:88-103 (User.php:1144-1160,
-// BoardModule.php:99-108).
 const advocateOnAccount = {
   Id: ADVOCATE,
   Created: '2026-01-10 09:00:00',
@@ -80,9 +78,8 @@ const advocateOnAccount = {
   Boards: [{ Id: BOARD, Name: 'Employees' }],
 };
 
-// With a board: AdvocateModule.php:105-113 and :434-446; AdvocateController.php:84-108 sends one
-// CustomFields entry per board field, from CustomFieldEntityDAO.php:372-403 or with Options [] when
-// unanswered.
+// With a board: CustomFields has an entry for each field of the board, with Options [] for one
+// without an answer.
 const advocateOnBoard = {
   Id: ADVOCATE,
   Created: '2026-01-10 09:00:00',
@@ -97,11 +94,9 @@ const advocateOnBoard = {
   Timezone: 'UTC',
   Profiles: [],
   Boards: [{ Id: BOARD, Name: 'Employees' }],
-  // AdvocateTopicsModule.php:80-94.
   Topics: [{ Id: 'TPC000000000001', Name: 'Product' }],
   LatestShares: [],
-  // The ClickHouse ranks of a board without leaderboards: for no activity, Metric 0 and the last
-  // rank (AdvocateModule.php:118-159, LeaderboardModule.php:127-134).
+  // On a board without leaderboards, a score without activity has Metric 0 and the last rank.
   Leaderboard: {
     share: { Rank: 3, TotalRanks: 12, Metric: 7 },
     click: { Rank: 12, TotalRanks: 12, Metric: 0 },
@@ -118,7 +113,6 @@ const advocateOnBoard = {
   Agent: null,
 };
 
-// AdvocateController::mapUsersMinimumData (AdvocateController.php:197-211), the Users of an invite.
 const invited = { Id: '00A000000000002', Name: 'Jane Roe', Email: 'jane.roe@example.com' };
 
 describe('advocacy.advocates', () => {
@@ -148,9 +142,7 @@ describe('advocacy.advocates', () => {
   });
 
   it('list sends the docs example search as the API reads it', async () => {
-    // AdvocatesQueryParser.php:91-99,101-104,152-158; the docs example is
-    // ?boardId=BRD000000000001&q=jane&lastSeen=30&_order=shares,0. The answer is Items and Total
-    // (AdvocateController.php:652-681, AdvocatesQueryDAO.php:672-678).
+    // The docs example is ?boardId=BRD000000000001&q=jane&lastSeen=30&_order=shares,0.
     const row = advocateRow(1);
     const api = createFakeApi([{ Result: true, Items: [row], Total: 1 }]);
 
@@ -173,10 +165,7 @@ describe('advocacy.advocates', () => {
     expect(page).toEqual({ Items: [row], Total: 1 });
   });
 
-  it('list sends the role, custom field, leaderboard and share filters in the forms the parser reads', async () => {
-    // AdvocatesQueryParser.php:34-51 (role, leaderboard: one or a list), 116-137 (sharesPeriod,
-    // shareAmountOperator, shareAmountValue), 139-142 (_count 1-100), 179-187 and 240-275
-    // (customFields keyed by field id, an option id, a list of them, or none).
+  it('list sends the role, custom field, leaderboard and share filters in the forms the API reads', async () => {
     const api = createFakeApi([{ Result: true, Items: [], Total: 0 }]);
 
     const page = await api.client.advocacy.advocates.list({
@@ -210,8 +199,6 @@ describe('advocacy.advocates', () => {
   });
 
   it('invite posts a new advocate with their role, note and answers, and resolves to the Users', async () => {
-    // AdvocateController::postAction reads boardId, message, email, firstName, lastName, role and
-    // customFields from the form body and answers ['Users' => ...] (AdvocateController.php:824-931).
     const api = createFakeApi([{ Result: true, Users: [invited] }]);
 
     const result = await api.client.advocacy.advocates.invite({
@@ -238,7 +225,6 @@ describe('advocacy.advocates', () => {
   });
 
   it('invite sends the userId of a board advocate to invite them again', async () => {
-    // AdvocateController.php:851-874: with userId the API resends the invite and answers that user.
     const api = createFakeApi([{ Result: true, Users: [invited] }]);
 
     const result = await api.client.advocacy.advocates.invite({
@@ -258,11 +244,7 @@ describe('advocacy.advocates', () => {
   });
 
   it('bulkInvite posts each entry in bracket form and resolves with the refused ones in Errors', async () => {
-    // AdvocateController::bulkInvite (AdvocateController.php:368-540): users[] entries by email or
-    // userId. A new entry reaches AdvocateInviteParser as email, name and customFields (:310-325),
-    // which adds the board's default role (AdvocateInviteParser.php:244-247) before it refuses the
-    // email by the 1-based index (:110-117, 273-276); respondBulkResult sends Users, then Errors
-    // (:353-366).
+    // The API counts the entries from 1.
     const refused = {
       Id: 3,
       Data: { email: 'bad-email', name: 'Bad Email', customFields: [], role: 'contributor' },
@@ -299,7 +281,7 @@ describe('advocacy.advocates', () => {
   });
 
   it('bulkInvite resolves with an empty Errors when every entry is invited', async () => {
-    // respondBulkResult adds Errors only for refused entries (AdvocateController.php:353-366).
+    // The API sends Errors only when it refused an entry.
     const api = createFakeApi([{ Result: true, Users: [invited] }]);
 
     const result = await api.client.advocacy.advocates.bulkInvite({
@@ -312,7 +294,6 @@ describe('advocacy.advocates', () => {
   });
 
   it('update posts the role and custom field answers, as the docs example does', async () => {
-    // AdvocateController.php:763-813: boardId, role and customFields from the form body.
     const api = createFakeApi([{ Result: true, Advocate: advocateOnBoard }]);
 
     const advocate = await api.client.advocacy.advocates.update(ADVOCATE, {
@@ -348,7 +329,6 @@ describe('advocacy.advocates', () => {
   });
 
   it('update rejects with the field the API names when it refuses the answer', async () => {
-    // AdvocateController.php:187-191: the error is keyed by the field that failed, with HTTP 400.
     const api = createFakeApi([
       new Response(
         JSON.stringify({
@@ -378,8 +358,6 @@ describe('advocacy.advocates', () => {
   });
 
   it('update rejects when the answers fail to save after the role was saved', async () => {
-    // AdvocateUpdateModule.php:153-157 saves the role, then :195-209 reports the custom fields;
-    // AdvocateController.php:806-811 answers 400 with that error.
     const api = createFakeApi([
       new Response(
         JSON.stringify({
@@ -407,8 +385,7 @@ describe('advocacy.advocates', () => {
   });
 
   it('bulkUpdate posts each entry in bracket form and resolves with the refused ones in Errors', async () => {
-    // AdvocateController.php:542-627, 353-366: updated users in Users, refused entries in Errors by
-    // their 1-based index (:176-185), Result true even when some entries fail.
+    // Result is true even when the API refused some of the entries.
     const reply = {
       Result: true,
       Users: [
@@ -453,7 +430,7 @@ describe('advocacy.advocates', () => {
   });
 
   it('bulkUpdate resolves with an empty Errors when every entry is updated', async () => {
-    // AdvocateController.php:353-366 adds Errors only when there are some.
+    // The API sends Errors only when it refused an entry.
     const users = [{ Id: '00A000000000001', Name: 'Jane Smith', Email: 'jane@example.com' }];
     const api = createFakeApi([{ Result: true, Users: users }]);
 
@@ -473,8 +450,6 @@ describe('advocacy.advocates', () => {
   });
 
   it('bulkUpdate reports an entry whose role was saved but whose answers were not', async () => {
-    // AdvocateUpdateModule.php:153-157 saves the roles first; when saving the answers throws,
-    // :195-209 moves each entry with answers from the updated users to the errors.
     const error = {
       Id: 1,
       Data: {
@@ -515,7 +490,6 @@ describe('advocacy.advocates', () => {
   });
 
   it('listCustomFields asks for the board and returns its fields with their options', async () => {
-    // AdvocateController.php:683-696, 121-131: CustomField::getData (CustomField.php:58-78).
     const fields = [
       {
         ID: '0CF000000000001',

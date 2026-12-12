@@ -2,10 +2,8 @@ import type { Post } from '../../../src/types/publishing.js';
 
 export const profiles = ['003000000000001', '003000000000002'];
 
-// The Post columns: BaseObject's Id, Created and Modified (BaseObject.php:55-57) and Post::_initData
-// (Post.php:150-185), as GET /post selects them (p.*, QueryPosts.php:41-44) and Post::getData sends
-// them. Playlists is the stored JSON column, null when empty.
-export const postColumns = {
+// The fields that a row of GET /post and a post in any other answer have in common.
+export const postFields = {
   Id: '004000000000001',
   Created: '2026-12-01 09:00:00',
   Modified: '2026-12-01 09:00:00',
@@ -43,14 +41,13 @@ export const postColumns = {
   ShareAsInstagramStory: null,
 } satisfies Omit<Post, 'Credentials'>;
 
-// A row of GET /post: the columns, and the profile ids GROUP_CONCAT joins with a comma
-// (QueryPosts.php:41-44).
-export const postRow = { ...postColumns, Credentials: profiles.join(',') };
+// A row of GET /post, which joins the profile ids with a comma.
+export const postRow = { ...postFields, Credentials: profiles.join(',') };
 
-// Post::getData, which every other posts answer sends (Post.php:560-566): the profile ids joined
-// with a pipe, Playlists through getPlaylists() and the ids of the post's messages.
+// A post in any other answer, which joins the profile ids with a pipe and has the ids of the post's
+// messages.
 export const postData = {
-  ...postColumns,
+  ...postFields,
   Credentials: profiles.join('|'),
-  MessageIds: [postColumns.MessageId],
+  MessageIds: [postFields.MessageId],
 };

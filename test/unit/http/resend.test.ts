@@ -5,9 +5,7 @@ import { createFakeApi } from '../../helpers/fake-api.js';
 
 const TRACE_ID = 'r7Kq2xPa';
 
-// ErrorController (api/modules/default/controllers/ErrorController.php:24-25,40-43) answers an
-// exception thrown after the action saved its write, such as PostController::postAction after
-// savePostWithFirstComment (PostController.php:847-855), with a 500 and the errors added so far.
+// The API can answer a 5xx after it saved the write.
 function serverError(): Response {
   return new Response(JSON.stringify({ Result: false, Errors: [] }), {
     status: 500,
@@ -15,9 +13,8 @@ function serverError(): Response {
   });
 }
 
-// The account block of OktoRestController::init (origin/master OktoRestController.php:410-419)
-// answers plain text after basicInit, so with X-Trace-ID. origin/master sends no Retry-After yet;
-// the header here is the one the client waits on.
+// The API sends no Retry-After with this answer. A proxy in between can add one, and the client
+// waits for it.
 function accountBlocked(retryAfter: string): Response {
   return new Response('Too Many Requests', {
     status: 429,
@@ -25,9 +22,8 @@ function accountBlocked(retryAfter: string): Response {
   });
 }
 
-// OktoRestController::validateApiLimit (OktoRestController.php:180-192), run from init() before the
-// action, answers the plan limit 400 through JsonResponse::fail() (JsonResponse.php:68-74,175-185).
-// origin/master sends no Retry-After; the header here is the one the client waits on.
+// The API sends no Retry-After with this answer. A proxy in between can add one, and the client
+// waits for it.
 function planLimit(retryAfter: string, status = 400): Response {
   const body = {
     Result: false,
@@ -93,7 +89,6 @@ describe('resending a request', () => {
   });
 
   it('resends a write after a 5xx when the client allows it', async () => {
-    // TagController::deleteAction (TagController.php:114-119) answers success().
     const api = createFakeApi([serverError(), { Result: true }], {
       maxRetries: 2,
       retryWritesOnServerError: true,
@@ -106,7 +101,6 @@ describe('resending a request', () => {
   });
 
   it('resends a GET after a 5xx', async () => {
-    // JsonResponse::query (library/Oktopost/Web/JsonResponse.php:240-255).
     const api = createFakeApi([serverError(), { Result: true, Items: [], Total: 0 }], {
       maxRetries: 2,
     });
@@ -119,7 +113,6 @@ describe('resending a request', () => {
   });
 
   it('resends a write whose connection was never opened', async () => {
-    // LeadLinkReplaceController::postAction (LeadLinkReplaceController.php:64) answers success().
     const api = createFakeApi([fetchFailed('ECONNREFUSED'), { Result: true }], { maxRetries: 2 });
 
     const result = await settled(

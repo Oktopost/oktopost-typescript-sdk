@@ -6,8 +6,6 @@ const API = 'https://api.oktopost.com/v2';
 
 describe('advocacy.stories', () => {
   it('get reads the story and resolves to the Item', async () => {
-    // StoryController::getAction answers ['Result', 'Item' => the mapped story]
-    // (StoryController.php:928-934).
     const api = createFakeApi([{ Result: true, Item: story }]);
 
     const result = await api.client.advocacy.stories.get(story.ID);
@@ -19,7 +17,7 @@ describe('advocacy.stories', () => {
   });
 
   it('get gives empty maps for a story without messages, media or topics', async () => {
-    // StoryQuery::onLoadAll falls back to [] (StoryQuery.php:107-120).
+    // The API sends an empty map as a list.
     const bare = { ...story, Messages: [], Media: [], Topics: [], Tags: [] };
     const api = createFakeApi([{ Result: true, Item: bare }]);
 
@@ -29,8 +27,6 @@ describe('advocacy.stories', () => {
   });
 
   it('list sends the docs example filters and keeps Count and Offset', async () => {
-    // StoryController.php:832-911: _count (:838-840), _order (:845-866), boardId, status (:873-876)
-    // and q (:908); the answer is StoryQuery::queryByPageNumber() (StoryQuery.php:343-363).
     const rows = [storyRow(1)];
     const api = createFakeApi([{ Result: true, Count: 1, Offset: 0, Total: 1, Items: rows }]);
 
@@ -58,9 +54,6 @@ describe('advocacy.stories', () => {
   });
 
   it('list sends the approval, author, topic, tag, featured and repost filters', async () => {
-    // StoryController.php:878-906: approveStatus is one of three values, createdBy and topicIds
-    // are ids as a list or comma-separated (ObjectIdValidation.php:107-125), tagIds comma-separated,
-    // isFeatured and isRepost a flag.
     const api = createFakeApi([{ Result: true, Count: 0, Offset: 0, Total: 0, Items: [] }]);
 
     const page = await api.client.advocacy.stories.list({
@@ -88,8 +81,6 @@ describe('advocacy.stories', () => {
   });
 
   it('create sends tag names as a list, as the docs example writes them', async () => {
-    // StoryController.php:481-518 reads tags with getArray (TagNamesInput.php:36-74); postAction
-    // answers the saved story as Item (:936-974).
     const api = createFakeApi([{ Result: true, Item: story }]);
 
     const created = await api.client.advocacy.stories.create({
@@ -113,9 +104,8 @@ describe('advocacy.stories', () => {
   });
 
   it('create sends postlogId and generateMessages for a repost story and resolves to it', async () => {
-    // StoryController.php:337-393 reads postlogId, :966-969 generateMessages. StoryObjects.php:770-799
-    // saves a repost without a title, with the default advocacy campaign and the post's text; the
-    // loaded story carries the postlog's data (StoryQueryObjectsLoader.php:463-483, Postlog.php:145-173).
+    // Without title, campaignId and description a repost has no title, the default advocacy
+    // campaign and the text of the post.
     const repost = {
       ...story,
       ID: '0AS000000000002',
@@ -179,8 +169,6 @@ describe('advocacy.stories', () => {
   });
 
   it('update replaces the tags by name', async () => {
-    // StoryController.php:976-1043 builds the update from the same input (:385-469) and answers
-    // the saved story as Item.
     const updated = {
       ...story,
       ModifiedBy: '00A000000000001',

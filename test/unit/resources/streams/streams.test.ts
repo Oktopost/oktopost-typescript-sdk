@@ -4,8 +4,6 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
 
-// StreamController.php:302-312: postAction answers json('Stream', [...]) with these eight keys; Type is
-// the system type MonitorType::mapToValidSystemMonitorType returns (MonitorType.php:36-72).
 const stream = {
   Id: '00F000000000001',
   Created: '2026-12-07 09:30:00',
@@ -59,17 +57,17 @@ describe('streams.create at the fetch boundary', () => {
 
     const credentialId: CreateStreamParams = {
       streamTabId: 's',
-      // @ts-expect-error - the API reads credential (StreamController.php:64), not credentialId
+      // @ts-expect-error - the API reads credential, not credentialId
       credentialId: 'c',
       type: 'mention',
     };
-    // @ts-expect-error - a keyword stream fails without keyword (StreamController.php:102-109)
+    // @ts-expect-error - a keyword stream needs a keyword
     const noKeyword: CreateStreamParams = { ...base, type: 'keyword' };
-    // @ts-expect-error - a feed stream needs the X handle it follows (StreamController.php:285-289)
+    // @ts-expect-error - a feed stream needs the X handle it follows
     const noUser: CreateStreamParams = { ...base, type: 'feed' };
-    // @ts-expect-error - user fails on any type but feed (StreamController.php:86-89)
+    // @ts-expect-error - only a feed stream takes a user
     const userOnMention: CreateStreamParams = { ...base, type: 'mention', user: 'oktopost' };
-    // @ts-expect-error - not a type the API accepts on any network (MonitorType.php:36-58)
+    // @ts-expect-error - not a type the API accepts on any network
     const unknownType: CreateStreamParams = { ...base, type: 'list' };
 
     void [credentialId, noKeyword, noUser, userOnMention, unknownType];
@@ -78,9 +76,6 @@ describe('streams.create at the fetch boundary', () => {
 
 describe('streams.list at the fetch boundary', () => {
   it('sends the tab and the order and resolves to the page of streams', async () => {
-    // StreamController::indexAction answers JsonResponse::query() over QueryStream, whose rows are
-    // the same eight keys with Position cast to int (StreamController.php:200-213,
-    // QueryStream.php:13-36).
     const streams = [stream, { ...stream, Id: '00F000000000002', Name: 'oktopost', Position: 1 }];
     const api = createFakeApi([{ Result: true, Items: streams, Total: 2 }]);
 
@@ -102,8 +97,6 @@ describe('streams.list at the fetch boundary', () => {
 
 describe('streams.updatePosition at the fetch boundary', () => {
   it('posts the position to the stream and resolves to the Stream', async () => {
-    // A POST to /stream/:id reaches StreamController::putAction, which reads position and answers
-    // the same eight keys as postAction (StreamController.php:230-262).
     const moved = { ...stream, Position: 2 };
     const api = createFakeApi([{ Result: true, Stream: moved }]);
 

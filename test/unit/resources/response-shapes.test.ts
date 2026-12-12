@@ -3,7 +3,6 @@ import type { Oktopost } from '../../../src/client.js';
 import { createFakeApi } from '../../helpers/fake-api.js';
 
 it('me resolves to the user and the account, without Result', async () => {
-  // MeController::indexAction (MeController.php:7-18).
   const me = {
     User: {
       Id: '00A000000000001',

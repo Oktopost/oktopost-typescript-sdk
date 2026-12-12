@@ -7,7 +7,6 @@ const FOLDER = mediaItem.FolderId;
 
 describe('media.media', () => {
   it('get reads the media at its path', async () => {
-    // MediaController.php:75-79.
     const api = createFakeApi([{ Result: true, Media: mediaItem }]);
 
     const result = await api.client.media.media.get(mediaItem.Id);
@@ -19,8 +18,6 @@ describe('media.media', () => {
   });
 
   it('list sends its search, type, folder and paging, and returns the page', async () => {
-    // MediaController.php:84-88 hands every parameter to QueryMedia, which reads q, type (a comma
-    // list), folderId, _page and _count (QueryMedia.php:56-100, 110-130).
     const second = { ...mediaItem, Id: '026000000000002', Name: 'launch-banner.png' };
     const api = createFakeApi([{ Result: true, Items: [mediaItem, second], Total: 52 }]);
 
@@ -42,7 +39,7 @@ describe('media.media', () => {
     expect(page).toEqual({ Items: [mediaItem, second], Total: 52 });
   });
 
-  // QueryMedia.php:87-91 filters by folder whenever folderId is present, an empty one being the root.
+  // An empty folderId is the root of the media library.
   it.each([
     { scope: 'one folder', folderId: FOLDER, query: 'folderId=035000000000001', row: mediaItem },
     { scope: 'the root', folderId: '', query: 'folderId=', row: { ...mediaItem, FolderId: null } },
@@ -58,7 +55,6 @@ describe('media.media', () => {
   });
 
   it('create puts the media in a folder, as the docs example does', async () => {
-    // MediaController.php:95-114: folderId (:99-105, '' for the root) goes to IMediaModule::resolve.
     const api = createFakeApi([{ Result: true, Media: mediaItem }]);
 
     const created = await api.client.media.media.create({
@@ -76,9 +72,8 @@ describe('media.media', () => {
     expect(created).toEqual(mediaItem);
   });
 
-  it('update moves the media with POST, which the API routes to its update action', async () => {
-    // MediaController.php:121-161: folderId is read from the form body when present and the media
-    // is read back; POST /media/:id reaches putAction (Zend_Rest_Route), and a PUT body is never read.
+  it('update moves the media with POST', async () => {
+    // The API reads no PUT body.
     const moved = { ...mediaItem, FolderId: '035000000000002' };
     const api = createFakeApi([{ Result: true, Media: moved }]);
 
@@ -93,7 +88,6 @@ describe('media.media', () => {
   });
 
   it('update with an empty folderId moves the media to the root', async () => {
-    // MediaController.php:129-133: an empty folderId is the root (null).
     const api = createFakeApi([{ Result: true, Media: { ...mediaItem, FolderId: null } }]);
 
     const moved = await api.client.media.media.update(mediaItem.Id, { folderId: '' });
@@ -105,8 +99,7 @@ describe('media.media', () => {
   });
 
   it('update without folderId sends none, which leaves the media in its folder', async () => {
-    // MediaController.php:126-156: an empty folderId would move it to the root, a missing one is
-    // not applied.
+    // An empty folderId would move it to the root.
     const api = createFakeApi([{ Result: true, Media: mediaItem }]);
 
     const result = await api.client.media.media.update(mediaItem.Id, {});

@@ -5,8 +5,6 @@ import { id } from '../../../helpers/id.js';
 
 const API = 'https://api.oktopost.com/v2/comments';
 
-// CommentsController.php:30,42 answer json('Data', [...]) with App\Objects\Comments\Comment items
-// (Comment.php:22-30). The cursor parameters are exactly 19 and 15 characters (:20-21, :37-38).
 function comment(n: number, date: string) {
   return {
     ProfileName: 'Jane Doe',
@@ -22,10 +20,7 @@ function comment(n: number, date: string) {
 const newer = [comment(3, '2026-12-03 10:00:00'), comment(2, '2026-12-02 10:00:00')];
 const older = [comment(1, '2026-12-01 10:00:00')];
 
-// The per-post cursor works only for X posts (CommentsByPostlogLoader.php:70 passes it to
-// ReplyDAO::getRepliesToId in order; :33 swaps it for the other networks). A reply is
-// Comment::fromTweet (Comment.php:45-55) plus PostlogId, ProfileName and ActivityId (:84-103), and the
-// replies come back in load order, not by date (ReplyDAO.php:108-149).
+// The API pages the comments of a post only for X, and sends the replies in no set order.
 function reply(n: number, date: string) {
   return {
     ProfileName: 'Jane Doe',
@@ -95,9 +90,9 @@ describe('comments at the fetch boundary', () => {
   });
 
   it('rejects the parameters the API ignores', () => {
-    // @ts-expect-error - indexAction never reads postlogId (CommentsController.php:17-31)
+    // @ts-expect-error - the API ignores postlogId here
     const byPostlog: CommentListParams = { postlogId: '007000000000001' };
-    // @ts-expect-error - the API applies beforeDate only with beforeActivityId (CommentsLoader.php:35-38)
+    // @ts-expect-error - the API ignores beforeDate without beforeActivityId
     const halfCursor: CommentListParams = { beforeDate: '2026-12-02 10:00:00' };
 
     void [byPostlog, halfCursor];

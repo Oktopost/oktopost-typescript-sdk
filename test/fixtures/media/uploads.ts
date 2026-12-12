@@ -1,8 +1,6 @@
 import type { Upload } from '../../../src/types/publishing.js';
 
-// An upload as every /upload answer formats it (UploadController.php:106-123): the RemoteUpload
-// columns (squids/db/2020/06/23/App_AddRemoteUpload/main.sql:4-21) under the API's names. Source is
-// the URL as the upload was created with it.
+// An upload, as every /upload answer sends it. Source is the URL as the upload was created with it.
 export const upload = {
   Id: '0up000000000001',
   Created: '2026-12-01 09:00:00',

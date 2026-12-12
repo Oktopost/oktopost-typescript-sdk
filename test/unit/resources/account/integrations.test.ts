@@ -4,9 +4,6 @@ import { createFakeApi, form } from '../../../helpers/fake-api.js';
 const API = 'https://api.oktopost.com/v2';
 const ID = '014000000000001';
 
-// IntegrationResponseFormatter::format (library/Oktopost/Integrations/Helpers/IntegrationResponseFormatter.php:16-49):
-// IntegrationConfig::toArray() (library/Oktopost/Objects/IntegrationConfig.php:83-99), CnameId added,
-// SettingsData decoded, AuthData left out when empty.
 const integration = {
   Id: ID,
   Created: '2026-06-01 08:00:00',
@@ -29,8 +26,8 @@ const integration = {
 };
 
 describe('account.integrations at the fetch boundary', () => {
-  it('list sends the type filter and returns the rows QueryIntegration selects', async () => {
-    // IntegrationController.php:89-102; QueryIntegration.php:31-56, 68-80 selects no Name, Alias or RemoteId.
+  it('list sends the type filter and returns the rows', async () => {
+    // A row has no Name, Alias or RemoteId.
     const row = {
       Id: ID,
       Created: '2026-06-01 08:00:00',
@@ -52,7 +49,7 @@ describe('account.integrations at the fetch boundary', () => {
   });
 
   it('get asks for the assets and returns the integration', async () => {
-    // IntegrationController.php:104-149 adds Assets for an account with an integration whitelist.
+    // Assets comes only on an account that limits integrations to chosen profiles and boards.
     const withAssets = {
       ...integration,
       Assets: {
@@ -79,8 +76,6 @@ describe('account.integrations at the fetch boundary', () => {
   });
 
   it('create sends the type, the CNAME and each setting as its own parameter', async () => {
-    // IntegrationController.php:152-178; SettingsOnlyMapper.php:19-33 reads each setting by its
-    // lcfirst name from all the request parameters.
     const api = createFakeApi([{ Result: true, Integration: integration }]);
 
     const result = await api.client.account.integrations.create({
@@ -105,9 +100,7 @@ describe('account.integrations at the fetch boundary', () => {
     expect(result).toEqual(integration);
   });
 
-  it('create sends a list setting in the bracket form PHP reads as a list', async () => {
-    // SalesforceV2IntegrationSettings.php:95-100 declares these settings with createArray, and
-    // SettingsOnlyMapper.php:19-33 assigns the parameter as PHP parsed it.
+  it('create sends a list setting in bracket form, which the API reads as a list', async () => {
     const api = createFakeApi([{ Result: true, Integration: integration }]);
 
     await api.client.account.integrations.create({
@@ -134,7 +127,6 @@ describe('account.integrations at the fetch boundary', () => {
   });
 
   it('update posts the state and settings, and no setting overrides the state', async () => {
-    // A POST to /integration/:id is routed to putAction (IntegrationController.php:180-202).
     const disabled = { ...integration, State: 'disabled' };
     const api = createFakeApi([{ Result: true, Integration: disabled }]);
 
@@ -164,7 +156,6 @@ describe('account.integrations at the fetch boundary', () => {
   });
 
   it('delete sends DELETE /integration/:id', async () => {
-    // IntegrationController.php:204-216 answers json()->success().
     const api = createFakeApi([{ Result: true }]);
 
     const result = await api.client.account.integrations.delete(ID);
@@ -176,8 +167,6 @@ describe('account.integrations at the fetch boundary', () => {
 
 describe('account.integrations.executeAction at the fetch boundary', () => {
   it('posts the payload as JSON text and returns what the action returned', async () => {
-    // IntegrationActionController.php:27-88 json_decodes payload and answers IntegrationAction;
-    // SalesforceActionHandler::normalizeResult turns the new lead's id into { id } (:56-74).
     const api = createFakeApi([{ Result: true, IntegrationAction: { id: '00Q000000000001AAA' } }]);
 
     const result = await api.client.account.integrations.executeAction(ID, 'lead.create', {
@@ -206,7 +195,6 @@ describe('account.integrations.executeAction at the fetch boundary', () => {
   });
 
   it('sends {} without a payload and returns a list result as a list', async () => {
-    // A search returns the CRM's records as a JSON list (SalesforceActionHandler.php:73).
     const records = [{ Id: '500000000000001AAA', Subject: 'Login issue' }];
     const api = createFakeApi([{ Result: true, IntegrationAction: records }]);
 
@@ -221,7 +209,6 @@ describe('account.integrations.executeAction at the fetch boundary', () => {
   });
 
   it('throws the API refusal of an action the integration does not support', async () => {
-    // IntegrationActionController.php:67-71.
     const api = createFakeApi([
       Response.json(
         { Result: false, Errors: { API: { Error: "Action 'lead.merge' is not supported" } } },

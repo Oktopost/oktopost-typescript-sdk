@@ -6,7 +6,6 @@ const API = 'https://api.oktopost.com/v2';
 
 describe('advocacy.boards', () => {
   it('get reads the board and resolves to it, Config included', async () => {
-    // BoardController::getAction answers ['Board' => the QueryBoards row] (BoardController.php:24-43).
     const board = boardRow(1);
     const api = createFakeApi([{ Result: true, Board: board }]);
 
@@ -19,8 +18,6 @@ describe('advocacy.boards', () => {
   });
 
   it('get keeps the custom fields of the board and the teams the API adds', async () => {
-    // QueryBoards.php:186-198 adds CustomFields from CustomField::getData (CustomField.php:58-78);
-    // BoardController.php:32-40 adds the teams of an account that has teams.
     const board = {
       ...boardRow(1),
       CustomFields: [
@@ -44,8 +41,6 @@ describe('advocacy.boards', () => {
   });
 
   it('list sends no parameters and resolves to the page of boards', async () => {
-    // BoardController::indexAction answers JsonResponse::query() over QueryBoards
-    // (BoardController.php:45-53, JsonResponse.php:240-256).
     const boards = [boardRow(1), boardRow(2)];
     const api = createFakeApi([{ Result: true, Items: boards, Total: 2 }]);
 

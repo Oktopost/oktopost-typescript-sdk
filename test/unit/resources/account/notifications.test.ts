@@ -3,8 +3,7 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
 
-// NotificationController::getAllNotifications (NotificationController.php:78-102): the user's
-// email settings, the workflow ones, and the Inbox ones on an account with Inbox.
+// The EmailOn settings and SendDailyEmailReport come only on an account with Inbox.
 const settings = {
   EmailDaily: true,
   EmailWeekly: false,
@@ -32,7 +31,6 @@ const settings = {
 
 describe('account.notifications at the fetch boundary', () => {
   it('get sends GET /notification and resolves to the settings in Items', async () => {
-    // NotificationController.php:162-165.
     const api = createFakeApi([{ Result: true, Items: settings }]);
 
     const result = await api.client.account.notifications.get();
@@ -44,7 +42,6 @@ describe('account.notifications at the fetch boundary', () => {
   });
 
   it('update posts each setting as 0 or 1 and resolves to the settings the API then holds', async () => {
-    // NotificationController.php:167-185 reads each key as text and casts it with (bool).
     const updated = { ...settings, EmailDaily: false, EmailWeekly: true };
     const api = createFakeApi([{ Result: true, Items: updated }]);
 

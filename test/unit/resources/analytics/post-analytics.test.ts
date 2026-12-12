@@ -3,8 +3,6 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 
 describe('analytics.postAnalytics at the fetch boundary', () => {
   it('get reads the Stats of a post', async () => {
-    // AnalyticsController answers Stats (AnalyticsController.php:16-43), which FilterPostEngagementData
-    // narrows to these six metrics (FilterPostEngagementData.php:17-30).
     const stats = {
       ImpressionsAdded: 1520,
       Conversions: 1,

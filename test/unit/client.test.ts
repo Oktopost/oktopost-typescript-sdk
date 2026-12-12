@@ -391,16 +391,14 @@ describe('Oktopost', () => {
 
   describe('timeout and maxRetries', () => {
     const me = () => Response.json({ Result: true, User: {}, Account: {} });
-    // ErrorController (api/modules/default/controllers/ErrorController.php:24-25,40-43) answers an
-    // exception in an action with a 500 and the errors added so far.
     const serverError = () => Response.json({ Result: false, Errors: [] }, { status: 500 });
-    // A load balancer in front of the API answers an unavailable backend with its own page.
+    // A proxy or load balancer in front of the API can answer with a page of its own.
     const unavailable = () =>
       new Response('<html><body><h1>503 Service Temporarily Unavailable</h1></body></html>', {
         status: 503,
       });
-    // The account block of OktoRestController::init (OktoRestController.php:410-419) answers plain
-    // text. origin/master sends no Retry-After yet; the header here is the one the client waits on.
+    // The API sends no Retry-After with this answer. A proxy in between can add one, and the client
+    // waits for it.
     const accountBlocked = (retryAfter: string) =>
       new Response('Too Many Requests', { status: 429, headers: { 'Retry-After': retryAfter } });
 

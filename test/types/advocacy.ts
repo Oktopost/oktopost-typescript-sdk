@@ -1,9 +1,8 @@
 // Type-level checks: `npm run typecheck` (`tsc --noEmit` over `test/`) compiles this file and
 // vitest does not run it, so each check is a typed fixture, an `expectTypeOf` or an expected
 // type error.
-// Each fixture is what the API sends, shaped from the PHP cited next to it, assigned to the SDK
-// type: a field the type lacks, a required field the API leaves out, or a value outside a union
-// fails the typecheck.
+// Each fixture is what the API sends, assigned to the SDK type: a field the type lacks, a required
+// field the API leaves out, or a value outside a union fails the typecheck.
 import { expectTypeOf } from 'vitest';
 import type {
   Advocate,
@@ -28,7 +27,7 @@ import type {
 } from '../../src/types/advocacy.js';
 
 // Advocates
-// AdvocatesQueryDAO.php:133-162,686-788: these come with or without boardId.
+// These fields come with or without boardId.
 const withoutBoard: AdvocateListItem = {
   Email: 'ann@example.com',
   Id: '00A000000000002',
@@ -42,7 +41,7 @@ const withoutBoard: AdvocateListItem = {
   Leaderboards: [],
 };
 
-// A row of a board adds its custom fields, join date and agent (AdvocatesQueryDAO.php:704-709,750-758)
+// With boardId a row adds its custom fields, join date and agent
 {
   const answered: AdvocateCustomField = {
     FieldId: '0CF000000000001',
@@ -50,7 +49,7 @@ const withoutBoard: AdvocateListItem = {
     IsRequired: true,
     Option: { ID: '0CO000000000001', Value: 'EMEA' },
   };
-  // An unanswered field is an empty ArrayObject (CustomFieldEntityDAO.php:389-397).
+  // An unanswered field has an empty Option.
   const unanswered: AdvocateCustomField = { ...answered, IsRequired: false, Option: {} };
   const onBoard: AdvocateListItem = {
     ...withoutBoard,
@@ -59,7 +58,6 @@ const withoutBoard: AdvocateListItem = {
     BoardJoinDate: '2026-11-01 09:00:00',
     AgentId: null,
     AdvocateBoardAgentPostMode: 'review',
-    // BoardLeaderboardModule.php:94-97, BoardLeaderboardDateRange.php:24-26.
     Leaderboards: [{ Id: 'ldb000000000001', Name: 'Monthly', DefaultDateRange: 'monthly' }],
   };
 
@@ -69,14 +67,14 @@ const withoutBoard: AdvocateListItem = {
   const checked: string | undefined =
     unanswered.Option.Value !== undefined ? unanswered.Option.Value.toUpperCase() : undefined;
 
-  // Shares is selected with or without a board (AdvocatesQueryDAO.php:142-159).
+  // Shares comes with or without a board.
   const shares: number = withoutBoard.Shares;
 
   void [withoutBoard, onBoard, unchecked, checked, shares];
 }
 
-// Get and update with a board list every custom field of the board, each with the advocate's
-// option or none (AdvocateModule.php:434-446, CustomField.php:58-78).
+// Get and update with a board list every custom field of the board, each with the advocate's option
+// or none
 {
   const answered: AdvocateCustomFieldAnswer = {
     FieldId: '0CF000000000001',
@@ -90,8 +88,7 @@ const withoutBoard: AdvocateListItem = {
   void [answered, empty];
 }
 
-// An advocate from get without a board: User::getBoardRelatedData (User.php:1144-1160) with the
-// time zone, profiles and active boards (AdvocateModule.php:88-103, BoardModule.php:99-108).
+// An advocate from get without a board, with the time zone, profiles and active boards
 const advocate: Advocate = {
   Id: '00A000000000001',
   Created: '2026-01-10 09:00:00',
@@ -109,9 +106,8 @@ const advocate: Advocate = {
 };
 
 // With a board, and from update: topics, latest share, leaderboard, custom fields and agent
-// (AdvocateModule.php:105-113,434-446, AdvocateTopicsModule.php:80-94).
 {
-  // A board with leaderboards on: one rank per leaderboard (AdvocateModule.php:161-206).
+  // A board with leaderboards on: one rank per leaderboard.
   const onBoard: Advocate = {
     ...advocate,
     Topics: [{ Id: 'TPC000000000001', Name: 'Product' }],
@@ -127,7 +123,6 @@ const advocate: Advocate = {
       },
     ],
     CustomFields: [],
-    // Agent::toArray (Agent.php:13-51) with the advocate's settings (AdvocateModule.php:269-286).
     Agent: {
       ID: 'agn000000000001',
       Created: '2026-05-01 09:00:00',
@@ -142,9 +137,9 @@ const advocate: Advocate = {
       AdvocateBoardAgentSettings: null,
     },
   };
-  // Without leaderboards: for no activity the ClickHouse ranks send Metric 0 and the last rank
-  // (LeaderBoardClickHouseDAO.php:165, LeaderboardModule.php:127-134), the older ones null (:208-267).
-  const clickhouse: Advocate = {
+  // On a board without leaderboards, a score without activity has Metric 0 and the last rank, or is
+  // null.
+  const withoutClicks: Advocate = {
     ...onBoard,
     Leaderboard: {
       share: { Rank: 3, TotalRanks: 12, Metric: 7 },
@@ -152,24 +147,23 @@ const advocate: Advocate = {
     },
     Agent: null,
   };
-  const legacy: Advocate = { ...onBoard, Leaderboard: { share: null, click: null } };
+  const withoutActivity: Advocate = { ...onBoard, Leaderboard: { share: null, click: null } };
 
   // @ts-expect-error - the API sends the boards as Boards, never BoardIds
   const boardIds = advocate.BoardIds;
   const topicNames: string[] = (onBoard.Topics ?? []).map((topic) => topic.Name);
   // Each kind of leaderboard needs a check before its fields are read.
   // @ts-expect-error - a list of leaderboards has no share
-  const unchecked = clickhouse.Leaderboard?.share;
+  const unchecked = withoutClicks.Leaderboard?.share;
   const share =
-    clickhouse.Leaderboard && !Array.isArray(clickhouse.Leaderboard)
-      ? clickhouse.Leaderboard.share
+    withoutClicks.Leaderboard && !Array.isArray(withoutClicks.Leaderboard)
+      ? withoutClicks.Leaderboard.share
       : null;
 
-  void [clickhouse, legacy, boardIds, topicNames, unchecked, share];
+  void [withoutClicks, withoutActivity, boardIds, topicNames, unchecked, share];
 }
 
 // An update needs a role or custom fields: with neither the API answers 400
-// (AdvocateController.php:763-822, 542-627).
 {
   const role: UpdateAdvocateParams = { boardId: 'BRD000000000001', role: 'contributor' };
   const fields: UpdateAdvocateParams = {
@@ -191,7 +185,7 @@ const advocate: Advocate = {
   void [role, fields, nothing, bareEntry, bulk];
 }
 
-// The list filters the docs list (AdvocatesQueryParser.php:91-99,139-142,179-361)
+// The list filters the docs list
 {
   const docs: AdvocateListParams = {
     boardId: 'BRD000000000001',
@@ -210,16 +204,15 @@ const advocate: Advocate = {
     shareAmountValue: 5,
     _count: 10,
   };
-  // Operator.php:13-18.
   const operators: AdvocateShareAmountOperator[] = ['==', '!=', '>', '>=', '<', '<='];
-  // @ts-expect-error - not one of the operators Operator.php:13-18 accepts
+  // @ts-expect-error - not one of the operators the API accepts
   const operator: AdvocateListParams = { boardId: 'BRD000000000001', shareAmountOperator: '=' };
 
   void [docs, filters, operators, operator];
 }
 
-// The board filters need boardId, and the activity filters exclude each other: the API answers
-// 400 otherwise (AdvocatesQueryParser.php:328-349).
+// The board filters need boardId, and the activity filters exclude each other: the API answers 400
+// otherwise
 {
   const none: AdvocateListParams = {};
   const search: AdvocateListParams = { q: 'jane', _page: 1, _count: 50, _order: 'name,1' };
@@ -250,7 +243,7 @@ const advocate: Advocate = {
   void [shareAmount, lastSeen, both, never];
 }
 
-// A bulk update resolves with the updated users and the refused entries (AdvocateController.php:353-366).
+// A bulk update resolves with the updated users and the refused entries.
 {
   const result: BulkUpdateAdvocatesResponse = { Users: [], Errors: [] };
   const refused: string[] = result.Errors.map((error) => error.ErrorMessage);
@@ -259,7 +252,7 @@ const advocate: Advocate = {
   void refused;
 }
 
-// The story list filters (StoryController.php:832-911)
+// The story list filters
 {
   const filters: StoryListParams = {
     status: 'published',
@@ -274,7 +267,7 @@ const advocate: Advocate = {
   void [filters, pending];
 }
 
-// A normal story takes tag names (StoryController.php, TagNamesInput).
+// A normal story takes tag names.
 {
   const tagged: CreateNormalStoryParams = {
     title: 'Launch',
@@ -287,7 +280,6 @@ const advocate: Advocate = {
 }
 
 // Boards
-// BoardConfig::getData (BoardConfig.php:85-131,845-881) as QueryBoards.php:218-229 sends it.
 const config: BoardConfig = {
   AdvocateLimit: null,
   Slug: 'oktopost',
@@ -328,7 +320,6 @@ const config: BoardConfig = {
   CanManipulateGamificationFeature: true,
   IsMessageEditEnabled: true,
   Channels: 'FacebookPersonal,LinkedInPersonal,Twitter',
-  // QueryBoards.php:223 replaces the stored JSON with getRolesAsArray() (BoardRole.php:25-30).
   Roles: [
     {
       Id: 'advocate',
@@ -353,7 +344,7 @@ const config: BoardConfig = {
   WorkflowID: '',
 };
 
-// A board without custom fields has no CustomFields key (QueryBoards.php:174-229)
+// A board without custom fields has no CustomFields key
 {
   const board: Board = {
     Config: config,
@@ -365,7 +356,7 @@ const config: BoardConfig = {
     HasPendingMessages: false,
     HasTopics: true,
   };
-  // The leaderboard configs come only when the leaderboard is on (BoardConfig.php:861-878).
+  // The leaderboard configs come only when the leaderboard is on.
   const withLeaderboard: BoardConfig = {
     ...config,
     IsLeaderboardEnabled: true,
@@ -375,7 +366,6 @@ const config: BoardConfig = {
   const fetched: Board = {
     ...board,
     Config: withLeaderboard,
-    // Advocacy/CustomFields/CustomField.php:58-78; BoardController.php:32-40.
     CustomFields: [
       {
         ID: '0CF000000000001',
@@ -395,15 +385,15 @@ const config: BoardConfig = {
 }
 
 // Stories and topics
-// A story preview frame is a number (Story.php:98)
+// A story preview frame is a number
 {
   expectTypeOf<Story['PreviewFrame']>().toEqualTypeOf<number | null>();
 }
 
 // One story has its messages, media and topics by id and its tags with their ids, and a repost has
-// the post it shares; a list row has lists and names instead (StoryQueryObjectsLoader.php:196-483).
+// the post it shares; a list row has lists and names instead
 {
-  // StoryQueryObjectsLoader.php:391-408; a message without a video has NULL in the video columns.
+  // A message without a video has null in the video fields.
   const message: StoryMessage = {
     Id: '005000000000001',
     Network: 'LinkedIn',
@@ -421,7 +411,7 @@ const config: BoardConfig = {
     PreviewFrame: null,
     Media: [],
   };
-  // A new story: ModifiedBy is set by the first edit (Story.php:73, StoryObjects.php:1085).
+  // A new story: ModifiedBy is null until the first edit.
   const fields = {
     ID: '0AS000000000001',
     Created: '2026-12-01 09:00:00',
@@ -458,7 +448,6 @@ const config: BoardConfig = {
     Media: { '026000000000001': { Id: '026000000000001', Type: 'image' } },
     Topics: { TPC000000000001: { Id: 'TPC000000000001', Name: 'Product' } },
     Tags: [{ Id: '0AF000000000001', Tag: 'Launch' }],
-    // BaseObject.php:55-57 with Postlog.php:145-174.
     Postlog: {
       Id: '007000000000001',
       Created: '2026-11-30 10:00:00',
@@ -492,7 +481,7 @@ const config: BoardConfig = {
     },
   };
   const notRepost: Story = { ...repost, PostlogId: null, Postlog: null };
-  // StoryQuery.php:128-146; SharedBy comes from BoardStoriesEnrichment.php:17-51.
+  // SharedBy comes only with boardId.
   const row: StoryListItem = {
     ...fields,
     Messages: [message],
@@ -501,7 +490,6 @@ const config: BoardConfig = {
     Tags: ['Launch'],
     Postlog: [],
     PreviewStatus: 'published',
-    // PostlogDAO.php:133-153, Credential.php:228-260.
     ResharePostAuthor: {
       Id: '003000000000001',
       Name: 'Oktopost',
@@ -527,7 +515,7 @@ const config: BoardConfig = {
   void [notRepost, topicNames, topicOfRow, previewStatus];
 }
 
-// A topic counts with numbers and lists its custom fields (QueryTopic.php:47-54,115-126)
+// A topic counts with numbers and lists its custom fields
 {
   const topic: Topic = {
     Id: 'TPC000000000001',

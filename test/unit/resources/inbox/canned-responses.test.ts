@@ -6,8 +6,6 @@ const API = 'https://api.oktopost.com/v2/canned-response';
 
 describe('inbox.cannedResponses at the fetch boundary', () => {
   it('list sends the search, paging and order it is given and resolves to the page', async () => {
-    // CannedResponseController::indexAction answers CannedResponseQuery::query(), Total and Items
-    // (CannedResponseController.php:47-59, CannedResponseQuery.php:189-197).
     const api = createFakeApi([{ Result: true, Total: 3, Items: [cannedResponse(3)] }]);
 
     const page = await api.client.inbox.cannedResponses.list({
@@ -28,7 +26,6 @@ describe('inbox.cannedResponses at the fetch boundary', () => {
   });
 
   it('get resolves to the CannedResponse, with the author of its last edit', async () => {
-    // CannedResponseController::getAction (CannedResponseController.php:28-45).
     const edited = {
       ...cannedResponse(1),
       Modified: '2026-12-01 10:00:00',
@@ -46,8 +43,6 @@ describe('inbox.cannedResponses at the fetch boundary', () => {
   });
 
   it('create posts the name, content and visibility and resolves to the CannedResponse', async () => {
-    // CannedResponseController::postAction reads name, content and visibility and answers the
-    // saved row (CannedResponseController.php:61-88).
     const created = {
       ...cannedResponse(2),
       Name: 'Pricing inquiry',

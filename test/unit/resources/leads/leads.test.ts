@@ -5,13 +5,10 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 const API = 'https://api.oktopost.com/v2';
 const ID = '0ld000000000001';
 
-// JsonResponse::success() (library/Oktopost/Web/JsonResponse.php:200-203).
 const SUCCESS = { Result: true };
 
 describe('leads.leads at the fetch boundary', () => {
   it('get sends GET /lead/:id and resolves to the Lead with its linked records', async () => {
-    // LeadController.php:194-204; RemoteLeads lists the records the lead is linked to (:100-121),
-    // and a synced lead reads linked (LeadStatusMapper.php:30-32,48-54).
     const linked = {
       ...lead(1),
       Status: 'linked',
@@ -40,7 +37,6 @@ describe('leads.leads at the fetch boundary', () => {
     ['all_leads: true', { all_leads: true }, '/lead?all_leads=1'],
     ['all_leads: false', { all_leads: false }, '/lead?all_leads=0'],
   ])('list with %s sends its query and resolves to the page', async (_, params, path) => {
-    // LeadController.php:134-192.
     const api = createFakeApi([{ Result: true, Items: [lead(1)], Total: 1 }]);
 
     const result = await api.client.leads.leads.list(params);
@@ -50,7 +46,6 @@ describe('leads.leads at the fetch boundary', () => {
   });
 
   it('delete sends DELETE /lead/:id and resolves to undefined', async () => {
-    // LeadController.php:206-211.
     const api = createFakeApi([SUCCESS]);
 
     const result = await api.client.leads.leads.delete(ID);

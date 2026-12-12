@@ -14,7 +14,7 @@ const API = 'https://api.oktopost.com/v2';
 
 describe('listAll of a list that pages in one request', () => {
   it('publishing.messages.listAll by ids reads the one page the ids fit in', async () => {
-    // MessageController.php:563 takes at most 100 ids, so they fit in one page of 100.
+    // The API takes at most 100 ids, so they fit in one page of 100.
     const rows = ['005000000000001', '005000000000002'].map((Id) => ({
       Id,
       CampaignId: '002000000000001',
@@ -59,7 +59,7 @@ describe('events.webhookLog.listAll keeps its tie-breakers after the order the c
 
 const ANSWER = { Result: true, Items: [], Total: 0 };
 
-describe('list sends the paging parameters its controller reads', () => {
+describe('list sends the paging parameters its endpoint reads', () => {
   it.each([
     [
       'account.cnames.list',
@@ -121,7 +121,6 @@ describe('list sends the paging parameters its controller reads', () => {
       '/media-folder?orderBy=created&orderDir=asc&_page=1',
     ],
     [
-      // MediaFoldersDAO.php:41 sorts ascending for any truthy orderDir, desc included.
       'media.folders.list in descending order, which sends no orderDir',
       (c: Oktopost) => c.media.folders.list({ orderBy: 'name', orderDir: 'desc', _count: 100 }),
       '/media-folder?orderBy=name&_count=100',
@@ -159,7 +158,6 @@ describe('list sends the paging parameters its controller reads', () => {
       '/board-topic?boardId=BRD000000000001&_page=1&_count=1000&_order=name%2C1',
     ],
     [
-      // QueryMessageAssets.php:73-75 keys its only filter m.network, which no request can reach.
       'publishing.messages.list',
       (c: Oktopost) => c.publishing.messages.list({ campaignId: '002000000000001', _page: 1 }),
       '/message?campaignId=002000000000001&_page=1',
@@ -173,7 +171,6 @@ describe('list sends the paging parameters its controller reads', () => {
   });
 
   it('streams.streams.list keeps Total', async () => {
-    // StreamController::indexAction answers through JsonResponse::query() (StreamController.php:212).
     const stream = {
       Id: '00F000000000001',
       Created: '2026-09-01 10:00:00',
@@ -192,26 +189,26 @@ describe('list sends the paging parameters its controller reads', () => {
   });
 
   it('types reject the calls the API always refuses', () => {
-    // @ts-expect-error - MessageController.php:547-554 answers 400 without campaignId or ids
+    // @ts-expect-error - the API answers 400 without campaignId or ids
     const noArguments: Parameters<Oktopost['publishing']['messages']['list']> = [];
     // @ts-expect-error - the same for an empty filter
     const noFilter: MessageListParams = { withTags: 1 };
-    // @ts-expect-error - the API never applies network (QueryMessageAssets.php:73-75)
+    // @ts-expect-error - the API never applies network
     const byNetwork: MessageListParams = { campaignId: '002000000000001', network: 'LinkedIn' };
     // @ts-expect-error - listAll needs the filter too
     const listAllNoFilter: MessageListAllParams = { withTags: 1 };
-    // @ts-expect-error - CustomCalendarEventsController.php:229 refuses a ,0 or ,1 suffix
+    // @ts-expect-error - the API refuses a ,0 or ,1 suffix
     const eventOrder: CustomCalendarEventListParams = { _order: 'created,0' };
-    // @ts-expect-error - MediaFoldersDAO.php:26-29 orders by created or name only
+    // @ts-expect-error - folders sort by created or name only
     const folderOrder: FolderListParams = { orderBy: 'size' };
-    // @ts-expect-error - StreamController.php:200-213 never reads position
+    // @ts-expect-error - the stream list takes no position
     const streamPosition: StreamListParams = { position: 1 };
-    // @ts-expect-error - QueryMedia.php:18, 112-115 serves 12 for a size outside its list
+    // @ts-expect-error - the API serves 12 for a page size it does not take
     const mediaPageSize: MediaListParams = { _count: 20 };
-    // @ts-expect-error - IntegrationValidator.php:25-34 refuses a type ApiIntegrationType.php:13-20 lacks
-    const proofpoint: CreateIntegrationParams = { type: 'proofpoint', cnameId: '0CN000000000001' };
+    // @ts-expect-error - not an integration type the API accepts
+    const unknownType: CreateIntegrationParams = { type: 'unknown', cnameId: '0CN000000000001' };
 
     void [noArguments, noFilter, byNetwork, listAllNoFilter, eventOrder, folderOrder];
-    void [streamPosition, mediaPageSize, proofpoint];
+    void [streamPosition, mediaPageSize, unknownType];
   });
 });

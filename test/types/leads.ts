@@ -1,14 +1,13 @@
 // Type-level checks: `npm run typecheck` (`tsc --noEmit` over `test/`) compiles this file and
 // vitest does not run it, so each check is a typed fixture, an `expectTypeOf` or an expected
 // type error.
-// Each fixture is what the API sends, shaped from the PHP cited next to it, assigned to the SDK
-// type: a field the type lacks, a required field the API leaves out, or a value outside a union
-// fails the typecheck.
+// Each fixture is what the API sends, assigned to the SDK type: a field the type lacks, a required
+// field the API leaves out, or a value outside a union fails the typecheck.
 import { expectTypeOf } from 'vitest';
 import type { Lead, LeadActivity, LeadRemoteLink } from '../../src/types/leads.js';
 
 // Leads
-// A lead without a name or a linked record (OutboundLead.php:35-50, LeadController.php:77-126)
+// A lead without a name or a linked record
 {
   const anonymous: Lead = {
     Id: '0ld000000000001',
@@ -27,11 +26,10 @@ import type { Lead, LeadActivity, LeadRemoteLink } from '../../src/types/leads.j
     Location: null,
     Website: null,
     Status: 'new',
-    // ProfileProperty.php:206 may leave the URL out.
+    // A profile can come without a URL.
     Profiles: [{ Network: 'LinkedIn', Url: null }],
   };
-  // RemoteDataLoader.php:108-145 may find no identifier; LeadController.php:104-115 sends no link
-  // without an integration.
+  // A linked record can come without an identifier.
   const linked: Lead = {
     ...anonymous,
     Status: 'linked',
@@ -50,7 +48,7 @@ import type { Lead, LeadActivity, LeadRemoteLink } from '../../src/types/leads.j
 }
 
 // Lead activities
-// Names the lead ContactId, and the profile may be null (LeadActivityMapper.php:22-32, OutboundLeadActivity.php:28-36)
+// An activity names the lead ContactId, and its profile may be null
 {
   const activity: LeadActivity = {
     Id: 'act000000000001',

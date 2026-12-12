@@ -7,7 +7,6 @@ const API = 'https://api.oktopost.com/v2';
 
 describe('media.uploads', () => {
   it('get reads the upload at its path', async () => {
-    // UploadController.php:175-192 loads the upload by id.
     const api = createFakeApi([{ Result: true, Upload: upload }]);
 
     const result = await api.client.media.uploads.get(upload.Id);
@@ -19,7 +18,6 @@ describe('media.uploads', () => {
   });
 
   it('list sends its status and paging, and returns the page', async () => {
-    // UploadController.php:147-173 reads status, _page and _count (1 to 100).
     const failed = {
       ...upload,
       Id: '0up000000000002',
@@ -40,9 +38,7 @@ describe('media.uploads', () => {
   });
 
   it('create posts the source once encoded, since the API reads it without decoding again', async () => {
-    // UploadController.php:194-218 reads source, name and mimeType as they are and answers the
-    // pending upload, whose size MediaUploader::createUpload sets to -1 until the download starts
-    // (MediaUploader.php:255-258; RemoteUpload.php:76-93 for the other defaults).
+    // TotalSize is -1 until the API knows the size.
     const pending = {
       ...upload,
       Modified: upload.Created,
@@ -74,10 +70,7 @@ describe('media.uploads', () => {
 
 describe('media.uploads.validateVideo', () => {
   it('returns each network rule a video breaks, and an empty object where it breaks none', async () => {
-    // VideoProcessor::validateForAllNetworks (VideoProcessor.php:282-297) starts every network at
-    // errors [] and replaces it with Error::errors()[$network], keyed by the rule
-    // (VideoValidator.php:43-54; the message from Duration.php:44-46). The id is the media's
-    // (VideoValidateController.php:18-23, IMediaModule::resolve).
+    // The API sends an empty map as a list.
     const tooLong = { duration: 'Video duration cannot exceed 2 minutes 20 seconds' };
     const api = createFakeApi([
       {
@@ -101,8 +94,6 @@ describe('media.uploads.validateVideo', () => {
   });
 
   it('resolves to null while the video is still being processed', async () => {
-    // VideoValidateController.php:65-68: fail(['Please try again later']), which JsonResponse turns
-    // into a 400 (JsonResponse.php:68-74,175-195).
     const api = createFakeApi([
       Response.json({ Result: false, Errors: ['Please try again later'] }, { status: 400 }),
     ]);
@@ -111,7 +102,7 @@ describe('media.uploads.validateVideo', () => {
   });
 
   it('still throws any other 400', async () => {
-    // Only the message VideoValidateController.php:67 sends means "still processing".
+    // Only the message of the test above means that the video is still being processed.
     const api = createFakeApi([
       Response.json({ Result: false, Errors: { API: { Error: 'Bad request' } } }, { status: 400 }),
     ]);
@@ -126,10 +117,9 @@ describe('media.uploads.validateVideo', () => {
 
 describe('media.uploads.list source', () => {
   const source = upload.Source;
-  // UploadController.php:150 runs urldecode() on the value PHP has already decoded into $_GET.
-  // PHP's urldecode() turns `+` into a space and `%` with two hex digits into that byte, and keeps
-  // every other byte (ext/standard/url.c, php_url_decode).
-  const urldecode = (value: string): string => {
+  // The API decodes `source` once more after the query string: `+` becomes a space, and `%` with
+  // two hex digits becomes that byte.
+  const decodedByApi = (value: string): string => {
     const bytes = Buffer.from(value, 'utf8');
     const decoded: number[] = [];
     for (let i = 0; i < bytes.length; i++) {
@@ -156,7 +146,7 @@ describe('media.uploads.list source', () => {
     expect(api.requests[0].url).toBe(
       `${API}/upload?source=https%3A%2F%2Fcdn.example.com%2Fvideos%2Flaunch%252520day%252Bfinal.mp4&status=complete`,
     );
-    expect(urldecode(sentSource(api.requests[0].url))).toBe(source);
+    expect(decodedByApi(sentSource(api.requests[0].url))).toBe(source);
     expect(page).toEqual({ Items: [upload], Total: 1 });
   });
 
@@ -171,7 +161,7 @@ describe('media.uploads.list source', () => {
     await api.client.media.uploads.list({ source: plain });
 
     expect(sentSource(api.requests[0].url)).toBe(plain);
-    expect(urldecode(sentSource(api.requests[0].url))).toBe(plain);
+    expect(decodedByApi(sentSource(api.requests[0].url))).toBe(plain);
   });
 
   it('keeps an encoded sequence in the URL as it was created', async () => {
@@ -183,11 +173,11 @@ describe('media.uploads.list source', () => {
     expect(sentSource(api.requests[0].url)).toBe(
       'https://cdn.example.com/caf%25C3%25A9/a%252520b%2Bc.mp4',
     );
-    expect(urldecode(sentSource(api.requests[0].url))).toBe(encoded);
+    expect(decodedByApi(sentSource(api.requests[0].url))).toBe(encoded);
   });
 
   it('keeps a long URL without % or + at its length, under the 2000 bytes the API reads', async () => {
-    // UploadController.php:150 reads getString('source', 2000) and answers 400 above it.
+    // The API answers 400 to a source over 2000 bytes.
     const long = `https://cdn.example.com/${'a/'.repeat(700)}v.mp4`;
     const api = createFakeApi([{ Result: true, Items: [], Total: 0 }]);
 
@@ -205,7 +195,7 @@ describe('media.uploads.list source', () => {
       uploads.push(item);
     }
 
-    expect(urldecode(sentSource(api.requests[0].url))).toBe(source);
+    expect(decodedByApi(sentSource(api.requests[0].url))).toBe(source);
     expect(uploads).toEqual([upload]);
   });
 

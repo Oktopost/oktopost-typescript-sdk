@@ -1,14 +1,8 @@
-// The rows the inbox lists answer with, as the Oktopost-App origin/master code builds them.
 import { id } from '../../helpers/id.js';
 
 const author = { Id: '00A000000000001', Name: 'Ann Lee', Email: 'ann@example.com' };
 
-/**
- * A row of the CannedResponse table (squids/db/2024/05/01/CannedResponse/create.sql), as
- * CannedResponseQuery reads it with SELECT * and replaces CreatedBy, and ModifiedBy once set, with
- * the user's Id, Name and Email (CannedResponseQuery.php:37-70). Deleted is Common::END_OF_TIME
- * for every row the API returns (:99).
- */
+/** A row of GET /canned-response. */
 export function cannedResponse(index: number) {
   return {
     ID: id('cnr', index),
@@ -26,7 +20,6 @@ export function cannedResponse(index: number) {
 }
 
 function profile(remoteId: string, type: string, name: string, username: string) {
-  // engagement/src/Engagement/Profile.php:29-44.
   return {
     Id: `0sp${remoteId.slice(-12)}`,
     Created: '2026-01-05 12:00:00',
@@ -43,12 +36,7 @@ function profile(remoteId: string, type: string, name: string, username: string)
   };
 }
 
-/**
- * An open, unassigned X mention as Mapper::getArrayFor maps an engagement Item
- * (engagement/src/Engagement/Item.php:51-79): its Data is an ItemMention (ItemData/AbstractItemData.php:16-29,
- * ItemData/ItemMention.php:23-34) whose Content is a MentionContent
- * (ItemData/Content/MentionContent.php:21-30, sdb/src/SDBView/Objects/MentionContent.php:19-25).
- */
+/** An open, unassigned mention on X. */
 export function conversation(index: number) {
   const itemId = id('eit', index);
   return {
@@ -98,11 +86,7 @@ export function conversation(index: number) {
   };
 }
 
-/**
- * A row of GET /conversation-tag: the columns QueryConversationTags selects
- * (QueryConversationTags.php:16-21). Tag IDs are 15 characters starting with etg
- * (ConversationTagController.php:58).
- */
+/** A row of GET /conversation-tag, which has no InboxId. */
 export function conversationTag(index: number) {
   return {
     Id: id('etg', index),

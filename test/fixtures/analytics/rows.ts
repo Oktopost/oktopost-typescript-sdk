@@ -1,11 +1,6 @@
-// The rows the analytics lists answer with, as the Oktopost-App origin/master code builds them.
 import { id } from '../../helpers/id.js';
 
-/**
- * A row of GET /click: the columns QueryClicks selects (QueryClicks.php:61-91), with Picture cast to
- * an int (:140) and LeadId blanked for a click the People service has no lead for (:201-219).
- * ConvertedDate is the zero date until the click converts (:133).
- */
+/** A row of GET /click. ConvertedDate is the zero date until the click converts. */
 export function click(index: number) {
   return {
     Id: id('009', index),
@@ -36,11 +31,7 @@ export function click(index: number) {
   };
 }
 
-/**
- * A row of GET /dashboard: the columns DashboardQuery selects (DashboardQuery.php:217-229), with
- * IsFavorite as a bool and IsShared and HasSharedPassword dropped for an account without link
- * sharing (:40-76).
- */
+/** A row of GET /dashboard. */
 export function dashboardListItem(index: number) {
   return {
     Id: id('dsh', index),

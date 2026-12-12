@@ -4,7 +4,6 @@ import { rateLimiterCount } from '../../../src/http/rate-limiter.js';
 import { id } from '../../helpers/id.js';
 import { publicMethodNames } from '../../helpers/public-methods.js';
 
-// MeController::indexAction (api/modules/v2/controllers/MeController.php:7-18) through json().
 const ME = {
   Result: true,
   User: { Id: '00A000000000001', Name: 'Ann Lee', Email: 'ann@example.com' },

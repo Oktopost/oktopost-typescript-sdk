@@ -4,8 +4,6 @@ import { BOARD, topicRow } from '../../../fixtures/advocacy/rows.js';
 
 const API = 'https://api.oktopost.com/v2';
 
-// BoardTopicController.php:78,106 answer jsonResponse('BoardTopic', ...) with Topic::getData():
-// BaseObject's Id, Created, Modified, then Topic::_initData (library/Oktopost/Objects/Topic.php:29-40).
 const boardTopic = {
   Id: 'TPC000000000001',
   Created: '2026-11-02 08:15:00',
@@ -22,8 +20,6 @@ const boardTopic = {
 
 describe('advocacy.topics', () => {
   it('list sends the board and the search, and resolves to the page of topics', async () => {
-    // BoardTopicController::indexAction reads boardId and q and answers JsonResponse::query()
-    // (BoardTopicController.php:21-24,43-57).
     const topics = [topicRow(1), { ...topicRow(2), CustomFields: [] }];
     const api = createFakeApi([{ Result: true, Items: topics, Total: 2 }]);
 
@@ -51,8 +47,7 @@ describe('advocacy.topics', () => {
   });
 
   it('create returns null when the API adds no topic', async () => {
-    // TopicsModule.php:227,271 return [] when the user's role may not create topics, and the
-    // controller answers Arrays::first([]), which is null.
+    // The API adds none when the API user may not create topics.
     const api = createFakeApi([{ Result: true, BoardTopic: null }]);
 
     const topic = await api.client.advocacy.topics.create({ boardId: BOARD, name: 'Product news' });
@@ -67,9 +62,7 @@ describe('advocacy.topics', () => {
     expect(topic).toBeNull();
   });
 
-  it('update returns the saved name over the stale one the API answers with', async () => {
-    // BoardTopicController.php:62,78 answer with the Topic loaded before TopicsModule.php:274-293
-    // loads and saves another instance.
+  it('update returns the topic the API answers with, under its new name', async () => {
     const api = createFakeApi([{ Result: true, BoardTopic: boardTopic }]);
 
     const topic = await api.client.advocacy.topics.update('TPC000000000001', {

@@ -1,8 +1,7 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 
-// QueryWebhookPayloadLogs.php:33-42 selects Payload as the stored JSON text, and :12-18 turns an
-// empty Error into null.
+// Payload is JSON text, and Error is null when there was none.
 const entry = {
   Id: '0WC000000000001',
   WebhookPayloadId: '0WB000000000001',

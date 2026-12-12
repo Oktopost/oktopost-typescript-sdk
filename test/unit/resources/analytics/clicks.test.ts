@@ -6,7 +6,6 @@ const API = 'https://api.oktopost.com/v2/click';
 
 describe('analytics.clicks at the fetch boundary', () => {
   it('list sends the filters, order and paging it is given and resolves to the page', async () => {
-    // ClickController::indexAction answers through JsonResponse::query() (ClickController.php:62-76).
     const api = createFakeApi([{ Result: true, Items: [click(1), click(2)], Total: 52 }]);
 
     const page = await api.client.analytics.clicks.list({

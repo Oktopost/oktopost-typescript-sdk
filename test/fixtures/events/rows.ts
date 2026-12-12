@@ -1,10 +1,6 @@
-// The rows the events lists answer with, as the Oktopost-App origin/master code builds them.
 import { id } from '../../helpers/id.js';
 
-/**
- * A row of GET /webhook: the columns QueryWebhooks selects, with the date of the latest payload
- * (QueryWebhooks.php:25-36) and IsEnabled cast to an int (:84-88).
- */
+/** A row of GET /webhook, whose IsEnabled is 0 or 1 and not a boolean. */
 export function webhookRow(index: number) {
   return {
     Id: id('0WA', index),

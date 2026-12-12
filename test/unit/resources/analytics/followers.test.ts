@@ -3,9 +3,6 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2/followers';
 
-// FollowersController::getAction answers Data with the profile's Followers, FollowersAdded and
-// HistoryDate per day (FollowersController.php:47-91), INT and DATETIME columns of the network's
-// ProfileHistory table (analytics/releases/schema/2015/07/SocailAnalytics.sql:247-260).
 const history = [
   { Followers: 1000, FollowersAdded: 10, HistoryDate: '2026-11-01 00:00:00' },
   { Followers: 1012, FollowersAdded: 12, HistoryDate: '2026-11-02 00:00:00' },
@@ -30,8 +27,7 @@ describe('analytics.followers at the fetch boundary', () => {
     expect(result).toStrictEqual(history);
   });
 
-  it('get sends no query without a date range, and resolves to the empty Data of a profile of another account', async () => {
-    // The API answers Data: [] for a profile of another account (FollowersController.php:57-60).
+  it('get sends no query without a date range, and resolves to an empty Data', async () => {
     const api = createFakeApi([{ Result: true, Data: [] }]);
 
     const result = await api.client.analytics.followers.get('003000000000002');

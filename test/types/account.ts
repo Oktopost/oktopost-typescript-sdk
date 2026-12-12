@@ -1,9 +1,8 @@
 // Type-level checks: `npm run typecheck` (`tsc --noEmit` over `test/`) compiles this file and
 // vitest does not run it, so each check is a typed fixture, an `expectTypeOf` or an expected
 // type error.
-// Each fixture is what the API sends, shaped from the PHP cited next to it, assigned to the SDK
-// type: a field the type lacks, a required field the API leaves out, or a value outside a union
-// fails the typecheck.
+// Each fixture is what the API sends, assigned to the SDK type: a field the type lacks, a required
+// field the API leaves out, or a value outside a union fails the typecheck.
 import { expectTypeOf } from 'vitest';
 import type {
   Cname,
@@ -22,7 +21,6 @@ import type {
 import type { Flag } from '../../src/types/common.js';
 
 // Users
-// User::getData (User.php:194-218) with Timezone and Language (UserController.php:69-78).
 const created: User = {
   Id: '00A000000000002',
   Created: '2026-12-01 09:00:00',
@@ -36,7 +34,6 @@ const created: User = {
   PictureUrl: '',
   LastLogin: '',
   LastBoardLogin: '',
-  // The 'Boolean' type User.php:206 declares matches no cast in BaseObject.php:700-716.
   HasBrowserExtension: '',
   LinkedInId: '',
   LinkedInName: '',
@@ -52,7 +49,7 @@ const created: User = {
   Language: 'en',
 };
 
-// Get adds the teams of a user in a team (UserController.php:92-100)
+// Get adds the teams of a user in a team
 {
   const fetched: User = {
     ...created,
@@ -63,7 +60,7 @@ const created: User = {
   void fetched;
 }
 
-// A list row names a custom role by its name (QueryUsers.php:21-30)
+// A list row names a custom role by its name
 {
   const row: UserListItem = {
     Id: '00A000000000002',
@@ -79,7 +76,6 @@ const created: User = {
 }
 
 // A user can be created without a password or a time zone, and with a custom role's id
-// (UserController.php:20-39,55-67,110-140; User.php:815-818 sets a random password).
 {
   const minimal: CreateUserParams = {
     firstName: 'Ann',
@@ -88,20 +84,18 @@ const created: User = {
     role: 'publisher',
   };
   const customRole: CreateUserParams = { ...minimal, role: '020000000000001', language: 'de' };
-  // @ts-expect-error - the account already has its owner (UserController.php:24-28)
+  // @ts-expect-error - owner is refused
   const owner: CreateUserParams = { ...minimal, role: 'owner' };
-  // @ts-expect-error - approver is refused too (UserController.php:120)
+  // @ts-expect-error - approver is refused too
   const approver: CreateUserParams = { ...minimal, role: 'approver' };
-  // @ts-expect-error - not one of Language::getAll() (UserController.php:43)
+  // @ts-expect-error - not a language of the app
   const klingon: UpdateUserParams = { language: 'tlh' };
-  // Language.php:13-19.
   const languages: UserLanguage[] = ['de', 'en', 'es', 'fr', 'ja', 'nl', 'pt'];
 
   void [minimal, customRole, owner, approver, klingon, languages];
 }
 
 // Social profiles
-// CredentialMapper.php:15-23.
 const fetched: SocialProfile = {
   Id: '003000000000001',
   Created: '2026-11-01 09:00:00',
@@ -116,7 +110,7 @@ const fetched: SocialProfile = {
   Teams: [{ Id: '025000000000001', Name: 'EMEA' }],
 };
 
-// A list row has neither NetworkAccountId nor Teams (QueryCredentials.php:34-44)
+// A list row has neither NetworkAccountId nor Teams
 {
   const row: SocialProfile = {
     Id: fetched.Id,
@@ -136,7 +130,7 @@ const fetched: SocialProfile = {
   void [fetched, row, misspelled];
 }
 
-// includeIsAdvocateAttached adds a boolean to each list row (QueryCredentials.php:92-111)
+// includeIsAdvocateAttached adds a boolean to each list row
 {
   const params: SocialProfileListParams = { includeIsAdvocateAttached: 1 };
   const attached: SocialProfile = { ...fetched, IsAdvocateAttached: false };
@@ -146,7 +140,7 @@ const fetched: SocialProfile = {
 }
 
 // Targeting presets
-// A LinkedIn preset nulls what it does not target and names each place (AudienceTargetingPresetService.php:258-354)
+// A LinkedIn preset has null where it does not target, and names each place
 {
   const preset: TargetingPreset = {
     Id: '0tp000000000001',
@@ -171,7 +165,7 @@ const fetched: SocialProfile = {
 }
 
 // Cnames
-// Get, create and update send the certificate fields; list rows do not (CnameController.php:57,77,97; QueryCname.php:21-27)
+// Get, create and update send the certificate fields; list rows do not
 {
   const row: Cname = {
     Id: '0CN000000000001',
@@ -180,7 +174,6 @@ const fetched: SocialProfile = {
     AccountId: '001000000000001',
     Name: 'go.example.com',
   };
-  // Cname.php:31-34, CertificateState.php:13-15.
   const fetched: Cname = {
     ...row,
     IsSecure: false,
@@ -193,7 +186,6 @@ const fetched: SocialProfile = {
 }
 
 // Notifications
-// NotificationController.php:83-93: every key but the Inbox ones, hidden ones forced to false.
 const withoutInbox: NotificationSettings = {
   EmailDaily: true,
   EmailWeekly: false,
@@ -213,7 +205,7 @@ const withoutInbox: NotificationSettings = {
   EmailStepApproversListChanged: false,
 };
 
-// The Inbox keys come only with Inbox (NotificationController.php:95-98)
+// The Inbox keys come only with Inbox
 {
   const withInbox: NotificationSettings = {
     ...withoutInbox,
@@ -230,7 +222,7 @@ const withoutInbox: NotificationSettings = {
   void [withoutInbox, withInbox, sentBack];
 }
 
-// An update can send every key the settings have (NotificationController.php:167-182)
+// An update can send every key the settings have
 {
   expectTypeOf<keyof UpdateNotificationParams>().toEqualTypeOf<keyof NotificationSettings>();
   expectTypeOf<UpdateNotificationParams['EmailPostFailed']>().toEqualTypeOf<Flag | undefined>();

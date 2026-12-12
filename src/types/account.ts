@@ -361,8 +361,8 @@ export interface UpdateIntegrationParams {
 }
 
 /**
- * What an integration action returned, as its handler built it, such as the record a CRM created.
- * An empty result is `[]`.
+ * What an integration action returned, such as the record a CRM created. Its fields depend on the
+ * action, and an empty result is `[]`.
  */
 export type IntegrationActionResult = Record<string, unknown> | unknown[];
 

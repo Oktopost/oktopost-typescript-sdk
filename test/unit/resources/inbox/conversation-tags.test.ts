@@ -39,8 +39,6 @@ describe('conversationTags at the fetch boundary', () => {
   });
 
   it('get resolves to the Tag with its inbox', async () => {
-    // ConversationTagController::getAction maps the engagement Tag, InboxId included
-    // (ConversationTagController.php:54-71, engagement/src/Engagement/Tag.php:21-29).
     const tag = { ...conversationTag(1), InboxId: 'ein000000000001' };
     const api = createFakeApi([{ Result: true, Tag: tag }]);
 
@@ -53,8 +51,6 @@ describe('conversationTags at the fetch boundary', () => {
   });
 
   it('update posts the new text to the tag and resolves to undefined', async () => {
-    // A POST to /conversation-tag/:id reaches putAction, which reads tag and answers success()
-    // (ConversationTagController.php:73-92).
     const api = createFakeApi([{ Result: true }]);
 
     const result = await api.client.inbox.conversationTags.update('etg000000000001', {
@@ -68,11 +64,11 @@ describe('conversationTags at the fetch boundary', () => {
   });
 
   it('rejects the page sizes and order keys the API refuses', () => {
-    // @ts-expect-error - the API caps the page size at 20 (QueryConversationTags.php:55-58)
+    // @ts-expect-error - the API caps the page size at 20
     const tooLarge: ConversationTagListParams = { _count: 25 };
-    // @ts-expect-error - the API orders only by created and tag (QueryConversationTags.php:48-51)
+    // @ts-expect-error - the API orders only by created and tag
     const byName: ConversationTagListParams = { _order: 'name,1' };
-    // @ts-expect-error - every key joined by | is checked the same way (DataQueryValidator.php:106-111)
+    // @ts-expect-error - every key joined by | is checked the same way
     const thenByName: ConversationTagListParams = { _order: 'created,0|name,1' };
 
     void [tooLarge, byName, thenByName];

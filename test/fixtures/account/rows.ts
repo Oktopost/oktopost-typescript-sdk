@@ -1,10 +1,6 @@
-// The rows the account lists answer with, as the Oktopost-App origin/master code builds them.
 import { id } from '../../helpers/id.js';
 
-/**
- * A row of GET /user: the columns QueryUsers selects (QueryUsers.php:21-30); Role is a built-in
- * role's id or a custom role's name.
- */
+/** A row of GET /user. Role is a built-in role's id or a custom role's name. */
 export function userRow(index: number) {
   return {
     Id: id('00A', index),
@@ -17,10 +13,7 @@ export function userRow(index: number) {
   };
 }
 
-/**
- * CredentialTargetingPresetController::toArray (CredentialTargetingPresetController.php:16-35) of a
- * LinkedIn preset, which nulls what it does not target (AudienceTargetingPresetService.php:258-354).
- */
+/** A LinkedIn targeting preset, with null in the lists it does not target by. */
 export function targetingPreset(index: number) {
   return {
     Id: id('0tp', index),

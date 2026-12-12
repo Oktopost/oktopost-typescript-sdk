@@ -7,7 +7,6 @@ import { version } from '../../../package.json';
 
 const API_KEY = 'k3y-that-stays-in-the-client';
 
-// MeController::indexAction (api/modules/v2/controllers/MeController.php:7-18) through json().
 const ME = {
   Result: true,
   User: { Id: '00A000000000001', Name: 'Ann Lee', Email: 'ann@example.com' },

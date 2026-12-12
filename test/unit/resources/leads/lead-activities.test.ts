@@ -14,9 +14,6 @@ function activityDate(n: number): string {
     .replace('T', ' ');
 }
 
-// LeadActivityController.php:109-125 answers {Items} plus Next when the page has items, and
-// json() adds Result; each item is an OutboundLeadActivity (LeadActivityMapper.php:22-32), here a
-// click, whose Data is ClickActivity::getApiData (ClickActivity.php:51-54).
 function activity(n: number) {
   return {
     Id: id('act', n),
@@ -35,7 +32,7 @@ function activities(from: number, count: number) {
   return Array.from({ length: count }, (_, i) => activity(from + i));
 }
 
-// PaginationEncryption.php:20-27: Next is base64, so it carries +, / and =.
+// Next can carry +, / and =, which the URL must encode.
 const NEXT_1 = 'kXQh9+Vb2/0sTnEw4m1aYQ==';
 const NEXT_2 = 'Zm9v+YmFy/YmF6cXV4==';
 
@@ -96,8 +93,6 @@ describe('leads.activities at the fetch boundary', () => {
   });
 
   it('listAll throws instead of starting over when the API does not apply next', async () => {
-    // LeadActivityController.php:45-56,91-100: a next it cannot decrypt is dropped, and the
-    // first page comes back with a fresh Next.
     const firstPage = activities(1, 100);
     const api = createFakeApi([
       { Result: true, Items: firstPage, Next: NEXT_1 },
@@ -124,8 +119,7 @@ describe('leads.activities at the fetch boundary', () => {
   });
 
   it('delete sends DELETE /lead-activity/:id with the lead id in the query and resolves to undefined', async () => {
-    // LeadActivityController.php:128-135 reads leadId and id from the request parameters, and the
-    // API reads no DELETE body; it answers success() (JsonResponse.php:200-203).
+    // The API reads no DELETE body.
     const api = createFakeApi([{ Result: true }]);
 
     const result = await api.client.leads.activities.delete('act000000000001', '0ld000000000001');

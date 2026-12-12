@@ -10,7 +10,6 @@ const TRACE_ID = 'r7Kq2xPa';
 const FIRST_BACKOFF_MS = 1_000;
 const THROTTLE_SPACING_MS = 20;
 
-// MeController::indexAction (api/modules/v2/controllers/MeController.php:7-18) through json().
 const USER_AND_ACCOUNT = {
   User: {
     Id: '00A000000000001',
@@ -22,8 +21,6 @@ const USER_AND_ACCOUNT = {
 };
 const ME = { Result: true, ...USER_AND_ACCOUNT };
 
-// ErrorController (api/modules/default/controllers/ErrorController.php:24-25,40-43) answers an
-// uncaught exception with a 500 and the errors added so far.
 function serverError(): Response {
   return new Response(JSON.stringify({ Result: false, Errors: [] }), {
     status: 500,
@@ -31,8 +28,8 @@ function serverError(): Response {
   });
 }
 
-// The account block of OktoRestController::init (OktoRestController.php:410-419) answers plain
-// text. origin/master sends no Retry-After yet; the header here is the one the client waits on.
+// The API sends no Retry-After with this answer. A proxy in between can add one, and the client
+// waits for it.
 function accountBlocked(retryAfter: string): Response {
   return new Response('Too Many Requests', {
     status: 429,
@@ -40,8 +37,6 @@ function accountBlocked(retryAfter: string): Response {
   });
 }
 
-// CampaignController::indexAction answers through JsonResponse::query()
-// (api/modules/v2/controllers/CampaignController.php:105, library/Oktopost/Web/JsonResponse.php:240-256).
 const CAMPAIGN_PAGE = { Result: true, Items: [{ Id: 'cmp1' }, { Id: 'cmp2' }], Total: 250 };
 
 function clientWith(fetch: typeof globalThis.fetch, config: Partial<OktopostConfig> = {}) {

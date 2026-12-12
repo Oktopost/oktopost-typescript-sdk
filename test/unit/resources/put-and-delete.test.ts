@@ -4,10 +4,8 @@ import { createFakeApi } from '../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
 
-// Oktopost-App library/Oktopost/Web/JsonResponse.php success(), the answer of these delete actions.
 const SUCCESS = { Result: true };
 
-// CustomCalendarEventsController::putAction answers ['Item' => Narrow::toArray(CustomEventData)].
 const customEvent = {
   ID: '0ce000000000001',
   Title: 'Launch week',

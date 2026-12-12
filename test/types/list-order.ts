@@ -1,10 +1,9 @@
 // Type-level checks: `npm run typecheck` (`tsc --noEmit` over `test/`) compiles this file and
 // vitest does not run it, so each check is a typed fixture, an `expectTypeOf` or an expected
 // type error.
-// `_order` per list. A DataQuery list splits `_order` on every `|` and answers 400 for a key outside
-// its order config (DataQueryValidator.php:96-114,140-164, DataQueryParser.php:88-93), so those
-// types take the keys with a direction, up to three of them. The lists that parse `_order`
-// themselves take one key.
+// `_order` per list. Most lists take several keys joined by `|` and answer 400 for a key they do
+// not sort by, so their types take the list's own keys with a direction, up to three of them. The
+// other lists take one key.
 import type { ConversionTagListParams, UserListParams } from '../../src/types/account.js';
 import type { AdvocateListParams } from '../../src/types/advocacy.js';
 import type {
@@ -25,27 +24,27 @@ import type {
   UploadListParams,
 } from '../../src/types/publishing.js';
 
-// _order of the DataQuery lists
-// Users: name or email (QueryUsers.php:50)
+// _order of the lists that take several keys
+// Users: name or email
 {
   const order: UserListParams = { _order: 'name,1|email,0' };
-  // @ts-expect-error - not an order key of the users query
+  // @ts-expect-error - not an order key of the users list
   const created: UserListParams = { _order: 'created,0' };
 
   void [order, created];
 }
 
-// Campaigns: created, clicks, converts, comments, name, status or q (QueryCampaignIndex.php:142-150)
+// Campaigns: created, clicks, converts, comments, name, status or q
 {
   const order: CampaignListParams = { _order: 'status,1|name,1' };
   const byQuery: CampaignListParams = { _order: 'q' };
-  // @ts-expect-error - not an order key of the campaigns query
+  // @ts-expect-error - not an order key of the campaigns list
   const modified: CampaignListParams = { _order: 'modified,0' };
 
   void [order, byQuery, modified];
 }
 
-// Messages: m.date or m.network (QueryMessageAssets.php:78-81)
+// Messages: m.date or m.network
 {
   const order: MessageListParams = {
     campaignId: '002000000000001',
@@ -58,16 +57,16 @@ import type {
   void [order, all, created];
 }
 
-// Posts: created, modified or startDateTime (QueryPosts.php:57-61)
+// Posts: created, modified or startDateTime
 {
   const order: PostListParams = { _order: 'startDateTime,0|created,0' };
-  // @ts-expect-error - not an order key of the posts query
+  // @ts-expect-error - not an order key of the posts list
   const status: PostListParams = { _order: 'status' };
 
   void [order, status];
 }
 
-// Tags: id, tag, created or lastUsed (QueryMessageTags.php:49-54)
+// Tags: id, tag, created or lastUsed
 {
   const order: TagListParams = { _order: 'lastUsed,0|tag,1' };
   // @ts-expect-error - q is a filter, not an order key
@@ -76,43 +75,43 @@ import type {
   void [order, byQuery];
 }
 
-// Links: created only (QueryLinks.php:35-37)
+// Links: created only
 {
   const order: LinkListParams = { _order: 'created,1' };
-  // @ts-expect-error - not an order key of the links query
+  // @ts-expect-error - not an order key of the links list
   const clicks: LinkListParams = { _order: 'clicks,0' };
 
   void [order, clicks];
 }
 
-// Clicks: created, campaignName, credentialName or convertedDate (QueryClicks.php:102-107)
+// Clicks: created, campaignName, credentialName or convertedDate
 {
   const order: ClickListParams = { _order: 'campaignName,1|created,0' };
-  // @ts-expect-error - not an order key of the clicks query
+  // @ts-expect-error - not an order key of the clicks list
   const network: ClickListParams = { _order: 'network' };
 
   void [order, network];
 }
 
-// Exports: type, displayType, status, dest, last or freq (QueryExport.php:276-283)
+// Exports: type, displayType, status, dest, last or freq
 {
   const order: ExportListParams = { _order: 'status,1|last,0' };
-  // @ts-expect-error - BiExportController.php:61 answers an empty list for another key
+  // @ts-expect-error - not an order key of the exports list
   const name: ExportListParams = { _order: 'name,1' };
 
   void [order, name];
 }
 
-// Webhooks: name, description, lastExecutionDate, isEnabled, created or modified (QueryWebhooks.php:45-52)
+// Webhooks: name, description, lastExecutionDate, isEnabled, created or modified
 {
   const order: WebhookConfigListParams = { _order: 'isEnabled,0|name,1' };
-  // @ts-expect-error - not an order key of the webhooks query
+  // @ts-expect-error - not an order key of the webhooks list
   const url: WebhookConfigListParams = { _order: 'url' };
 
   void [order, url];
 }
 
-// Three keys on every DataQuery list. A fourth is valid for the API too, but four keys of the
+// Three keys on each of these lists. A fourth is valid for the API too, but four keys of the
 // campaigns list are 194,481 strings, past the 100,000 members TypeScript allows in a union.
 {
   const orders = [
@@ -139,11 +138,11 @@ import type {
   void [orders, unknownThird, fourKeys];
 }
 
-// _order of the lists that parse it themselves
-// Advocates: one key (AdvocatesQueryParser.php:152-158, AdvocatesQueryDAO.php:34-41)
+// _order of the lists that take one key
+// Advocates: one key
 {
   const order: AdvocateListParams = { _order: 'lastseen,0' };
-  // @ts-expect-error - sorts by name: the order is set before the board's custom fields are loaded (AdvocatesQueryParser.php:365-372)
+  // @ts-expect-error - a custom field is not an order key
   const byField: AdvocateListParams = { boardId: 'BRD000000000001', _order: '0CF000000000001,1' };
   // @ts-expect-error - one key only
   const twoKeys: AdvocateListParams = { _order: 'name,1|email,1' };
@@ -151,16 +150,16 @@ import type {
   void [order, byField, twoKeys];
 }
 
-// Dashboards: one key (DashboardQuery.php:78-109)
+// Dashboards: one key
 {
   const order: DashboardListParams = { _order: 'createdOn,1' };
-  // @ts-expect-error - falls through to favourites first; the creation key is createdOn
+  // @ts-expect-error - the creation key is createdOn; with any other key favourites come first
   const created: DashboardListParams = { _order: 'created' };
 
   void [order, created];
 }
 
-// Canned responses: one key (CannedResponseQuery.php:119-130)
+// Canned responses: one key
 {
   const order: CannedResponseListParams = { _order: 'updated,1' };
   // @ts-expect-error - one key only
@@ -169,7 +168,7 @@ import type {
   void [order, twoKeys];
 }
 
-// Media and uploads have none: the API always sends the newest first (QueryMedia.php:19,61)
+// Media and uploads have none: the API always lists them in one order
 {
   // @ts-expect-error - the media list ignores _order
   const media: MediaListParams = { _order: 'created,1' };

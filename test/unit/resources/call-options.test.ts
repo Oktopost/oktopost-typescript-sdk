@@ -5,9 +5,8 @@ import { callByName, parameterNames, publicMethodNames } from '../../helpers/pub
 const ANSWER = { Result: true };
 const ID = '0X0000000000001';
 
-// A first page that both paging styles read as having more to come: JsonResponse::query() answers
-// Items and Total (library/Oktopost/Web/JsonResponse.php:240-256), and LeadActivityController
-// answers Items and Next (api/modules/v2/controllers/LeadActivityController.php:109-125).
+// A first page that both paging styles read as having more to come: Items with a Total, and Items
+// with Next.
 const FIRST_PAGE = {
   Result: true,
   Items: [{ Id: ID, ActivityDate: '2026-12-01 12:00:00' }],
@@ -15,8 +14,7 @@ const FIRST_PAGE = {
   Next: 'kXQh9+Vb2/0sTnEw4m1aYQ==',
 };
 
-// TeamController::indexAction answers every team at once, so teams.listAll() reads one response
-// (api/modules/v2/controllers/TeamController.php:78-85).
+// The API answers every team at once, so teams.listAll() reads one response.
 const UNPAGED_LIST_ALL = new Set(['account.teams.listAll']);
 
 function argumentFor(parameter: string): unknown {

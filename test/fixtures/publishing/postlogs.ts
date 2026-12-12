@@ -1,7 +1,6 @@
 import type { Postlog } from '../../../src/types/publishing.js';
 
-// A send of a post as PostlogMapper maps it (api/lib/Mappers/PostlogMapper.php:26-44), which every
-// postlog in an answer goes through (PostlogController.php:21-33, PostController.php:574-578).
+// A send of a post to one social profile.
 export const postlog = {
   Id: '007000000000001',
   PostId: '004000000000001',

@@ -5,12 +5,9 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 const API = 'https://api.oktopost.com/v2';
 const ID = '0WA000000000001';
 
-// JsonResponse::success() (library/Oktopost/Web/JsonResponse.php:200-203).
 const SUCCESS = { Result: true };
 
-// WebhookController::sendWebhook (WebhookController.php:38-46) answers Webhook::toArray()
-// (Webhook.php:34-48) without IsRunning and IsHidden; IsEnabled is a bool there, and the name
-// is stored through htmlentities() (:89).
+// IsEnabled is a boolean here, and Name is HTML-escaped.
 const webhook = {
   Id: ID,
   Created: '2026-12-01 10:00:00',
@@ -27,8 +24,7 @@ const webhook = {
   Deleted: '3999-12-31 23:59:59',
 };
 
-// WebhookController::indexByUrl (WebhookController.php:167-191) maps each webhook with
-// WebhookMapper::map, which gives IsEnabled as 0 or 1 and LastExecutionDate as '-' (:25-26).
+// The answer to a lookup by url: IsEnabled is 0 or 1, and LastExecutionDate is '-'.
 const listItem = {
   Id: ID,
   Name: 'R&amp;D',
@@ -48,7 +44,6 @@ function page(items: object[], total: number) {
 
 describe('events.webhooks at the fetch boundary', () => {
   it('get returns the webhook with IsEnabled as a boolean', async () => {
-    // WebhookController.php:210-221.
     const api = createFakeApi([{ Result: true, Webhook: webhook }]);
 
     const result = await api.client.events.webhooks.get(ID);
@@ -75,7 +70,6 @@ describe('events.webhooks at the fetch boundary', () => {
       '/webhook?event=postCreated&name=CRM&_order=isEnabled%2C0%7Cname%2C1&_page=1&_count=20',
     ],
   ])('list with %s sends its query and resolves to the page', async (_, params, path) => {
-    // WebhookController.php:130-160 reads name and event and answers JsonResponse::query().
     const api = createFakeApi([page([webhookRow(1)], 21)]);
 
     const result = await api.client.events.webhooks.list(params);
@@ -104,7 +98,7 @@ describe('events.webhooks at the fetch boundary', () => {
   });
 
   it('create posts every field it is given, isHidden included, and resolves to the webhook', async () => {
-    // WebhookController.php:76-93,194-208; the answer leaves IsHidden out.
+    // The answer has no IsHidden.
     const created = { ...webhook, Description: 'Posts to the CRM' };
     const api = createFakeApi([{ Result: true, Webhook: created }]);
 
@@ -129,9 +123,7 @@ describe('events.webhooks at the fetch boundary', () => {
     expect(result).toStrictEqual(created);
   });
 
-  it('update posts to /webhook/:id, which the API routes to putAction, and resolves to the webhook', async () => {
-    // Zend/Rest/Route.php:209-212; WebhookController.php:95-128,223-237 changes only the fields
-    // sent.
+  it('update posts to /webhook/:id and resolves to the webhook', async () => {
     const updated = { ...webhook, Name: 'CRM sync', IsEnabled: false };
     const api = createFakeApi([{ Result: true, Webhook: updated }]);
 
@@ -144,7 +136,6 @@ describe('events.webhooks at the fetch boundary', () => {
   });
 
   it('delete sends DELETE /webhook/:id and resolves to undefined', async () => {
-    // WebhookController.php:239-256.
     const api = createFakeApi([SUCCESS]);
 
     const result = await api.client.events.webhooks.delete(ID);

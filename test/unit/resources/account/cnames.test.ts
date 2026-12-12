@@ -3,10 +3,8 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
 
-// JsonResponse::success() (library/Oktopost/Web/JsonResponse.php:200-203).
 const SUCCESS = { Result: true };
 
-// QueryCname.php:21-27 selects these columns for a list row.
 const row = {
   Id: '0CN000000000001',
   Created: '2026-11-02 09:00:00',
@@ -15,8 +13,6 @@ const row = {
   AccountId: '001000000000001',
 };
 
-// CnameController.php:77,97 answer Cname::toArray() without IsDeleted (Cname.php:27-35,
-// ObjectionLiteEntity.php:19-26).
 const cname = {
   ...row,
   IsSecure: false,
@@ -26,8 +22,7 @@ const cname = {
 };
 
 describe('account.cnames at the fetch boundary', () => {
-  it('list sends GET /cname and resolves to the page JsonResponse::query() answers', async () => {
-    // CnameController.php:44-49.
+  it('list sends GET /cname and resolves to the page', async () => {
     const api = createFakeApi([{ Result: true, Items: [row], Total: 1 }]);
 
     const page = await api.client.account.cnames.list();
@@ -37,7 +32,6 @@ describe('account.cnames at the fetch boundary', () => {
   });
 
   it('create posts the name and resolves to the new CNAME', async () => {
-    // CnameController.php:60-78 reads cname.
     const api = createFakeApi([{ Result: true, Cname: cname }]);
 
     const result = await api.client.account.cnames.create({ cname: 'go.example.com' });
@@ -48,8 +42,7 @@ describe('account.cnames at the fetch boundary', () => {
     expect(result).toStrictEqual(cname);
   });
 
-  it('update posts the name to /cname/:id, which the API routes to putAction', async () => {
-    // Zend/Rest/Route.php:209-212; CnameController.php:80-98.
+  it('update posts the name to /cname/:id', async () => {
     const renamed = { ...cname, Name: 'go.example.org' };
     const api = createFakeApi([{ Result: true, Cname: renamed }]);
 
@@ -64,7 +57,6 @@ describe('account.cnames at the fetch boundary', () => {
   });
 
   it('delete sends DELETE /cname/:id and resolves to undefined', async () => {
-    // CnameController.php:100-115.
     const api = createFakeApi([SUCCESS]);
 
     const result = await api.client.account.cnames.delete('0CN000000000001');

@@ -15,8 +15,6 @@ function rows(count: number, from = 0): Array<{ Id: string }> {
 }
 
 describe('autoPaginate at the fetch boundary', () => {
-  // CampaignController::indexAction answers through JsonResponse::query()
-  // (api/modules/v2/controllers/CampaignController.php:105, library/Oktopost/Web/JsonResponse.php:240-256).
   it('sends the caller params, then _page and the page size it is given as _count, page by page', async () => {
     const api = createFakeApi([
       { Result: true, Items: rows(2), Total: 4 },
@@ -54,7 +52,6 @@ describe('autoPaginate at the fetch boundary', () => {
   });
 
   it('stops after the first page when the page has no Total', async () => {
-    // WorkflowController::indexAction answers Items without a Total (WorkflowController.php:18-26).
     const api = createFakeApi([{ Result: true, Items: rows(2) }]);
     const resource = new TestResource(api.client.getHttpClient());
 
@@ -66,13 +63,10 @@ describe('autoPaginate at the fetch boundary', () => {
 });
 
 describe('listAll paging at the fetch boundary', () => {
-  // CampaignController::indexAction answers through JsonResponse::query()
-  // (api/modules/v2/controllers/CampaignController.php:105, library/Oktopost/Web/JsonResponse.php:240-256).
   const campaignUrl = (page: number) =>
     `https://api.oktopost.com/v2/campaign?_page=${page}&_count=100`;
 
   it('stops at an empty page even when Total says there are more', async () => {
-    // LeadController.php:176-185 leaves out a lead it cannot load, so Total can count more.
     const api = createFakeApi([
       { Result: true, Items: rows(2), Total: 250 },
       { Result: true, Items: [], Total: 250 },
@@ -88,7 +82,6 @@ describe('listAll paging at the fetch boundary', () => {
   });
 
   it('throws an OktopostError naming the request when a page has no Items', async () => {
-    // JsonResponse::success() (library/Oktopost/Web/JsonResponse.php:200-203) carries no Items.
     const api = createFakeApi([
       new Response(JSON.stringify({ Result: true }), { headers: { 'X-Trace-ID': 'trace-7' } }),
     ]);
@@ -110,7 +103,6 @@ describe('listAll paging at the fetch boundary', () => {
     ['null', null],
     ['an object', { 0: { Id: 'cmp1' } }],
   ])('throws an OktopostError naming the request when Items is %s', async (_case, items) => {
-    // A malformed page: DataQuery keeps $items an array (library/Oktopost/Base/DataQuery/DataQuery.php:30).
     const api = createFakeApi([
       new Response(JSON.stringify({ Result: true, Items: items, Total: 250 }), {
         headers: { 'X-Trace-ID': 'trace-8' },
@@ -133,7 +125,7 @@ describe('listAll paging at the fetch boundary', () => {
 
 describe('listAll stops by the items received', () => {
   it('keeps reading when the API serves fewer items per page than asked for', async () => {
-    // QueryMedia serves 12 per page for a _count outside its list (library/Oktopost/Helpers/Query/QueryMedia.php:18, 112-115).
+    // GET /media serves 12 items a page for a _count it does not take.
     const api = createFakeApi([
       { Result: true, Items: rows(12), Total: 30 },
       { Result: true, Items: rows(12, 12), Total: 30 },
@@ -150,8 +142,6 @@ describe('listAll stops by the items received', () => {
   });
 
   it('reads one page from an endpoint that ignores paging and answers everything at once', async () => {
-    // TeamController::indexAction reads no paging parameter and answers every team
-    // (api/modules/v2/controllers/TeamController.php:78-85, library/Oktopost/Objects/Team.php:395-403).
     const api = createFakeApi([{ Result: true, Items: rows(150), Total: 150 }]);
     const resource = new TestResource(api.client.getHttpClient());
 

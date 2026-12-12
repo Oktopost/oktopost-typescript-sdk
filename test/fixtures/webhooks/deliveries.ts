@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 
-// Written by generate.php in this directory (PHP 8.5.10, Oktopost-App origin/master 9456ae7, oktopost/jsonencode 1.3.0), which builds and signs each body as the server does: php generate.php <oktopost-app-checkout> <secret below>.
+// Webhook deliveries. Each body is in the .bin file of its name, and its signature below is the
+// HMAC-SHA1 of those bytes, keyed with `secret`. Do not edit them by hand: a changed byte breaks
+// the signature.
 export const secret = 'YWM3ZjZmOGRhMDBiMjUyOGEwNzhmNWZiODc5MjIxOTIxZmIxMTc0NmIyYzc0Yj';
 
 const signatures = {

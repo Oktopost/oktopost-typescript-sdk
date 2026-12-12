@@ -5,7 +5,6 @@ const API = 'https://api.oktopost.com/v2';
 
 describe('events.webhookEvents at the fetch boundary', () => {
   it('list returns the event names the API serves', async () => {
-    // WebhookEventController.php:43-48 answers WebhookEvents::getSupported() (WebhookEvents.php:86-93).
     const events = ['newAdvocacyMessage', 'postSent', 'newInboxItem', 'approvalItemApproved'];
     const api = createFakeApi([{ Result: true, Events: events }]);
 
@@ -25,8 +24,7 @@ describe('events.webhookEvents at the fetch boundary', () => {
   });
 
   it('get returns the event and its sample payload', async () => {
-    // WebhookEventController.php:50-66; the click sample is one payload object, trimmed here
-    // (WebhookEventSampleCatalog.php:324-353).
+    // The sample of a click, with fewer fields than the API sends.
     const sample = {
       Id: 'lnk00000000000000',
       Created: '2026-01-01 12:00:00',
@@ -44,8 +42,7 @@ describe('events.webhookEvents at the fetch boundary', () => {
   });
 
   it('get returns a list sample for an inbox item event', async () => {
-    // newInboxItem samples one payload per inbox item type, trimmed here
-    // (WebhookEventSampleCatalog.php:63, 557-567, 587-600).
+    // One payload per kind of inbox item, with fewer fields than the API sends.
     const item = (ItemType: string) => ({
       Id: 'itm00000000000000',
       Created: '2026-01-01 12:00:00',
@@ -63,7 +60,6 @@ describe('events.webhookEvents at the fetch boundary', () => {
   });
 
   it('get throws the 400 the API answers for a deprecated event', async () => {
-    // WebhookEventController.php:56-60.
     const api = createFakeApi([
       Response.json(
         {

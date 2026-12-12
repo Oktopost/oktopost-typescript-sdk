@@ -5,10 +5,8 @@ import { id } from '../../../helpers/id.js';
 const API = 'https://api.oktopost.com/v2';
 const ID = '025000000000001';
 
-// JsonResponse::success() (library/Oktopost/Web/JsonResponse.php:200-203).
 const SUCCESS = { Result: true };
 
-// TeamController::mapOne (TeamController.php:46-54).
 function team(index: number, name: string) {
   return {
     Id: id('025', index),
@@ -20,7 +18,6 @@ function team(index: number, name: string) {
 
 describe('account.teams at the fetch boundary', () => {
   it('get sends GET /team/:id and resolves to the Team', async () => {
-    // TeamController.php:87-110.
     const engineering = team(1, 'Engineering');
     const api = createFakeApi([{ Result: true, Team: engineering }]);
 
@@ -33,7 +30,6 @@ describe('account.teams at the fetch boundary', () => {
   });
 
   it('list sends GET /team and resolves to every team with their count', async () => {
-    // TeamController.php:78-85.
     const teams = [team(1, 'Engineering'), team(2, 'Marketing')];
     const api = createFakeApi([{ Result: true, Items: teams, Total: 2 }]);
 
@@ -44,8 +40,6 @@ describe('account.teams at the fetch boundary', () => {
   });
 
   it('listAll yields every team of the one response, past 100, each once', async () => {
-    // TeamController::indexAction answers every accessible team with no paging
-    // (TeamController.php:78-85).
     const all = Array.from({ length: 150 }, (_, i) => team(i, `Team ${i}`));
     const api = createFakeApi([{ Result: true, Items: all, Total: 150 }]);
 
@@ -56,7 +50,6 @@ describe('account.teams at the fetch boundary', () => {
   });
 
   it('create posts the name and resolves to the new Team', async () => {
-    // TeamController.php:27-44 reads name; :112-120.
     const marketing = team(2, 'Marketing');
     const api = createFakeApi([{ Result: true, Team: marketing }]);
 
@@ -68,8 +61,7 @@ describe('account.teams at the fetch boundary', () => {
     expect(result).toStrictEqual(marketing);
   });
 
-  it('update posts the name to /team/:id, which the API routes to putAction', async () => {
-    // Zend/Rest/Route.php:209-212; TeamController.php:122-129.
+  it('update posts the name to /team/:id', async () => {
     const renamed = { ...team(1, 'R&D'), Modified: '2026-12-01 10:00:00' };
     const api = createFakeApi([{ Result: true, Team: renamed }]);
 
@@ -82,7 +74,6 @@ describe('account.teams at the fetch boundary', () => {
   });
 
   it('delete sends DELETE /team/:id and resolves to undefined', async () => {
-    // TeamController.php:131-142.
     const api = createFakeApi([SUCCESS]);
 
     const result = await api.client.account.teams.delete(ID);

@@ -3,9 +3,7 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
 
-// A folder as GET /media-folder and GET /media-folder/:id read it: four columns and FilesCount, the
-// folders and visible media directly in it (MediaFoldersDAO.php:46-90, 188-208, 218-260). Folder ids
-// carry 035 (ObjectIds.php:127).
+// A folder, as GET /media-folder and GET /media-folder/:id send it.
 const screenshots = {
   Id: '035000000000002',
   Name: 'Product screenshots',
@@ -14,7 +12,7 @@ const screenshots = {
   FilesCount: 14,
 };
 
-// A folder as create and rename answer it: MediaFolder::toArray() (MediaFolder.php:21-33).
+// A folder, as create and rename answer it, which has other fields.
 const stored = {
   Id: '035000000000003',
   AccountId: '001000000000001',
@@ -28,8 +26,6 @@ const stored = {
 
 describe('media.folders', () => {
   it('list sends the parent folder, search and paging, and returns the page', async () => {
-    // MediaFolderController.php:33-62 reads folderId, _page and _count and hands q to
-    // MediaFoldersDAO::getFolders.
     const logos = { ...screenshots, Id: '035000000000004', Name: 'Product logos', FilesCount: 0 };
     const api = createFakeApi([{ Result: true, Items: [screenshots, logos], Total: 27 }]);
 
@@ -51,7 +47,6 @@ describe('media.folders', () => {
   });
 
   it('get reads the folder at its path', async () => {
-    // MediaFolderController.php:64-76.
     const api = createFakeApi([{ Result: true, Folder: screenshots }]);
 
     const folder = await api.client.media.folders.get(screenshots.Id);
@@ -62,8 +57,7 @@ describe('media.folders', () => {
     expect(folder).toEqual(screenshots);
   });
 
-  it('create posts the name and the parent folder, and returns the stored folder', async () => {
-    // MediaFolderController.php:78-93 reads name (1 to 64 characters) and folderId.
+  it('create posts the name and the parent folder, and returns the new folder', async () => {
     const api = createFakeApi([{ Result: true, Folder: stored }]);
 
     const folder = await api.client.media.folders.create({
@@ -81,10 +75,7 @@ describe('media.folders', () => {
     expect(folder).toEqual(stored);
   });
 
-  it('rename posts the new name to the folder, which the API routes to its update action', async () => {
-    // POST /media-folder/:id reaches putAction (MediaFolderController.php:95-114), which reads name
-    // and answers MediaFilesModule::rename, the folder's toArray() (MediaFilesModule.php:341-360,
-    // MediaFoldersDAO.php:321-329).
+  it('rename posts the new name to the folder', async () => {
     const renamed = { ...stored, Name: 'Launch assets', Modified: '2026-12-08 11:00:00' };
     const api = createFakeApi([{ Result: true, Folder: renamed }]);
 
