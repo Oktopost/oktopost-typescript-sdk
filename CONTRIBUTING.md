@@ -55,7 +55,7 @@ Before the first release tag, an admin must set up the `release` environment wit
    - refuses a tag whose commit is not on the first-parent history of `main` (a commit that was once its tip), a tag that is not a semver version, a version that is already on npm, and a version below the current `latest`;
    - sets the version from the tag, runs `npm run check` and keeps the checked tarball;
    - waits in the `release` environment for approval, then publishes that exact tarball with npm trusted publishing (OIDC) and provenance.
-4. npm dist-tags: a prerelease (`3.1.0-rc.1`) goes to `next`; anything else becomes `latest`. Releases from `main` only move forward: this workflow cannot release a fix for an older major (a backport), which needs its own release setup first.
+4. npm dist-tags: a prerelease (`3.1.0-rc.1`) goes to `next`; anything else becomes `latest`. When two releases wait for approval, approve the lower version first: npm refuses a stable version below one that is already published. Releases from `main` only move forward: this workflow cannot release a fix for an older major (a backport), which needs its own release setup first.
 
 Do not publish from a laptop. `prepublishOnly` runs `npm run check` as a guard, but only the workflow publishes with provenance.
 

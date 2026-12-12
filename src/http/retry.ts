@@ -72,16 +72,21 @@ function mayResend(
   idempotent: boolean,
   retryWritesOnServerError: boolean,
 ): boolean {
-  const statusCode = error instanceof OktopostError ? error.statusCode : undefined;
-  if (statusCode === undefined) {
-    return idempotent || (error instanceof OktopostConnectionError && error.requestNotSent);
+  if (!(error instanceof OktopostError)) {
+    return false;
   }
-  if (statusCode >= FIRST_SERVER_ERROR_STATUS) {
+  const { statusCode } = error;
+  if (statusCode !== undefined && statusCode >= FIRST_SERVER_ERROR_STATUS) {
     return idempotent || retryWritesOnServerError;
   }
-  const bodyUnread =
+  if (error instanceof OktopostConnectionError) {
+    return idempotent || error.requestNotSent;
+  }
+  const gotNoBody =
     error instanceof OktopostTimeoutError || error instanceof OktopostResponseBodyError;
-  return idempotent && bodyUnread && statusCode < FIRST_CLIENT_ERROR_STATUS;
+  return (
+    idempotent && gotNoBody && (statusCode === undefined || statusCode < FIRST_CLIENT_ERROR_STATUS)
+  );
 }
 
 function rateLimitWaitMs(
@@ -93,7 +98,7 @@ function rateLimitWaitMs(
   }
   const retryAfterMs = error.retryAfter * 1_000;
   const maxWaitMs = Math.min(maxRateLimitWaitMs, MAX_TIMER_DELAY_MS);
-  return retryAfterMs >= 0 && retryAfterMs <= maxWaitMs ? retryAfterMs : undefined;
+  return retryAfterMs <= maxWaitMs ? retryAfterMs : undefined;
 }
 
 function backoffMs(attempt: number, baseDelayMs: number): number {

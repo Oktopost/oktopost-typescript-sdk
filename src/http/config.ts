@@ -104,18 +104,28 @@ export interface OktopostConfig {
    * ignores what that fetch does later. An error it throws on its own, an `AbortError` or
    * `TimeoutError` included, is reported as `OktopostConnectionError`, or as `OktopostAbortError`
    * once the call's `signal` has aborted; only the attempt's timeout gives `OktopostTimeoutError`.
+   *
+   * It must resolve to a `Response`, or an object with a numeric `status` and a `text()` method:
+   * the call throws `OktopostConfigError` for anything else, and is not sent again. It should also
+   * honor `redirect: 'manual'` and resolve to a redirect as it is: one that follows it can turn a
+   * write into a GET, or send it on to another address.
+   *
    * Without it, the client calls `globalThis.fetch` as it is at the time of each request, and a
    * request throws `OktopostConfigError` when there is none.
    */
   fetch?: typeof globalThis.fetch | undefined;
   /**
    * Called before each attempt is sent, retries included. An error it throws fails the call with
-   * `OktopostHookError`, which is not sent again.
+   * `OktopostHookError`, which is not sent again. The client calls the hook synchronously and does
+   * not wait for a promise it returns, so an `async` hook must handle its own rejection: an
+   * unhandled one ends a Node.js process by default.
    */
   onRequest?: ((info: OktopostRequestInfo) => void) | undefined;
   /**
    * Called for every response whose body was read, whatever its status (`OktopostResponseInfo`).
-   * An error it throws fails the call with `OktopostHookError`, which is not sent again.
+   * An error it throws fails the call with `OktopostHookError`, which is not sent again. The client
+   * calls the hook synchronously and does not wait for a promise it returns, so an `async` hook
+   * must handle its own rejection: an unhandled one ends a Node.js process by default.
    */
   onResponse?: ((info: OktopostResponseInfo) => void) | undefined;
 }

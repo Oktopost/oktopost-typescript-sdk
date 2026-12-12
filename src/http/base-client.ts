@@ -1,6 +1,6 @@
 import { onAbort } from './abort.js';
 import { createAuthHeader } from './auth.js';
-import { RateLimiter, rateLimiterKey, sharedRateLimiter } from './rate-limiter.js';
+import { accountKey, rateLimiterFor } from './rate-limiter.js';
 import { retryWithBackoff } from './retry.js';
 import {
   checkTimeout,
@@ -22,10 +22,10 @@ import {
   OktopostResponseBodyError,
   OktopostHookError,
   OktopostConnectionError,
-  BODY_EXCERPT_LENGTH,
   errorFromResponse,
-  hasOwnErrorClass,
+  isErrorWithoutBody,
   systemErrorCode,
+  unparsableBodyMessage,
 } from './errors.js';
 import { SDK_VERSION } from '../version.js';
 
@@ -97,7 +97,7 @@ export interface ApiResponse<B> extends ResponseOrigin {
 export class BaseHttpClient {
   readonly #config: Omit<TransportConfig, 'fetch'>;
   readonly #authHeader: string;
-  readonly #rateLimiter: () => RateLimiter;
+  readonly #rateLimiterKey: string | symbol;
   readonly #fetch: typeof globalThis.fetch | undefined;
 
   /** @internal */
@@ -105,13 +105,9 @@ export class BaseHttpClient {
     const { fetch, ...settings } = resolveTransportConfig(config);
     this.#config = settings;
     this.#authHeader = createAuthHeader(config.accountId, config.apiKey);
-    if (settings.shareThrottle) {
-      const key = rateLimiterKey(settings.baseUrl, config.accountId);
-      this.#rateLimiter = () => sharedRateLimiter(key);
-    } else {
-      const own = new RateLimiter();
-      this.#rateLimiter = () => own;
-    }
+    this.#rateLimiterKey = settings.shareThrottle
+      ? accountKey(settings.baseUrl, config.accountId)
+      : Symbol();
     this.#fetch = fetch;
   }
 
@@ -197,7 +193,7 @@ export class BaseHttpClient {
 
     return retryWithBackoff(
       async (attemptNumber) => {
-        await this.#rateLimiter().acquire(signal);
+        await rateLimiterFor(this.#rateLimiterKey).acquire(signal);
         throwIfAborted();
 
         const controller = new AbortController();
@@ -215,6 +211,7 @@ export class BaseHttpClient {
           headers: { ...headers, Authorization: this.#authHeader },
           ...(encodedBody === undefined ? {} : { body: encodedBody }),
           signal: controller.signal,
+          redirect: 'manual',
         };
 
         const attempt: Attempt = {
@@ -228,11 +225,17 @@ export class BaseHttpClient {
         const startTime = Date.now();
         const timeoutId = setTimeout(() => controller.abort(), timeout);
         try {
-          let response: Response;
+          let response: unknown;
           try {
             response = await settleBeforeAbort(fetch(url, init), controller.signal);
           } catch (error) {
             throw attemptError(attempt, error);
+          }
+          if (!isResponse(response)) {
+            throw new OktopostConfigError(
+              `The fetch that sent ${request} must resolve to a Response, with a numeric status ` +
+                `and a text() method, got ${describeValue(response)}`,
+            );
           }
           return await this.#handleResponse<B>(response, attempt, Date.now() - startTime);
         } finally {
@@ -263,7 +266,7 @@ export class BaseHttpClient {
     };
     const text = await readBody(response, attempt, origin);
     const body = text === undefined ? undefined : parseJson(text);
-    const error = responseError(response, body, text, origin);
+    const error = responseError(origin, body, text, readHeader(response, RETRY_AFTER_HEADER));
     if (text !== undefined) {
       runResponseHook(this.#config.onResponse, response, text, durationMs, origin, attempt);
     }
@@ -315,6 +318,11 @@ function isAbortSignal(value: unknown): value is AbortSignal {
   );
 }
 
+function isResponse(value: unknown): value is Response {
+  const candidate = value as Partial<Response> | null | undefined;
+  return typeof candidate?.status === 'number' && typeof candidate.text === 'function';
+}
+
 async function readBody(
   response: Response,
   attempt: Attempt,
@@ -323,7 +331,7 @@ async function readBody(
   try {
     return await settleBeforeAbort(response.text(), attempt.timeoutOrCallerAbort);
   } catch (error) {
-    if (attempt.callerSignal?.aborted || !hasOwnErrorClass(origin.statusCode)) {
+    if (attempt.callerSignal?.aborted || !isErrorWithoutBody(origin.statusCode)) {
       throw attemptError(attempt, error, origin);
     }
     return undefined;
@@ -409,25 +417,26 @@ function encodeForm(body: object, request: string): string {
  * send.
  */
 function appendParams(target: URLSearchParams, params: object, request: string): void {
+  if (!isPlainObject(params)) {
+    throw new OktopostArgumentError(
+      `Cannot send params of ${request}, which is ${describeValue(params)}: pass a plain object`,
+    );
+  }
+  const holders = new Set<object>([params]);
   const append = (key: string, value: unknown, path: string): void => {
     if (value === undefined || value === null) {
       return;
     }
-    if (Array.isArray(value)) {
-      for (const [index, item] of value.entries()) {
-        const itemKey = item !== null && typeof item === 'object' ? `${key}[${index}]` : `${key}[]`;
-        append(itemKey, item, `${path}[${index}]`);
-      }
-      return;
-    }
     if (typeof value === 'object') {
-      if (!isPlainObject(value)) {
-        throw unsendableError(path, request, value);
+      if (holders.has(value)) {
+        throw new OktopostArgumentError(
+          `Cannot send ${path} of ${request}, which contains itself: pass an object without ` +
+            'circular references',
+        );
       }
-      for (const [childKey, childValue] of Object.entries(value)) {
-        const sentKey = sendableKey(childKey, path, request);
-        append(`${key}[${sentKey}]`, childValue, `${path}.${childKey}`);
-      }
+      holders.add(value);
+      appendChildren(key, value, path);
+      holders.delete(value);
       return;
     }
     if (!isSendableScalar(value)) {
@@ -435,10 +444,23 @@ function appendParams(target: URLSearchParams, params: object, request: string):
     }
     target.append(key, String(value));
   };
+  const appendChildren = (key: string, value: object, path: string): void => {
+    if (Array.isArray(value)) {
+      for (const [index, item] of value.entries()) {
+        const itemKey = item !== null && typeof item === 'object' ? `${key}[${index}]` : `${key}[]`;
+        append(itemKey, item, `${path}[${index}]`);
+      }
+      return;
+    }
+    if (!isPlainObject(value)) {
+      throw unsendableError(path, request, value);
+    }
+    for (const [childKey, childValue] of Object.entries(value)) {
+      const sentKey = sendableKey(childKey, path, request);
+      append(`${key}[${sentKey}]`, childValue, `${path}.${childKey}`);
+    }
+  };
 
-  if (!Array.isArray(params) && !isPlainObject(params)) {
-    throw unsendableError('params', request, params);
-  }
   for (const [key, value] of Object.entries(params)) {
     append(sendableKey(key, 'params', request), value, `params.${key}`);
   }
@@ -453,11 +475,7 @@ function sendableKey(key: string, path: string, request: string): string {
 
 function isPlainObject(value: object): boolean {
   const prototype: unknown = Object.getPrototypeOf(value);
-  return (
-    prototype === null ||
-    prototype === Object.prototype ||
-    Object.getPrototypeOf(prototype as object) === null
-  );
+  return prototype === null || Object.getPrototypeOf(prototype as object) === null;
 }
 
 function isJsonSendable(value: unknown): boolean {
@@ -542,6 +560,7 @@ interface FormRequestInit {
   headers: Record<string, string>;
   body?: string;
   signal: AbortSignal;
+  redirect: 'manual';
 }
 
 /** Every header of a request but `Authorization`, which only `fetch` gets. */
@@ -580,16 +599,6 @@ function bodyReadError(origin: ResponseOrigin, cause: unknown): OktopostResponse
     `Failed to read the response body of ${origin.request} (status ${origin.statusCode})`,
     origin.statusCode,
     { cause, requestId: origin.requestId },
-  );
-}
-
-function unparsableBodyError(origin: ResponseOrigin, text: string): OktopostError {
-  const excerpt = text.trim().slice(0, BODY_EXCERPT_LENGTH);
-  return new OktopostError(
-    `Failed to parse JSON response from ${origin.request} (status ${origin.statusCode})` +
-      (excerpt === '' ? '' : `: ${excerpt}`),
-    origin.statusCode,
-    { requestId: origin.requestId },
   );
 }
 
@@ -636,24 +645,21 @@ function runResponseHook(
 
 /** The error a response fails its call with, decided before `onResponse` sees the response. */
 function responseError(
-  response: Response,
+  origin: ResponseOrigin,
   body: object | undefined,
   text: string | undefined,
-  origin: ResponseOrigin,
+  retryAfter: string | undefined,
 ): OktopostError | undefined {
-  const failed =
-    hasOwnErrorClass(origin.statusCode) ||
-    (body !== undefined && ((body as { Result?: unknown }).Result === false || !response.ok));
-  if (failed) {
-    return errorFromResponse({
-      statusCode: origin.statusCode,
-      body,
-      text,
-      retryAfter: readHeader(response, RETRY_AFTER_HEADER),
-      requestId: origin.requestId,
-    });
+  const { request, statusCode, requestId } = origin;
+  const succeeded = statusCode >= 200 && statusCode < 300;
+  if (!succeeded || (body as { Result?: unknown } | undefined)?.Result === false) {
+    return errorFromResponse({ ...origin, body, text, retryAfter });
   }
-  return body === undefined ? unparsableBodyError(origin, text ?? '') : undefined;
+  if (body === undefined) {
+    const message = unparsableBodyMessage(request, statusCode, text ?? '');
+    return new OktopostError(message, statusCode, { requestId });
+  }
+  return undefined;
 }
 
 function parseJson(text: string): object | undefined {

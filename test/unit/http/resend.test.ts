@@ -206,6 +206,15 @@ describe('resending a request', () => {
     },
   );
 
+  it('does not resend a write after a redirect whose body carries the plan limit and a Retry-After', async () => {
+    const api = createFakeApi([planLimit('1', 307), { Result: true }], { maxRetries: 2 });
+
+    const error = await settled(api.client.publishing.tags.delete('0AF000000000001'));
+
+    expect(error).toMatchObject({ name: 'OktopostApiError', statusCode: 307 });
+    expect(api.requests).toHaveLength(1);
+  });
+
   it('throws the plan limit at once when its Retry-After exceeds maxRateLimitWaitMs', async () => {
     const api = createFakeApi([planLimit('61'), { Result: true }], { maxRetries: 1 });
 

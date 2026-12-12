@@ -269,6 +269,7 @@ describe('BaseHttpClient', () => {
   );
 
   it.each([
+    [302, OktopostApiError],
     [401, OktopostAuthError],
     [403, OktopostPermissionError],
     [404, OktopostNotFoundError],
@@ -297,8 +298,11 @@ describe('BaseHttpClient', () => {
   );
 
   it('maps a 401 whose body cannot be read to its error', async () => {
-    const res = { status: 401, ok: false, headers: new Headers(), body: {} } as unknown as Response;
-    const fetch = vi.fn().mockResolvedValue(res);
+    const fetch = vi.fn().mockResolvedValue({
+      status: 401,
+      text: vi.fn().mockRejectedValue(new Error('body stream already read')),
+      headers: new Headers(),
+    });
     const client = createClient({ fetch, maxRetries: 1 });
 
     await expect(client.get('/campaign/999')).rejects.toThrow(OktopostAuthError);
@@ -480,6 +484,7 @@ describe('BaseHttpClient', () => {
       const error = await client.get('/campaign').catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(OktopostError);
+      expect(error).not.toBeInstanceOf(OktopostApiError);
       expect(error).toMatchObject({
         statusCode: 200,
         message: `Failed to parse JSON response from GET /campaign (status 200): ${body}`,
@@ -595,19 +600,24 @@ describe('BaseHttpClient', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('puts the start of an unparseable body into the error', async () => {
-    const html = `<html><body>${'Bad gateway '.repeat(30)}</body></html>`;
-    const fetch = mockFetch(502, html);
-    const client = createClient({ fetch });
+  it.each([413, 502])(
+    'throws an OktopostApiError with the start of the body for a %i with the page of a gateway',
+    async (status) => {
+      const html = `<html><body>${'Not from the API '.repeat(30)}</body></html>`;
+      const client = createClient({ fetch: mockFetch(status, html) });
 
-    const error = await client.get('/campaign').catch((e: unknown) => e);
+      const error = await client.get('/campaign').catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(OktopostError);
-    expect(error).toMatchObject({ statusCode: 502 });
-    expect((error as Error).message).toBe(
-      `Failed to parse JSON response from GET /campaign (status 502): ${html.slice(0, 200)}`,
-    );
-  });
+      expect(error).toBeInstanceOf(OktopostApiError);
+      expect(error).toMatchObject({
+        statusCode: status,
+        message: `Failed to parse JSON response from GET /campaign (status ${status}): ${html.slice(0, 200)}`,
+        messages: [],
+        errors: undefined,
+        codes: undefined,
+      });
+    },
+  );
 
   it('reports an empty unparseable body without an excerpt', async () => {
     const fetch = mockFetch(200, '');

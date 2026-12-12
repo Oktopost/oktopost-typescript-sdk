@@ -5,7 +5,7 @@ export type { OktopostApiCodes, OktopostApiErrors };
 /** Which limit refused the call; see `OktopostRateLimitError.limit`. */
 export type OktopostRateLimitKind = 'plan' | 'burst';
 
-export const BODY_EXCERPT_LENGTH = 200;
+const BODY_EXCERPT_LENGTH = 200;
 
 export interface OktopostErrorOptions {
   cause?: unknown;
@@ -81,11 +81,29 @@ function parseRetryAfter(value: string | null | undefined): number | undefined {
   return Number.isSafeInteger(seconds) ? seconds : undefined;
 }
 
+function bodyExcerpt(text: string | undefined): string {
+  return text?.trim().slice(0, BODY_EXCERPT_LENGTH) ?? '';
+}
+
+export function unparsableBodyMessage(request: string, statusCode: number, text: string): string {
+  const excerpt = bodyExcerpt(text);
+  return (
+    `Failed to parse JSON response from ${request} (status ${statusCode})` +
+    (excerpt === '' ? '' : `: ${excerpt}`)
+  );
+}
+
+function isRedirect(statusCode: number): boolean {
+  return statusCode >= 300 && statusCode < 400;
+}
+
 export interface ResponseErrorInit {
+  /** `METHOD path`, such as `GET /user/00A000000000001`. */
+  request: string;
   statusCode: number;
   /** The parsed JSON body; undefined when the body was not JSON. */
   body: unknown;
-  /** The body as text, for a 429 whose body is not JSON. */
+  /** The body as text; undefined when it could not be read. */
   text?: string;
   /** The `Retry-After` header; read only when the answer is a rate limit. */
   retryAfter?: string | null;
@@ -93,24 +111,33 @@ export interface ResponseErrorInit {
 }
 
 /**
- * Whether the status gives the error a class of its own (401, 403, 404, 429), so the error can be
- * built without a readable or JSON body. A body carrying `Errors.API.RateLimit` still makes a 401,
- * 403 or 404 a rate limit (`errorFromResponse`).
+ * Whether the status alone says what went wrong (a redirect, 401, 403, 404, 429), so the error can
+ * be built without a readable body. A body carrying `Errors.API.RateLimit` still makes a 401, 403
+ * or 404 a rate limit (`errorFromResponse`).
  */
-export function hasOwnErrorClass(statusCode: number): boolean {
-  return statusCode === 401 || statusCode === 403 || statusCode === 404 || statusCode === 429;
+export function isErrorWithoutBody(statusCode: number): boolean {
+  return isRedirect(statusCode) || [401, 403, 404, 429].includes(statusCode);
 }
 
 /**
- * Builds the error for a response the API answered with an error status or `Result: false`: a rate
- * limit for a 429 or an answer below 500 whose body carries `Errors.API.RateLimit`, otherwise the
- * class of the status (`hasOwnErrorClass`); the message, `errors` and `codes` come from the body.
- * A 5xx is never a rate limit, whatever its body says: the API can answer 5xx after it ran the
- * call, and a rate limit is sent again whatever its method.
+ * Builds the error for a response with a status outside 2xx or `Result: false`: a rate limit for a
+ * 429 or another answer below 500, other than a redirect, whose body carries
+ * `Errors.API.RateLimit`, otherwise the class of the status; the message, `errors` and `codes` come
+ * from the body. A redirect is never a rate limit, and neither is a 5xx, whatever the body says:
+ * the request may have run before either was sent, and a rate limit is sent again whatever its
+ * method.
  */
 export function errorFromResponse(init: ResponseErrorInit): OktopostApiError {
-  const { statusCode, body, requestId } = init;
+  const { request, statusCode, body, requestId } = init;
   const errorBody = readErrorBody(body);
+  if (isRedirect(statusCode)) {
+    return new OktopostApiError(
+      `${request} was answered with a redirect (status ${statusCode}), which the client does not ` +
+        'follow: check baseUrl',
+      statusCode,
+      { ...errorBody, requestId },
+    );
+  }
   if (statusCode === 429 || (statusCode < 500 && isPlanLimit(errorBody.errors))) {
     return rateLimitError(init, errorBody);
   }
@@ -123,19 +150,22 @@ export function errorFromResponse(init: ResponseErrorInit): OktopostApiError {
       return new OktopostPermissionError(message, options);
     case 404:
       return new OktopostNotFoundError(message, options);
-    default: {
-      const fallback =
-        isRecord(body) && body.Result === false
-          ? 'Unknown API error'
-          : `Request failed with status ${statusCode}`;
-      return new OktopostApiError(message ?? fallback, statusCode, options);
-    }
+    default:
+      return new OktopostApiError(message ?? defaultMessage(init), statusCode, options);
   }
 }
 
+function defaultMessage({ request, statusCode, body, text }: ResponseErrorInit): string {
+  if (body === undefined) {
+    return unparsableBodyMessage(request, statusCode, text ?? '');
+  }
+  return isRecord(body) && body.Result === false
+    ? 'Unknown API error'
+    : `Request failed with status ${statusCode}`;
+}
+
 function rateLimitError(init: ResponseErrorInit, body: ErrorBody): OktopostRateLimitError {
-  const excerpt =
-    init.body === undefined ? init.text?.trim().slice(0, BODY_EXCERPT_LENGTH) : undefined;
+  const excerpt = init.body === undefined ? bodyExcerpt(init.text) : '';
   return new OktopostRateLimitError(body.messages[0] || excerpt || 'Too Many Requests', {
     ...body,
     statusCode: init.statusCode,
@@ -155,8 +185,12 @@ export interface OktopostApiErrorOptions extends OktopostErrorOptions {
 }
 
 /**
- * The API answered with an error: an error status, or `Result: false`. `message` is the first
- * message the API sent, `messages[0]`.
+ * The call was answered with an error: a status outside 2xx, or `Result: false`. A proxy or load
+ * balancer in front of the API can send one too, with a body of its own such as an HTML page.
+ * `message` is the first message the API sent, `messages[0]`. When the body carried none,
+ * `messages` is empty and `message` is a default text, which can include up to 200 characters of a
+ * body that is not JSON. The client follows no redirect, so a 3xx is this error as well, and its
+ * `message` says so.
  */
 export class OktopostApiError extends OktopostError {
   /** The response's `Errors` as the API sent it; undefined when it sent none or an empty list. */
@@ -168,7 +202,8 @@ export class OktopostApiError extends OktopostError {
   readonly codes?: OktopostApiCodes;
   /**
    * Every message the response carried, in the order the API sent them: those in `errors`, then
-   * the top-level `Error` of the upload endpoint.
+   * the top-level `Error` of the upload endpoint. Empty when the body carried none, such as the
+   * page of a proxy or load balancer.
    */
   readonly messages: string[];
 
@@ -229,8 +264,8 @@ export interface OktopostRateLimitErrorOptions extends OktopostApiErrorOptions {
 /**
  * The API refused the call for a rate limit: a 429, or another answer below 500 whose body carries
  * `Errors.API.RateLimit` (the plan limit, a 400). `statusCode` is the status the answer had. A 5xx
- * is an `OktopostApiError` whatever its body says. The API checks its limits before it runs the
- * call, so a refused write saved nothing.
+ * or a redirect is an `OktopostApiError` whatever its body says. The API checks its limits before it
+ * runs the call, so a refused write saved nothing.
  *
  * The client sends a refused call again, whatever its method, only when the answer carries a
  * `Retry-After` that fits `maxRateLimitWaitMs`. The API sends none with either limit, so the call
@@ -264,8 +299,8 @@ export class OktopostRateLimitError extends OktopostApiError {
 }
 
 /**
- * The response headers did not arrive within `timeout`, or the body did not (for a 401, 403, 404
- * or 429 the error of that status is thrown instead). `statusCode` and `requestId` are set when
+ * The response headers did not arrive within `timeout`, or the body did not (for a 3xx, 401, 403,
+ * 404 or 429 the error of that status is thrown instead). `statusCode` and `requestId` are set when
  * the headers arrived. At `timeout` the client aborts the signal it gave `fetch` and waits for a
  * zero-delay timer. `cause` is the error the `fetch` or its body read rejected with when it
  * rejects before that timer fires, as a `fetch` that honors the signal does; otherwise `cause` is
@@ -397,7 +432,10 @@ export class OktopostArgumentError extends OktopostError {
 
 /**
  * A client option is missing or invalid, thrown when the client is constructed; or an option of
- * one call (`CallOptions`) is invalid, thrown by that call before anything is sent.
+ * one call (`CallOptions`) is invalid, thrown by that call before anything is sent. A call also
+ * throws it when its `fetch` resolves to something that is not a `Response`. That is the one case
+ * in which the request may have been sent already, so a POST, PUT or DELETE may have saved its
+ * write; the call is not sent again.
  */
 export class OktopostConfigError extends OktopostError {
   constructor(message: string) {

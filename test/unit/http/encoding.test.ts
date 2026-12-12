@@ -326,13 +326,46 @@ describe('a value the encoder cannot send', () => {
     },
   );
 
-  it('rejects a parameters object that is not a plain object', async () => {
+  it.each([
+    ['a Map', new Map([['name', 'Launch']]), 'an instance of Map'],
+    ['an array', ['Launch'], 'an array'],
+  ])('rejects %s as the whole parameters', async (_case, params, kind) => {
     const { client, fetch } = createClientWithFetch();
 
-    await expect(client.post('/raw', new Map([['name', 'Launch']]))).rejects.toThrow(
-      `Cannot send params of POST /raw, which is an instance of Map: ${sendable}`,
+    await expect(client.post('/raw', params)).rejects.toThrow(
+      `Cannot send params of POST /raw, which is ${kind}: pass a plain object`,
     );
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('names the parameter that contains itself, in the body and on the query string', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const params: Record<string, unknown> = { name: 'Launch' };
+    params.parent = params;
+    const users: unknown[] = [];
+    users.push({ friends: users });
+
+    const remedy = 'which contains itself: pass an object without circular references';
+    await expect(client.post('/raw', params)).rejects.toMatchObject({
+      name: 'OktopostArgumentError',
+      message: `Cannot send params.parent of POST /raw, ${remedy}`,
+    });
+    await expect(client.get('/raw', { users })).rejects.toMatchObject({
+      name: 'OktopostArgumentError',
+      message: `Cannot send params.users[0].friends of GET /raw, ${remedy}`,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('still sends one object under two parameters', async () => {
+    const { client, fetch } = createClientWithFetch();
+    const period = { days: 7 };
+
+    await client.post('/raw', { current: period, previous: period });
+
+    expect(decodeURIComponent(requestBody(fetch).toString())).toBe(
+      'current[days]=7&previous[days]=7',
+    );
   });
 
   it('still sends bigints, and plain objects without a prototype or from another realm', async () => {

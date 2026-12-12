@@ -20,19 +20,13 @@ interface Clock {
   clearTimeout(timer: unknown): void;
 }
 
-const callTimeClock: Clock = {
-  now: () => performance.now(),
-  setTimeout: (callback, delayMs) => setTimeout(callback, delayMs),
-  clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-};
-
 export class RateLimiter {
   private readonly releaseTimes: number[] = [];
   private readonly waiting: (() => void)[] = [];
   private timer: unknown;
   private clockFloor = 0;
 
-  constructor(private readonly clock: Clock = callTimeClock) {}
+  constructor(private readonly clock: Clock) {}
 
   acquire(signal?: AbortSignal): Promise<void> {
     return new Promise((resolve) => {
@@ -81,8 +75,7 @@ export class RateLimiter {
           this.timer = undefined;
           // Fake timers can leave performance.now() frozen while real timers run, or real while
           // fake timers are advanced (jest's doNotFake and legacy timers, vitest's and sinon's
-          // toFake), and a client's own limiter can wait on a timer of one clock and wake under
-          // another. When the clock moved less than the delay, the delay is the time that passed;
+          // toFake). When the clock moved less than the delay, the delay is the time that passed;
           // a real timer on a real clock never qualifies.
           if (this.now() < now + delayMs - REAL_TIMER_EARLY_MS) {
             this.clockFloor = now + delayMs;
@@ -123,9 +116,11 @@ export class RateLimiter {
   }
 }
 
-interface SharedLimiters {
+type LimiterKey = string | symbol;
+
+interface ClockLimiters {
   readonly clock: Clock;
-  readonly byKey: Map<string, RateLimiter>;
+  readonly byKey: Map<LimiterKey, RateLimiter>;
   lastSweep: number;
 }
 
@@ -133,26 +128,26 @@ interface SharedLimiters {
 // clock, and each clock starts where it likes. A registry per clock keeps the history of one clock
 // out of the others, and its limiters wait on that clock's timers, so a call queued on one clock is
 // not moved to the timers of another that a test then removes.
-const sharedLimitersByClock = new WeakMap<object, WeakMap<object, SharedLimiters>>();
+const limitersByClock = new WeakMap<object, WeakMap<object, ClockLimiters>>();
 
-function currentClockLimiters(): SharedLimiters {
+function currentClockLimiters(): ClockLimiters {
   const { performance: clockPerformance, setTimeout: set, clearTimeout: clear } = globalThis;
-  let byTimers = sharedLimitersByClock.get(clockPerformance);
+  let byTimers = limitersByClock.get(clockPerformance);
   if (byTimers === undefined) {
     byTimers = new WeakMap();
-    sharedLimitersByClock.set(clockPerformance, byTimers);
+    limitersByClock.set(clockPerformance, byTimers);
   }
-  let shared = byTimers.get(set);
-  if (shared === undefined) {
+  let limiters = byTimers.get(set);
+  if (limiters === undefined) {
     const clock: Clock = {
       now: () => clockPerformance.now(),
       setTimeout: (callback, delayMs) => set(callback, delayMs),
       clearTimeout: (timer) => clear(timer as ReturnType<typeof setTimeout>),
     };
-    shared = { clock, byKey: new Map(), lastSweep: clock.now() };
-    byTimers.set(set, shared);
+    limiters = { clock, byKey: new Map(), lastSweep: clock.now() };
+    byTimers.set(set, limiters);
   }
-  return shared;
+  return limiters;
 }
 
 /**
@@ -161,37 +156,37 @@ function currentClockLimiters(): SharedLimiters {
  * or key sends them. `baseUrl` is compared as a URL, so a different case or an explicit default
  * port is one server.
  */
-export function rateLimiterKey(baseUrl: string, accountId: string): string {
-  return JSON.stringify([new URL(baseUrl).href.replace(/\/+$/, ''), accountId]);
+export function accountKey(baseUrl: string, accountId: string): string {
+  return JSON.stringify([new URL(baseUrl).href, accountId]);
 }
 
 /**
  * The limiter for `key` on the current clock, created when no client has used it within the
- * window. Limiters that went idle are dropped at most once a window, so a process that serves many
- * accounts keeps only those it called recently.
+ * window: an `accountKey()` for the clients that share one, a symbol for a client with its own.
+ * Limiters that went idle are dropped at most once a window, so a process that serves many accounts
+ * keeps only those it called recently.
  */
-export function sharedRateLimiter(key: string): RateLimiter {
-  const shared = currentClockLimiters();
-  const now = shared.clock.now();
-  if (now - shared.lastSweep >= WINDOW_MS) {
-    shared.lastSweep = now;
-    for (const [sharedKey, limiter] of shared.byKey) {
+export function rateLimiterFor(key: LimiterKey): RateLimiter {
+  const limiters = currentClockLimiters();
+  const { clock, byKey } = limiters;
+  const now = clock.now();
+  if (now - limiters.lastSweep >= WINDOW_MS) {
+    limiters.lastSweep = now;
+    for (const [usedKey, limiter] of byKey) {
       if (limiter.isIdle()) {
-        shared.byKey.delete(sharedKey);
+        byKey.delete(usedKey);
       }
     }
   }
-  let limiter = shared.byKey.get(key);
+  let limiter = byKey.get(key);
   if (limiter === undefined) {
-    limiter = new RateLimiter(shared.clock);
-    shared.byKey.set(key, limiter);
+    limiter = new RateLimiter(clock);
+    byKey.set(key, limiter);
   }
   return limiter;
 }
 
 /** @internal */
-export function sharedRateLimiterCount(): number {
-  return (
-    sharedLimitersByClock.get(globalThis.performance)?.get(globalThis.setTimeout)?.byKey.size ?? 0
-  );
+export function rateLimiterCount(): number {
+  return limitersByClock.get(globalThis.performance)?.get(globalThis.setTimeout)?.byKey.size ?? 0;
 }

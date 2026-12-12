@@ -59,7 +59,7 @@ describe('OktopostApiError', () => {
   describe('errorFromResponse', () => {
     it('creates the error of the status from API response with Errors', () => {
       const data = { Errors: { API: { Error: 'Not found' } } };
-      const error = errorFromResponse({ statusCode: 404, body: data });
+      const error = errorFromResponse({ request: 'GET /me', statusCode: 404, body: data });
       expect(error).toBeInstanceOf(OktopostNotFoundError);
       expect(error.message).toBe('Not found');
       expect(error.statusCode).toBe(404);
@@ -68,20 +68,29 @@ describe('OktopostApiError', () => {
 
     it('uses default message for a failure without errors', () => {
       // JsonResponse::failSilently() (library/Oktopost/Web/JsonResponse.php:159-162).
-      const error = errorFromResponse({ statusCode: 400, body: { Result: false } });
+      const error = errorFromResponse({
+        request: 'GET /me',
+        statusCode: 400,
+        body: { Result: false },
+      });
       expect(error.message).toBe('Unknown API error');
     });
 
     it('uses default message for an empty Errors list', () => {
       // ErrorController (api/modules/default/controllers/ErrorController.php:40-43) after an
       // exception that added no error.
-      const error = errorFromResponse({ statusCode: 500, body: { Result: false, Errors: [] } });
+      const error = errorFromResponse({
+        request: 'GET /me',
+        statusCode: 500,
+        body: { Result: false, Errors: [] },
+      });
       expect(error).toMatchObject({ message: 'Unknown API error', errors: undefined });
     });
 
     it('creates a plan OktopostRateLimitError for a body carrying Errors.API.RateLimit', () => {
       // OktoRestController::validateApiLimit (OktoRestController.php:180-192) answers 400.
       const error = errorFromResponse({
+        request: 'GET /me',
         statusCode: 400,
         body: { Result: false, Errors: { API: { RateLimit: 'Rate limit exceeded' } } },
       });
@@ -91,6 +100,7 @@ describe('OktopostApiError', () => {
 
     it('uses the first message the API sent', () => {
       const error = errorFromResponse({
+        request: 'GET /me',
         statusCode: 400,
         body: { Errors: { Name: { Required: 'Name is required' } } },
       });
@@ -164,6 +174,7 @@ describe('OktopostRateLimitError', () => {
       ['UnknownLimit', 'burst'],
     ])('maps Errors.API.%s to limit %s', (code, limit) => {
       const error = errorFromResponse({
+        request: 'GET /me',
         statusCode: 429,
         body: { Errors: { API: { [code]: 'Limit reached' } } },
       });
@@ -182,12 +193,18 @@ describe('OktopostRateLimitError', () => {
       ['', undefined],
       [null, undefined],
     ])('reads the Retry-After header %j as %j seconds', (header, expected) => {
-      const error = errorFromResponse({ statusCode: 429, body: undefined, retryAfter: header });
+      const error = errorFromResponse({
+        request: 'GET /me',
+        statusCode: 429,
+        body: undefined,
+        retryAfter: header,
+      });
       expect(error).toMatchObject({ retryAfter: expected });
     });
 
     it('reads the delay from the Retry-After header', () => {
       const error = errorFromResponse({
+        request: 'GET /me',
         statusCode: 429,
         body: undefined,
         text: 'Too Many Requests',

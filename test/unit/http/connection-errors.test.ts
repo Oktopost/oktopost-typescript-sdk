@@ -3,7 +3,11 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Oktopost } from '../../../src/client.js';
-import { OktopostConnectionError, OktopostError } from '../../../src/http/errors.js';
+import {
+  OktopostConfigError,
+  OktopostConnectionError,
+  OktopostError,
+} from '../../../src/http/errors.js';
 import { createFakeApi } from '../../helpers/fake-api.js';
 import { onRealTime } from '../../helpers/fake-clock.js';
 
@@ -121,5 +125,42 @@ describe('a request that got no response', () => {
     expect(error).toMatchObject({ code: 'ECONNREFUSED', requestNotSent: true });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(['POST', 'POST']);
+  });
+});
+
+describe('a fetch that resolves to something other than a Response', () => {
+  const clientWith = (answer: unknown) => {
+    const fetch = vi.fn(async () => answer as Response);
+    const client = new Oktopost({
+      accountId: '001000000000001',
+      apiKey: 'test-api-key',
+      maxRetries: 1,
+      shareThrottle: false,
+      fetch,
+    });
+    return { client, fetch };
+  };
+
+  it.each([
+    ['undefined, as an unconfigured mock does', undefined, 'undefined'],
+    ['null', null, 'null'],
+    ['a stub without text()', { ok: true, status: 200, json: async () => ({}) }, 'an object'],
+    ['a stub without a status', { ok: true, text: async () => '{}' }, 'an object'],
+  ])('throws OktopostConfigError after one send for %s', async (_case, answer, got) => {
+    const { client, fetch } = clientWith(answer);
+
+    const error = await client.me().catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostConfigError);
+    expect(error).toMatchObject({
+      message: `The fetch that sent GET /me must resolve to a Response, with a numeric status and a text() method, got ${got}`,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a stub with only a status and text()', async () => {
+    const { client } = clientWith({ status: 200, text: async () => '{"Result":true}' });
+
+    await expect(client.publishing.tags.delete('0AF000000000001')).resolves.toBeUndefined();
   });
 });

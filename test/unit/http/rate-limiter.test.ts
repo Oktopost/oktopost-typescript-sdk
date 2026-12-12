@@ -1,4 +1,4 @@
-import { RateLimiter } from '../../../src/http/rate-limiter.js';
+import { RateLimiter, rateLimiterFor } from '../../../src/http/rate-limiter.js';
 
 function track(limiter: RateLimiter, count: number) {
   const acquired: number[] = [];
@@ -54,14 +54,14 @@ describe('RateLimiter', () => {
   });
 
   it('does not delay the first call', async () => {
-    const limiter = new RateLimiter();
+    const limiter = rateLimiterFor(Symbol('test'));
     const promise = limiter.acquire();
     await vi.advanceTimersByTimeAsync(0);
     await expect(promise).resolves.toBeUndefined();
   });
 
   it('spaces calls started in parallel 20 ms apart', async () => {
-    const { acquired, done } = track(new RateLimiter(), 3);
+    const { acquired, done } = track(rateLimiterFor(Symbol('test')), 3);
 
     await vi.advanceTimersByTimeAsync(0);
     expect(acquired).toHaveLength(1);
@@ -75,7 +75,7 @@ describe('RateLimiter', () => {
   });
 
   it('allows 102 calls in 6 s: the 5-second limit at 85% plus 1 s for arrival skew', async () => {
-    const { acquired, done } = track(new RateLimiter(), 103);
+    const { acquired, done } = track(rateLimiterFor(Symbol('test')), 103);
 
     await vi.advanceTimersByTimeAsync(2_020);
     expect(acquired).toHaveLength(102);
@@ -87,7 +87,7 @@ describe('RateLimiter', () => {
   });
 
   it('lets waiting calls through in the order they asked', async () => {
-    const { acquired, done } = track(new RateLimiter(), 105);
+    const { acquired, done } = track(rateLimiterFor(Symbol('test')), 105);
 
     await vi.advanceTimersByTimeAsync(6_100);
     await done;
@@ -113,7 +113,7 @@ describe('RateLimiter', () => {
   });
 
   it('does not stall when the wall clock is set back', async () => {
-    const limiter = new RateLimiter();
+    const limiter = rateLimiterFor(Symbol('test'));
     await limiter.acquire();
     vi.setSystemTime(Date.now() - 60 * 60 * 1_000);
 

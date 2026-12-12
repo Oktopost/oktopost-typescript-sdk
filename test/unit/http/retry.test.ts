@@ -177,7 +177,7 @@ describe('retryWithBackoff', () => {
   it.each([
     ['an unparseable 200', new OktopostError('Failed to parse JSON response', 200)],
     ['Result false with 200', new OktopostApiError('Unknown API error', 200)],
-    ['a 3xx', new OktopostError('Failed to parse JSON response', 302)],
+    ['a 3xx', new OktopostApiError('Answered with a redirect', 302)],
   ])('does not resend after %s, since the server answered', async (_case, error) => {
     const fn = vi.fn().mockRejectedValue(error);
     await expect(retried(fn, policy({ maxRetries: 3 }))).rejects.toBe(error);
@@ -365,6 +365,13 @@ describe('retryWithBackoff', () => {
     ['onResponse', 503],
   ] as const)('never resends after the %s hook failed', async (hook, statusCode) => {
     const error = new OktopostHookError(hook, 'The hook failed', statusCode);
+    const fn = vi.fn().mockRejectedValue(error);
+    await expect(retried(fn, policy({ maxRetries: 3, idempotent: true }))).rejects.toBe(error);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('never resends after an error that is not an OktopostError, even when idempotent', async () => {
+    const error = new TypeError("Cannot read properties of undefined (reading 'status')");
     const fn = vi.fn().mockRejectedValue(error);
     await expect(retried(fn, policy({ maxRetries: 3, idempotent: true }))).rejects.toBe(error);
     expect(fn).toHaveBeenCalledTimes(1);

@@ -1,6 +1,6 @@
 import { Oktopost, type OktopostConfig } from '../../../src/client.js';
 import { OktopostAbortError } from '../../../src/http/errors.js';
-import { sharedRateLimiterCount } from '../../../src/http/rate-limiter.js';
+import { rateLimiterCount } from '../../../src/http/rate-limiter.js';
 import { id } from '../../helpers/id.js';
 import { publicMethodNames } from '../../helpers/public-methods.js';
 
@@ -135,7 +135,7 @@ describe('clients of one account and base URL', () => {
     const once = (index: number) => clientOf(sent, 'once', { accountId: id('001', index) });
 
     await Promise.all(Array.from({ length: 100 }, (_, index) => once(1_000 + index).me()));
-    expect(sharedRateLimiterCount()).toBe(100);
+    expect(rateLimiterCount()).toBe(100);
     await vi.advanceTimersByTimeAsync(5_990);
     await busy.me();
     await vi.advanceTimersByTimeAsync(10);
@@ -144,7 +144,7 @@ describe('clients of one account and base URL', () => {
     await vi.advanceTimersByTimeAsync(10);
     await busyAgain;
 
-    expect(sharedRateLimiterCount()).toBe(2);
+    expect(rateLimiterCount()).toBe(2);
     expect(sent.slice(-3)).toEqual([
       ['busy', 5_990],
       ['late', 6_000],
@@ -348,6 +348,19 @@ describe('a call left waiting on a fake clock that a test removed', { shuffle: f
     expect(sent).toEqual(['A', 'B']);
   });
 });
+
+it('a call left waiting on a fake clock that a test removed does not hold later calls of a client with its own throttle', async () => {
+  const sent: Sent = [];
+  const client = clientOf(sent, 'own', { shareThrottle: false });
+  vi.useFakeTimers();
+  await client.me();
+  void client.me();
+  vi.useRealTimers();
+
+  await client.me();
+
+  expect(sent).toHaveLength(2);
+}, 1_000);
 
 describe('a frozen performance clock with real timers, as fake timers that leave setTimeout real give', () => {
   function freezeClock() {

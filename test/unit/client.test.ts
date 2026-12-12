@@ -95,6 +95,7 @@ describe('Oktopost', () => {
       'ftp://api.oktopost.com/v2',
       'https://user:secret@api.oktopost.com/v2',
       'https://user@api.oktopost.com/v2',
+      'https://:secret@api.oktopost.com/v2',
       'https://api.oktopost.com/v2?debug=1',
       'https://api.oktopost.com/v2#top',
     ])('rejects the baseUrl %s without repeating it', (baseUrl) => {
@@ -456,7 +457,7 @@ describe('Oktopost', () => {
         .catch((e: unknown) => e);
       await vi.advanceTimersByTimeAsync(60_000);
 
-      expect(await outcome).toMatchObject({ name: 'OktopostError', statusCode: 503 });
+      expect(await outcome).toMatchObject({ name: 'OktopostApiError', statusCode: 503 });
       expect(fetch).toHaveBeenCalledTimes(sends);
     });
 
