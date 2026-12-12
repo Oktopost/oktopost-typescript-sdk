@@ -3,7 +3,9 @@
  * keyed by type, `{ Post: { License: '…' } }`. Some endpoints send one message per key,
  * `{ Error: '…' }`, a list, `['…']`, or a list under a key, `{ Errors: ['…'] }`.
  */
-export type OktopostApiErrors = Record<string, string | string[] | Record<string, string>> | string[];
+export type OktopostApiErrors =
+  | Record<string, string | string[] | Record<string, string>>
+  | string[];
 
 /**
  * The `Codes` of a failed response: the numeric code of each message in `Errors`, keyed the same

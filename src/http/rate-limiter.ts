@@ -191,5 +191,7 @@ export function sharedRateLimiter(key: string): RateLimiter {
 
 /** @internal */
 export function sharedRateLimiterCount(): number {
-  return sharedLimitersByClock.get(globalThis.performance)?.get(globalThis.setTimeout)?.byKey.size ?? 0;
+  return (
+    sharedLimitersByClock.get(globalThis.performance)?.get(globalThis.setTimeout)?.byKey.size ?? 0
+  );
 }

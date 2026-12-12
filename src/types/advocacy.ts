@@ -322,9 +322,7 @@ export interface ReBulkInviteAdvocateEntry {
   customFields?: never;
 }
 
-export type BulkInviteAdvocateEntry =
-  | NewBulkInviteAdvocateEntry
-  | ReBulkInviteAdvocateEntry;
+export type BulkInviteAdvocateEntry = NewBulkInviteAdvocateEntry | ReBulkInviteAdvocateEntry;
 
 export interface BulkInviteAdvocatesParams {
   boardId: string;

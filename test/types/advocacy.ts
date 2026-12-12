@@ -146,7 +146,10 @@ const advocate: Advocate = {
   // (LeaderBoardClickHouseDAO.php:165, LeaderboardModule.php:127-134), the older ones null (:208-267).
   const clickhouse: Advocate = {
     ...onBoard,
-    Leaderboard: { share: { Rank: 3, TotalRanks: 12, Metric: 7 }, click: { Rank: 12, TotalRanks: 12, Metric: 0 } },
+    Leaderboard: {
+      share: { Rank: 3, TotalRanks: 12, Metric: 7 },
+      click: { Rank: 12, TotalRanks: 12, Metric: 0 },
+    },
     Agent: null,
   };
   const legacy: Advocate = { ...onBoard, Leaderboard: { share: null, click: null } };

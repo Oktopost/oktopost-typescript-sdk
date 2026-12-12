@@ -167,6 +167,8 @@ const s3: ExportItem = {
   };
 
   // The SDK turns the [] PHP sends for no entities into {} (dashboards.getReportData).
-  expectTypeOf<DashboardReportData['Entities']>().toEqualTypeOf<Record<string, unknown> | undefined>();
+  expectTypeOf<DashboardReportData['Entities']>().toEqualTypeOf<
+    Record<string, unknown> | undefined
+  >();
   void [rows, kpi];
 }

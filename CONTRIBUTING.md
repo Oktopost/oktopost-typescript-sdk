@@ -9,13 +9,13 @@
 
 `npm run check` is the gate. CI and the Release workflow run it, and every change must pass it before review. It runs, in order:
 
-| Script                  | What it does                                                                  |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `npm run typecheck`     | `tsc --noEmit` over `src/` and `test/`                                        |
-| `npm run lint`          | ESLint over `src/`, `test/`, `examples/`, `scripts/` and the config files     |
-| `npm run format:check`  | Prettier over `docs/`, `examples/`, `scripts/`, `.github/` and the root files |
-| `npm test`              | Vitest unit tests                                                             |
-| `npm run check:package` | Builds, packs the tarball and checks it as a consumer gets it (below)         |
+| Script                  | What it does                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `npm run typecheck`     | `tsc --noEmit` over `src/` and `test/`                                                         |
+| `npm run lint`          | ESLint over `src/`, `test/`, `examples/`, `scripts/` and the config files                      |
+| `npm run format:check`  | Prettier over `src/`, `test/`, `docs/`, `examples/`, `scripts/`, `.github/` and the root files |
+| `npm test`              | Vitest unit tests                                                                              |
+| `npm run check:package` | Builds, packs the tarball and checks it as a consumer gets it (below)                          |
 
 `npm run check:package` (`scripts/check-package/check-package.mjs`) installs the packed tarball into a temporary consumer project and checks:
 
@@ -36,7 +36,7 @@ A failure we have to live with for a while goes into `EXPECTED_FAILURES` at the 
 
 Changing the public API on purpose: run `npm run check:package -- --update-exports`. It rewrites `exports.json` (export names), `declarations/` (signatures) and `engines.json` (the Node.js floor). Review the diffs and describe the change in `CHANGELOG.md`. [docs/versioning.md](docs/versioning.md) says which changes are breaking, and what the snapshots do not show.
 
-`npm run format` formats the same paths as `format:check`. `src/` and `test/` are not under Prettier yet; they will be formatted in one pass and then added to both scripts.
+`npm run format` formats the same paths as `format:check`.
 
 ## Commits and pull requests
 

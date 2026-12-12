@@ -13,10 +13,7 @@ import type {
   ExportListParams,
 } from '../../src/types/analytics.js';
 import type { WebhookConfigListParams, WebhookLogListParams } from '../../src/types/events.js';
-import type {
-  CannedResponseListParams,
-  ConversationTagListParams,
-} from '../../src/types/inbox.js';
+import type { CannedResponseListParams, ConversationTagListParams } from '../../src/types/inbox.js';
 import type {
   CampaignListParams,
   LinkListParams,
@@ -122,7 +119,10 @@ import type {
     { _order: 'name,1|email,1|name,0' } satisfies UserListParams,
     { _order: 'status,1|tag,1|value,0' } satisfies ConversionTagListParams,
     { _order: 'status,1|name,1|created,0' } satisfies CampaignListParams,
-    { campaignId: '002000000000001', _order: 'm.network,1|m.date,0|m.network,0' } satisfies MessageListParams,
+    {
+      campaignId: '002000000000001',
+      _order: 'm.network,1|m.date,0|m.network,0',
+    } satisfies MessageListParams,
     { _order: 'startDateTime,0|modified,0|created,0' } satisfies PostListParams,
     { _order: 'lastUsed,0|tag,1|id,1' } satisfies TagListParams,
     { _order: 'campaignName,1|credentialName,1|created,0' } satisfies ClickListParams,
