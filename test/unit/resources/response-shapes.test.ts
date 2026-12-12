@@ -8,9 +8,9 @@ const API = 'https://api.oktopost.com/v2';
 
 // WorkflowStepsMapper::map (WorkflowStepsMapper.php:40-50).
 const step = {
-  Id: '0ws000000000001',
+  Id: 'cws000000000001',
   Created: '2026-11-01 09:00:00',
-  WorkflowId: '0wf000000000001',
+  WorkflowId: 'cwf000000000001',
   Name: 'Legal',
   MustBeApprovedByEveryone: false,
   Approvers: [
@@ -25,7 +25,7 @@ const step = {
 
 // WorkflowMapper::map (WorkflowMapper.php:11-26) adds Steps only for withSteps.
 const workflow = {
-  Id: '0wf000000000001',
+  Id: 'cwf000000000001',
   Created: '2026-11-01 09:00:00',
   Name: 'Compliance',
   Status: 'active',
@@ -73,7 +73,7 @@ describe('lists resolve to a Page: Items and Total, with the fields the list add
   it('events.webhooks.list', async () => {
     // WebhookController::indexByUrl answers Items and Total (WebhookController.php:167-191).
     const item = {
-      Id: '0WH000000000001',
+      Id: '0WA000000000001',
       Name: 'R&amp;D',
       Description: '',
       Event: 'postCreated',
@@ -95,7 +95,7 @@ describe('lists resolve to a Page: Items and Total, with the fields the list add
     // DashboardController::indexAction answers DashboardQuery::query() (DashboardController.php:24-43,
     // DashboardQuery.php:347-362).
     const item = {
-      Id: '0DB000000000001',
+      Id: 'dsh000000000001',
       Name: 'Weekly',
       Description: 'Weekly numbers',
       Visibility: 'shared',
@@ -126,14 +126,21 @@ describe('lists resolve to a Page: Items and Total, with the fields the list add
   });
 
   it('analytics.exports.list gives the Exports as Items', async () => {
-    // BiExportController::indexAction answers Total and Exports (BiExportController.php:50-67).
+    // BiExportController::indexAction answers Total and Exports (BiExportController.php:50-67), each
+    // with its type, schedule and time range as display names (ExportResponseFormatter.php:231-242).
     const item = {
-      Id: '0EX000000000001',
+      Id: '032000000000001',
       DestinationType: 'S3_bucket',
-      Destination: { Key: '', Secret: '', BucketName: 'reports', Path: '/weekly' },
-      Type: 'post',
-      Frequency: 'weekly',
-      TimeRange: 'last_7_days',
+      Destination: {
+        Key: '',
+        Secret: '',
+        BucketName: 'reports',
+        Path: '/weekly',
+        Region: 'us-east-1',
+      },
+      Type: 'Posts',
+      Frequency: 'Every Monday at 09:00 AM',
+      TimeRange: 'Last 7 Days',
       Status: 'active',
     };
     const api = createFakeApi([{ Result: true, Total: 1, Exports: [item] }]);
@@ -302,7 +309,7 @@ describe('actions the API answers with data resolve to that data, without Result
       ImageLink: 'https://media.licdn.com/dms/image/oktopost.png',
       NetworkUsername: 'oktopost',
       NetworkAccountId: '2414183',
-      NativePostsEnabled: false,
+      NativePostsEnabled: 0,
     };
     const api = createFakeApi([{ Result: true, Credential: credential }]);
 
@@ -330,10 +337,11 @@ describe('actions the API answers with data resolve to that data, without Result
 
   it('advocacy.advocates.bulkInvite resolves to Users and Errors, which is empty when none was refused', async () => {
     // AdvocateController::respondBulkResult adds Errors only for refused entries
-    // (AdvocateController.php:353-366).
+    // (AdvocateController.php:353-366), each as the parser read it (:310-325) with the board's
+    // default role (AdvocateInviteParser.php:244-247, BoardConfig.php:75).
     const refused = {
       Id: 2,
-      Data: { email: 'bad-email', firstName: 'Bad', lastName: 'Email' },
+      Data: { email: 'bad-email', name: 'Bad Email', customFields: [], role: 'contributor' },
       ErrorField: 'email',
       ErrorMessage: 'Invalid email address',
     };
@@ -341,13 +349,15 @@ describe('actions the API answers with data resolve to that data, without Result
       { Result: true, Users: [invited] },
       { Result: true, Users: [invited], Errors: [refused] },
     ]);
-    const params = {
-      boardId: 'BRD000000000001',
-      users: [{ email: invited.Email, firstName: 'Jane', lastName: 'Roe' }],
-    };
+    const boardId = 'BRD000000000001';
+    const jane = { email: invited.Email, firstName: 'Jane', lastName: 'Roe' };
+    const bad = { email: 'bad-email', firstName: 'Bad', lastName: 'Email' };
 
-    const allInvited = await api.client.advocacy.advocates.bulkInvite(params);
-    const oneRefused = await api.client.advocacy.advocates.bulkInvite(params);
+    const allInvited = await api.client.advocacy.advocates.bulkInvite({ boardId, users: [jane] });
+    const oneRefused = await api.client.advocacy.advocates.bulkInvite({
+      boardId,
+      users: [jane, bad],
+    });
 
     expect(allInvited).toStrictEqual({ Users: [invited], Errors: [] });
     expect(oneRefused).toStrictEqual({ Users: [invited], Errors: [refused] });

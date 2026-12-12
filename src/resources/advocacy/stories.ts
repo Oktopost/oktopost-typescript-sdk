@@ -4,14 +4,34 @@ import { path } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
 import type {
   Story,
+  StoryListItem,
   StoryListParams,
   CreateStoryParams,
   UpdateStoryParams,
 } from '../../types/advocacy.js';
 
+type StoryMap = 'Messages' | 'Media' | 'Topics';
+
+/** PHP sends `[]` for an empty map, and for the post of a story that is not a repost. */
+type SentStory = Omit<Story, StoryMap | 'Postlog'> & {
+  [K in StoryMap | 'Postlog']: NonNullable<Story[K]> | [];
+};
+
+function toStory({ Messages, Media, Topics, Postlog, ...story }: SentStory): Story {
+  return {
+    ...story,
+    Messages: Array.isArray(Messages) ? {} : Messages,
+    Media: Array.isArray(Media) ? {} : Media,
+    Topics: Array.isArray(Topics) ? {} : Topics,
+    Postlog: Array.isArray(Postlog) ? null : Postlog,
+  };
+}
+
 export class StoriesResource extends BaseResource {
   async get(id: string, options?: CallOptions): Promise<Story> {
-    return this.field<{ Item: Story }>('GET', path`/story/${id}`, 'Item', undefined, options);
+    return toStory(
+      await this.field<{ Item: SentStory }>('GET', path`/story/${id}`, 'Item', undefined, options),
+    );
   }
 
   /**
@@ -21,8 +41,8 @@ export class StoriesResource extends BaseResource {
   async list(
     params?: StoryListParams,
     options?: CallOptions,
-  ): Promise<Page<Story> & { Count: number; Offset: number }> {
-    return this.page<Page<Story> & { Count: number; Offset: number }>(
+  ): Promise<Page<StoryListItem> & { Count: number; Offset: number }> {
+    return this.page<Page<StoryListItem> & { Count: number; Offset: number }>(
       'GET',
       path`/story`,
       { query: params },
@@ -33,21 +53,31 @@ export class StoriesResource extends BaseResource {
   async *listAll(
     params?: Omit<StoryListParams, '_page' | '_count'>,
     options?: CallOptions,
-  ): AsyncGenerator<Story, void, undefined> {
-    yield* this.autoPaginate<Story>(path`/story`, params, options);
+  ): AsyncGenerator<StoryListItem, void, undefined> {
+    yield* this.autoPaginate<StoryListItem>(path`/story`, params, options);
   }
 
   async create(params: CreateStoryParams, options?: CallOptions): Promise<Story> {
-    return this.field<{ Item: Story }>('POST', path`/story`, 'Item', { body: params }, options);
+    return toStory(
+      await this.field<{ Item: SentStory }>(
+        'POST',
+        path`/story`,
+        'Item',
+        { body: params },
+        options,
+      ),
+    );
   }
 
   async update(id: string, params: UpdateStoryParams, options?: CallOptions): Promise<Story> {
-    return this.field<{ Item: Story }>(
-      'POST',
-      path`/story/${id}`,
-      'Item',
-      { body: params },
-      options,
+    return toStory(
+      await this.field<{ Item: SentStory }>(
+        'POST',
+        path`/story/${id}`,
+        'Item',
+        { body: params },
+        options,
+      ),
     );
   }
 

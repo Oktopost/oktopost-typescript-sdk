@@ -24,6 +24,11 @@ export interface Workflow {
   Steps?: WorkflowStep[];
 }
 
+export interface WorkflowDetail extends Omit<Workflow, 'Status'> {
+  /** `deleted` for a workflow that `list()` leaves out. */
+  Status: 'active' | 'inactive' | 'deleted';
+}
+
 export interface WorkflowListParams {
   withSteps?: 0 | 1;
 }

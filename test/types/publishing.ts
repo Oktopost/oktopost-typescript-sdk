@@ -27,6 +27,7 @@ import type {
   Postlog,
   PostlogStats,
   Tag,
+  UpdateMediaParams,
   UpdateMessageParams,
   VideoValidation,
 } from '../../src/types/publishing.js';
@@ -294,6 +295,13 @@ const messageMedia: MessageMedia = {
 }
 
 // Media
+// An update applies folderId only when it is sent (MediaController.php:126-156)
+{
+  const unmoved: UpdateMediaParams = {};
+
+  void unmoved;
+}
+
 // An item carries every Media column (Media.php:167-194)
 {
   const item: MediaItem = { ...messageMedia, VideoPreview: null };

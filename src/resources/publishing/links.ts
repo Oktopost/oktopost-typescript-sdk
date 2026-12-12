@@ -10,9 +10,19 @@ import type {
   UpdateLinkParams,
 } from '../../types/publishing.js';
 
+/** PHP sends `[]` for a link without UTM parameters. */
+type SentLink = Omit<Link, 'Params'> & { Params: Link['Params'] | [] };
+
 export class LinksResource extends BaseResource {
   async getByHash(hash: string, options?: CallOptions): Promise<Link> {
-    return this.field<{ Link: Link }>('GET', path`/link/${hash}`, 'Link', undefined, options);
+    const { Params, ...link } = await this.field<{ Link: SentLink }>(
+      'GET',
+      path`/link/${hash}`,
+      'Link',
+      undefined,
+      options,
+    );
+    return { ...link, Params: Array.isArray(Params) ? {} : Params };
   }
 
   async list(params?: LinkListParams, options?: CallOptions): Promise<Page<LinkListItem>> {

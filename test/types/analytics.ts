@@ -18,14 +18,37 @@ import type {
 // Exports
 // ExportResponseFormatter.php:206-227 blanks the credentials of each destination.
 const s3: ExportItem = {
-  Id: '0EX000000000001',
+  Id: '032000000000001',
   DestinationType: 'S3_bucket',
-  Destination: { Key: '', Secret: '', BucketName: 'reports', Path: '/weekly' },
-  Type: 'post',
-  Frequency: 'weekly',
-  TimeRange: 'last_7_days',
+  // S3Config.php:23-31.
+  Destination: { Key: '', Secret: '', BucketName: 'reports', Path: '/weekly', Region: 'us-east-1' },
+  Type: 'Posts',
+  Frequency: 'Every Monday at 09:00 AM',
+  TimeRange: 'Last 7 Days',
   Status: 'active',
 };
+
+// The other destinations come as stored (EmailLinkConfig.php:16-33, SlackConfig.php); a row saved
+// before EmailLinkConfig took a list holds one address with a first and a last name.
+{
+  const email: ExportItem = {
+    ...s3,
+    DestinationType: 'email',
+    Destination: { Email: ['ann@example.com', 'bo@example.com'], Description: 'Weekly posts' },
+  };
+  const olderEmail: ExportItem = {
+    ...s3,
+    DestinationType: 'email',
+    Destination: { Email: 'ann@example.com', FirstName: 'Ann', LastName: 'Lee' },
+  };
+  const slack: ExportItem = {
+    ...s3,
+    DestinationType: 'Slack',
+    Destination: { IncomingWebhookURL: 'encrypted' },
+  };
+
+  void [email, olderEmail, slack];
+}
 
 // Get adds the last file only once there is one, and can be hidden (BiExportController.php:21-48)
 {

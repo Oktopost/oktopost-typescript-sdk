@@ -1,5 +1,6 @@
 // Response bodies of the advocacy endpoints, shaped from Oktopost-App origin/master; each export
 // cites the PHP that builds it.
+import type { StoryListItem } from '../../../src/types/advocacy.js';
 
 export const BOARD = 'BRD000000000001';
 
@@ -139,7 +140,7 @@ const storyFields = {
   Modified: '2026-12-01 09:00:00',
   AccountId: '001000000000001',
   CreatedBy: '00A000000000001',
-  ModifiedBy: '00A000000000001',
+  ModifiedBy: null,
   BoardId: BOARD,
   CampaignId: '002000000000001',
   PublishDate: '2026-12-01 09:00:00',
@@ -162,15 +163,50 @@ const storyFields = {
   VideoSubtitle: null,
   PreviewFrame: null,
   WorkflowId: null,
-  Messages: [],
+};
+
+// A text message without media or video (StoryQueryObjectsLoader.php:391-408, 142-145); the video
+// columns are NULL (squids/db/2021/03/18/message_add_video_fields/init.sql).
+const storyMessage = {
+  Id: '005000000000001',
+  Network: 'LinkedIn',
+  Message: 'We just shipped the Q4 report.',
+  Type: 'text',
+  Mentions: [],
+  AltTexts: [],
+  LinkTitle: '',
+  LinkUrl: '',
+  Description: '',
+  ImageUrl: '',
+  VideoPreview: null,
+  VideoTitle: null,
+  VideoSubtitle: null,
+  PreviewFrame: null,
   Media: [],
 };
 
+// An image (StoryQueryObjectsLoader.php:243-255).
+const storyMedia = {
+  Id: '026000000000001',
+  Type: 'image',
+  Resource: 'https://files.example.com/q4-report.png',
+  VideoId: null,
+  VideoPreview: null,
+  AltText: 'The cover of the Q4 report',
+  MimeType: 'image/png',
+  Size: 48213,
+  Width: 1200,
+  Height: 627,
+  Duration: null,
+};
+
 // One story, from get, create and update: StoryModule::load reads one id (StoryModule.php:121-137),
-// so the loader sends each tag as Id and Tag and the topics keyed by id
-// (StoryQueryObjectsLoader.php:282-346); Postlog stays [] for a story that is not a repost.
+// so the loader sends each tag as Id and Tag, and the messages, media and topics keyed by id
+// (StoryQueryObjectsLoader.php:196-431); Postlog stays [] for a story that is not a repost.
 export const story = {
   ...storyFields,
+  Messages: { [storyMessage.Id]: storyMessage },
+  Media: { [storyMedia.Id]: storyMedia },
   Topics: { TPC000000000001: { Id: 'TPC000000000001', Name: 'Product' } },
   Tags: [
     { Id: '00E000000000001', Tag: 'Product Launch' },
@@ -179,18 +215,20 @@ export const story = {
   Postlog: [],
 };
 
-// A row of GET /story: StoryQuery::onLoadAll (StoryQuery.php:74-166) sends the topic and tag names
-// for a list of stories (StoryQueryObjectsLoader.php:300-346), and adds PreviewStatus
-// (Story.php:247-265) and ResharePostAuthor.
+// A row of GET /story: StoryQuery::onLoadAll (StoryQuery.php:74-166) sends the messages and media as
+// lists and the topics and tags by name (StoryQueryObjectsLoader.php:271-277, 300-346, 422-428), and
+// adds PreviewStatus (Story.php:245-263) and ResharePostAuthor.
 export function storyRow(index: number) {
   return {
     ...storyFields,
     ID: oktopostId('0AS', index),
     Title: `Product launch ${index}`,
+    Messages: [storyMessage],
+    Media: [storyMedia],
     Topics: ['Product'],
     Tags: ['Product Launch'],
     Postlog: [],
     PreviewStatus: 'published',
     ResharePostAuthor: null,
-  };
+  } satisfies StoryListItem;
 }

@@ -20,7 +20,9 @@ import type {
   BoardConfig,
   CreateNormalStoryParams,
   Story,
+  StoryListItem,
   StoryListParams,
+  StoryMessage,
   Topic,
   UpdateAdvocateParams,
 } from '../../src/types/advocacy.js';
@@ -394,6 +396,133 @@ const config: BoardConfig = {
 // A story preview frame is a number (Story.php:98)
 {
   expectTypeOf<Story['PreviewFrame']>().toEqualTypeOf<number | null>();
+}
+
+// One story has its messages, media and topics by id and its tags with their ids, and a repost has
+// the post it shares; a list row has lists and names instead (StoryQueryObjectsLoader.php:196-483).
+{
+  // StoryQueryObjectsLoader.php:391-408; a message without a video has NULL in the video columns.
+  const message: StoryMessage = {
+    Id: '005000000000001',
+    Network: 'LinkedIn',
+    Message: 'We just shipped the Q4 report.',
+    Type: 'image',
+    Mentions: [],
+    AltTexts: ['The cover of the Q4 report'],
+    LinkTitle: '',
+    LinkUrl: '',
+    Description: '',
+    ImageUrl: '',
+    VideoPreview: null,
+    VideoTitle: null,
+    VideoSubtitle: null,
+    PreviewFrame: null,
+    Media: [],
+  };
+  // A new story: ModifiedBy is set by the first edit (Story.php:73, StoryObjects.php:1085).
+  const fields = {
+    ID: '0AS000000000001',
+    Created: '2026-12-01 09:00:00',
+    Modified: '2026-12-01 09:00:00',
+    AccountId: '001000000000001',
+    CreatedBy: '00A000000000001',
+    ModifiedBy: null,
+    BoardId: 'BRD000000000001',
+    CampaignId: '002000000000001',
+    PublishDate: '2026-12-01 09:00:00',
+    ExpirationDate: '2027-06-01 09:00:00',
+    IsFeatured: false,
+    Title: null,
+    Description: null,
+    ImageUrl: null,
+    LinkTitle: null,
+    LinkUrl: null,
+    LinkDescription: null,
+    LinkContent: null,
+    Type: 'post-attachment',
+    Status: 'approved',
+    PostlogId: '007000000000001',
+    ShareCount: 2,
+    AltTexts: null,
+    VideoTitle: null,
+    VideoPreview: null,
+    VideoSubtitle: null,
+    PreviewFrame: null,
+    WorkflowId: null,
+  };
+  const repost: Story = {
+    ...fields,
+    Messages: { [message.Id]: message },
+    Media: { '026000000000001': { Id: '026000000000001', Type: 'image' } },
+    Topics: { TPC000000000001: { Id: 'TPC000000000001', Name: 'Product' } },
+    Tags: [{ Id: '00E000000000001', Tag: 'Launch' }],
+    // BaseObject.php:55-57 with Postlog.php:145-174.
+    Postlog: {
+      Id: '007000000000001',
+      Created: '2026-11-30 10:00:00',
+      Modified: '2026-11-30 10:05:00',
+      Status: 'success',
+      AccountId: '001000000000001',
+      CampaignId: '002000000000001',
+      PostId: '004000000000001',
+      MessageId: '005000000000001',
+      CredentialId: '003000000000001',
+      Network: 'LinkedIn',
+      GroupId: '',
+      GroupName: '',
+      RemoteId: 'urn:li:share:7000000000000000001',
+      Error: '',
+      ErrorCode: '',
+      Note: '',
+      LinkId: '',
+      Clicks: 0,
+      Converts: 0,
+      Comments: 0,
+      NewComments: 0,
+      Likes: 3,
+      NextDataUpdate: '2026-12-01 10:00:00',
+      LastCommentFound: '',
+      RemoteUrl: 'https://www.linkedin.com/feed/update/urn:li:share:7000000000000000001',
+      UpdateKey: '',
+      SDBId: null,
+      PublishedDate: '2026-11-30 10:00:00',
+      PrivacyStatus: null,
+    },
+  };
+  const notRepost: Story = { ...repost, PostlogId: null, Postlog: null };
+  // StoryQuery.php:128-146; SharedBy comes from BoardStoriesEnrichment.php:17-51.
+  const row: StoryListItem = {
+    ...fields,
+    Messages: [message],
+    Media: [{ Id: '026000000000001', Type: 'image' }],
+    Topics: ['Product'],
+    Tags: ['Launch'],
+    Postlog: [],
+    PreviewStatus: 'published',
+    // PostlogDAO.php:133-153, Credential.php:228-260.
+    ResharePostAuthor: {
+      Id: '003000000000001',
+      Name: 'Oktopost',
+      DisplayName: 'Oktopost EMEA',
+      Type: 'page',
+      Network: 'LinkedIn',
+      NetworkAccountId: '2414183',
+      NetworkUsername: 'oktopost',
+      ImageLink: 'https://media.example.com/logo.png',
+      RemoteUrl: 'https://www.linkedin.com/company/oktopost',
+    },
+    SharedBy: [
+      { Id: '00A000000000002', Name: 'Ann Lee', PictureUrl: null, Email: 'ann@example.com' },
+    ],
+  };
+
+  const topicNames: string[] = Object.values(repost.Topics).map((topic) => topic.Name);
+  // @ts-expect-error - a list row names its topics; only one story has them by id
+  const topicOfRow: string = row.Topics.TPC000000000001.Name;
+  // @ts-expect-error - only a list row has the preview status
+  const previewStatus: string = repost.PreviewStatus;
+
+  void [notRepost, topicNames, topicOfRow, previewStatus];
 }
 
 // A topic counts with numbers and lists its custom fields (QueryTopic.php:47-54,115-126)

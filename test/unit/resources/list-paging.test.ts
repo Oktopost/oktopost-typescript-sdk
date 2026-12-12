@@ -51,7 +51,7 @@ const LISTS: PagedList[] = [
     ],
     listAll: (c) => c.account.conversionTags.listAll({ _order: 'tag,1' }),
     row: (i) => ({
-      Id: id('0CT', i),
+      Id: id('029', i),
       Tag: `signup-${i}`,
       Value: '10',
       Status: 'active',
@@ -87,7 +87,7 @@ const LISTS: PagedList[] = [
     ],
     listAll: (c) => c.account.socialProfiles.listAllTargetingPresets('003000000000001'),
     row: (i) => ({
-      Id: id('0TP', i),
+      Id: id('0tp', i),
       CredentialId: '003000000000001',
       AccountId: '001000000000001',
       Name: `Preset ${i}`,
@@ -121,54 +121,22 @@ const LISTS: PagedList[] = [
     }),
   },
   {
-    // StreamController.php:200-213, QueryStream.php:27-53.
-    name: 'streams.streams.listAll',
-    urls: [
-      '/stream?streamTabId=0ML000000000001&_order=position%2C1&_page=0&_count=100',
-      '/stream?streamTabId=0ML000000000001&_order=position%2C1&_page=1&_count=100',
-    ],
-    listAll: (c) =>
-      c.streams.streams.listAll({ streamTabId: '0ML000000000001', _order: 'position,1' }),
-    row: (i) => ({
-      Id: id('0MO', i),
-      Created: '2026-09-01 10:00:00',
-      Name: `Mentions ${i}`,
-      Network: 'Twitter',
-      Type: 'mention',
-      StreamTabId: '0ML000000000001',
-      CredentialId: null,
-      Position: i,
-    }),
-  },
-  {
-    // StreamTabController.php:40-46, QueryStreamTabs.php:19-41.
-    name: 'streams.tabs.listAll',
-    urls: ['/stream-tab?_page=0&_count=100', '/stream-tab?_page=1&_count=100'],
-    listAll: (c) => c.streams.tabs.listAll(),
-    row: (i) => ({
-      Id: id('0ML', i),
-      Name: `Tab ${i}`,
-      Status: 'valid',
-      Created: '2026-09-01 10:00:00',
-    }),
-  },
-  {
     // WebhookLogController.php:38-51, QueryWebhookPayloadLogs.php:33-70.
     name: 'events.webhookLog.listAll',
     urls: [
-      '/webhook-log/0WH000000000001?_order=created%2C0%7Cid%2C0&_page=0&_count=100',
-      '/webhook-log/0WH000000000001?_order=created%2C0%7Cid%2C0&_page=1&_count=100',
+      '/webhook-log/0WA000000000001?_order=created%2C0%7Cid%2C0&_page=0&_count=100',
+      '/webhook-log/0WA000000000001?_order=created%2C0%7Cid%2C0&_page=1&_count=100',
     ],
-    listAll: (c) => c.events.webhookLog.listAll('0WH000000000001'),
+    listAll: (c) => c.events.webhookLog.listAll('0WA000000000001'),
     row: (i) => ({
-      Id: id('0WL', i),
-      WebhookPayloadId: id('0WP', i),
-      WebhookRequestId: '0WR000000000001',
+      Id: id('0WC', i),
+      WebhookPayloadId: id('0WB', i),
+      WebhookRequestId: '0WD000000000001',
       Created: '2026-12-01 12:00:00',
       ResponseCode: 200,
       ExecutionTime: 120,
       Error: null,
-      Payload: `{"Id":"${id('0PO', i)}"}`,
+      Payload: `{"Id":"${id('004', i)}"}`,
     }),
   },
   {
@@ -176,19 +144,19 @@ const LISTS: PagedList[] = [
     // ORDER BY per | field).
     name: 'events.webhookLog.listAll after the order the caller gives',
     urls: [
-      '/webhook-log/0WH000000000001?_order=responseCode%2C1%7Ccreated%2C0%7Cid%2C0&_page=0&_count=100',
-      '/webhook-log/0WH000000000001?_order=responseCode%2C1%7Ccreated%2C0%7Cid%2C0&_page=1&_count=100',
+      '/webhook-log/0WA000000000001?_order=responseCode%2C1%7Ccreated%2C0%7Cid%2C0&_page=0&_count=100',
+      '/webhook-log/0WA000000000001?_order=responseCode%2C1%7Ccreated%2C0%7Cid%2C0&_page=1&_count=100',
     ],
-    listAll: (c) => c.events.webhookLog.listAll('0WH000000000001', { _order: 'responseCode,1' }),
+    listAll: (c) => c.events.webhookLog.listAll('0WA000000000001', { _order: 'responseCode,1' }),
     row: (i) => ({
-      Id: id('0WL', i),
-      WebhookPayloadId: id('0WP', i),
-      WebhookRequestId: '0WR000000000001',
+      Id: id('0WC', i),
+      WebhookPayloadId: id('0WB', i),
+      WebhookRequestId: '0WD000000000001',
       Created: '2026-12-01 12:00:00',
       ResponseCode: 200,
       ExecutionTime: 120,
       Error: null,
-      Payload: `{"Id":"${id('0PO', i)}"}`,
+      Payload: `{"Id":"${id('004', i)}"}`,
     }),
   },
   {
@@ -201,7 +169,7 @@ const LISTS: PagedList[] = [
     ],
     listAll: (c) => c.publishing.messages.listAll({ campaignId: '002000000000001' }),
     row: (i) => ({
-      Id: id('004', i),
+      Id: id('005', i),
       Created: '2026-07-01 09:00:00',
       Modified: '2026-07-01 09:00:00',
       Status: 'valid',
@@ -219,15 +187,15 @@ const LISTS: PagedList[] = [
     // MediaFolderController.php:33-62, MediaFoldersDAO.php:38-44, 218-260.
     name: 'media.folders.listAll',
     urls: [
-      '/media-folder?folderId=0MF000000000001&orderBy=name&_page=0&_count=100',
-      '/media-folder?folderId=0MF000000000001&orderBy=name&_page=1&_count=100',
+      '/media-folder?folderId=035000000000001&orderBy=name&_page=0&_count=100',
+      '/media-folder?folderId=035000000000001&orderBy=name&_page=1&_count=100',
     ],
     listAll: (c) =>
-      c.media.folders.listAll({ folderId: '0MF000000000001', orderBy: 'name', orderDir: 'desc' }),
+      c.media.folders.listAll({ folderId: '035000000000001', orderBy: 'name', orderDir: 'desc' }),
     row: (i) => ({
-      Id: id('0MF', i + 2),
+      Id: id('035', i + 2),
       Name: `Folder ${i}`,
-      FolderId: '0MF000000000001',
+      FolderId: '035000000000001',
       Created: '2026-05-01 00:00:00',
       FilesCount: 0,
     }),
@@ -241,7 +209,7 @@ const LISTS: PagedList[] = [
     ],
     listAll: (c) => c.publishing.calendar.customEvents.listAll({ _order: 'startDateTime' }),
     row: (i) => ({
-      ID: id('0CE', i),
+      ID: id('0ce', i),
       Title: `Event ${i}`,
       Description: 'Launch day',
       Color: '#3492bf',
@@ -287,7 +255,7 @@ describe('listAll of every list that pages', () => {
 describe('listAll of a list that pages in one request', () => {
   it('publishing.messages.listAll by ids reads the one page the ids fit in', async () => {
     // MessageController.php:563 takes at most 100 ids, so they fit in one page of 100.
-    const rows = ['004000000000001', '004000000000002'].map((Id) => ({
+    const rows = ['005000000000001', '005000000000002'].map((Id) => ({
       Id,
       CampaignId: '002000000000001',
       Network: 'Twitter',
@@ -297,12 +265,12 @@ describe('listAll of a list that pages in one request', () => {
     const api = createFakeApi([{ Result: true, Items: rows, Total: 2 }]);
 
     const items = await Array.fromAsync(
-      api.client.publishing.messages.listAll({ ids: '004000000000001,004000000000002' }),
+      api.client.publishing.messages.listAll({ ids: '005000000000001,005000000000002' }),
     );
 
     expect(items).toEqual(rows.map((row) => ({ ...row, AltTexts: [] })));
     expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
-      `GET ${API}/message?ids=004000000000001%2C004000000000002&_page=0&_count=100`,
+      `GET ${API}/message?ids=005000000000001%2C005000000000002&_page=0&_count=100`,
     ]);
   });
 });
@@ -319,11 +287,11 @@ describe('events.webhookLog.listAll keeps its tie-breakers after the order the c
     const api = createFakeApi([{ Result: true, Items: [], Total: 0 }]);
 
     await Array.fromAsync(
-      api.client.events.webhookLog.listAll('0WH000000000001', { _order: order }),
+      api.client.events.webhookLog.listAll('0WA000000000001', { _order: order }),
     );
 
     expect(api.requests.map((r) => r.url)).toEqual([
-      `${API}/webhook-log/0WH000000000001?_order=${sent}&_page=0&_count=100`,
+      `${API}/webhook-log/0WA000000000001?_order=${sent}&_page=0&_count=100`,
     ]);
   });
 });
@@ -364,12 +332,12 @@ describe('list sends the paging parameters its controller reads', () => {
       'streams.streams.list',
       (c: Oktopost) =>
         c.streams.streams.list({
-          streamTabId: '0ML000000000001',
+          streamTabId: '018000000000001',
           _page: 1,
           _count: 10,
           _order: 'created,0',
         }),
-      '/stream?streamTabId=0ML000000000001&_page=1&_count=10&_order=created%2C0',
+      '/stream?streamTabId=018000000000001&_page=1&_count=10&_order=created%2C0',
     ],
     [
       'streams.tabs.list',
@@ -379,12 +347,12 @@ describe('list sends the paging parameters its controller reads', () => {
     [
       'events.webhookLog.list',
       (c: Oktopost) =>
-        c.events.webhookLog.list('0WH000000000001', {
+        c.events.webhookLog.list('0WA000000000001', {
           _page: 3,
           _count: 20,
           _order: 'responseCode,0',
         }),
-      '/webhook-log/0WH000000000001?_page=3&_count=20&_order=responseCode%2C0',
+      '/webhook-log/0WA000000000001?_page=3&_count=20&_order=responseCode%2C0',
     ],
     [
       'media.folders.list in ascending order',
@@ -411,23 +379,23 @@ describe('list sends the paging parameters its controller reads', () => {
       'advocacy.stories.list',
       (c: Oktopost) =>
         c.advocacy.stories.list({
-          boardId: '0BO000000000001',
+          boardId: 'BRD000000000001',
           _page: 1,
           _count: 100,
           _order: 'shareCount,0',
         }),
-      '/story?boardId=0BO000000000001&_page=1&_count=100&_order=shareCount%2C0',
+      '/story?boardId=BRD000000000001&_page=1&_count=100&_order=shareCount%2C0',
     ],
     [
       'advocacy.topics.list',
       (c: Oktopost) =>
         c.advocacy.topics.list({
-          boardId: '0BO000000000001',
+          boardId: 'BRD000000000001',
           _page: 1,
           _count: 1000,
           _order: 'name,1',
         }),
-      '/board-topic?boardId=0BO000000000001&_page=1&_count=1000&_order=name%2C1',
+      '/board-topic?boardId=BRD000000000001&_page=1&_count=1000&_order=name%2C1',
     ],
     [
       // QueryMessageAssets.php:73-75 keys its only filter m.network, which no request can reach.
@@ -446,12 +414,12 @@ describe('list sends the paging parameters its controller reads', () => {
   it('streams.streams.list keeps Total', async () => {
     // StreamController::indexAction answers through JsonResponse::query() (StreamController.php:212).
     const stream = {
-      Id: '0MO000000000001',
+      Id: '00F000000000001',
       Created: '2026-09-01 10:00:00',
       Name: 'Mentions',
       Network: 'Twitter',
-      Type: 'mention',
-      StreamTabId: '0ML000000000001',
+      Type: 'tw.mention',
+      StreamTabId: '018000000000001',
       CredentialId: '003000000000001',
       Position: 0,
     };

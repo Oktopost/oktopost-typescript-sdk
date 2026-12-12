@@ -103,4 +103,17 @@ describe('media.media', () => {
     ]);
     expect(moved.FolderId).toBeNull();
   });
+
+  it('update without folderId sends none, which leaves the media in its folder', async () => {
+    // MediaController.php:126-156: an empty folderId would move it to the root, a missing one is
+    // not applied.
+    const api = createFakeApi([{ Result: true, Media: mediaItem }]);
+
+    const result = await api.client.media.media.update(mediaItem.Id, {});
+
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/media/026000000000001`, body: '' },
+    ]);
+    expect(result).toEqual(mediaItem);
+  });
 });

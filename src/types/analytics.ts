@@ -71,8 +71,12 @@ export interface ClickListParams {
 }
 
 export interface ExportDestination {
-  Email?: string;
+  /** The addresses the file goes to; a single address on an older export. */
+  Email?: string | string[];
+  Description?: string;
+  /** Only on an older export. */
   FirstName?: string;
+  /** Only on an older export. */
   LastName?: string;
   AccountName?: string;
   Container?: string;
@@ -90,6 +94,10 @@ export interface ExportDestination {
   Secret?: string;
   BucketName?: string;
   Path?: string;
+  /** The region of the S3 bucket. Absent on an older export. */
+  Region?: string;
+  /** The webhook of the Slack channel, encrypted. */
+  IncomingWebhookURL?: string;
 }
 
 export interface ExportItem {

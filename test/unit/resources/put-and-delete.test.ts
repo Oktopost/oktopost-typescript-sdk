@@ -8,7 +8,8 @@ const API = 'https://api.oktopost.com/v2';
 const SUCCESS = { Result: true };
 
 // CredentialController::putAction and ::deleteAction answer ['Credential' => CredentialMapper::map()],
-// with no Teams key for an account without teams. NativePostsEnabled is the bool getBoolean() returns.
+// with no Teams key for an account without teams. NativePostsEnabled is IsNativeEnabled, a column the
+// object casts to 0 or 1 (Credential.php:259, BaseObject.php:711-714).
 const credential = {
   Id: '003000000000001',
   Created: '2024-03-04 10:15:00',
@@ -19,11 +20,11 @@ const credential = {
   ImageLink: 'https://media.licdn.com/dms/image/oktopost.png',
   NetworkUsername: 'oktopost',
   NetworkAccountId: '2414183',
-  NativePostsEnabled: true,
+  NativePostsEnabled: 1,
 };
 
 // Credential::setDeleteFlags (Credential.php:144-176) turns native posts off and marks the profile deleted.
-const deletedCredential = { ...credential, Status: 'deleted', NativePostsEnabled: false };
+const deletedCredential = { ...credential, Status: 'deleted', NativePostsEnabled: 0 };
 
 // CustomCalendarEventsController::putAction answers ['Item' => Narrow::toArray(CustomEventData)].
 const customEvent = {
@@ -62,9 +63,9 @@ interface Case {
 const cases: Case[] = [
   {
     name: 'account.cnames.delete',
-    call: (c) => c.account.cnames.delete('0dn000000000001'),
+    call: (c) => c.account.cnames.delete('0CN000000000001'),
     method: 'DELETE',
-    url: `${API}/cname/0dn000000000001`,
+    url: `${API}/cname/0CN000000000001`,
   },
   {
     name: 'account.socialProfiles.update',
@@ -163,15 +164,15 @@ const cases: Case[] = [
   },
   {
     name: 'leads.activities.delete',
-    call: (c) => c.leads.activities.delete('act000000000001', '0ld000000000001'),
+    call: (c) => c.leads.activities.delete('act000000000001', '00D000000000001'),
     method: 'DELETE',
-    url: `${API}/lead-activity/act000000000001?leadId=0ld000000000001`,
+    url: `${API}/lead-activity/act000000000001?leadId=00D000000000001`,
   },
   {
     name: 'leads.leads.delete',
-    call: (c) => c.leads.leads.delete('0ld000000000001'),
+    call: (c) => c.leads.leads.delete('00D000000000001'),
     method: 'DELETE',
-    url: `${API}/lead/0ld000000000001`,
+    url: `${API}/lead/00D000000000001`,
   },
   {
     name: 'media.folders.delete',

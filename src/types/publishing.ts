@@ -572,8 +572,8 @@ export interface CreateMediaParams {
 }
 
 export interface UpdateMediaParams {
-  /** The folder to move the media to; `''` moves it to the root. */
-  folderId: string;
+  /** The folder to move the media to; `''` moves it to the root, none leaves it where it is. */
+  folderId?: string;
 }
 
 export interface Upload {

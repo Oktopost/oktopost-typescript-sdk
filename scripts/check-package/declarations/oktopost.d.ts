@@ -1336,7 +1336,8 @@ declare class EventsNamespace {
   constructor(httpClient: BaseHttpClient);
 }
 interface ExportDestination {
-  Email?: string;
+  Email?: string | string[];
+  Description?: string;
   FirstName?: string;
   LastName?: string;
   AccountName?: string;
@@ -1351,6 +1352,8 @@ interface ExportDestination {
   Secret?: string;
   BucketName?: string;
   Path?: string;
+  Region?: string;
+  IncomingWebhookURL?: string;
 }
 interface ExportDetail extends Omit<ExportItem, 'Status'> {
   Status: 'active' | 'inactive' | 'hidden';
@@ -2247,7 +2250,7 @@ declare class StoriesResource extends BaseResource {
     params?: StoryListParams,
     options?: CallOptions,
   ): Promise<
-    Page<Story> & {
+    Page<StoryListItem> & {
       Count: number;
       Offset: number;
     }
@@ -2255,7 +2258,7 @@ declare class StoriesResource extends BaseResource {
   listAll(
     params?: Omit<StoryListParams, '_page' | '_count'>,
     options?: CallOptions,
-  ): AsyncGenerator<Story, void, undefined>;
+  ): AsyncGenerator<StoryListItem, void, undefined>;
   create(params: CreateStoryParams, options?: CallOptions): Promise<Story>;
   update(id: string, params: UpdateStoryParams, options?: CallOptions): Promise<Story>;
   delete(id: string, options?: CallOptions): Promise<void>;
@@ -2266,14 +2269,14 @@ interface Story {
   Modified: string;
   AccountId: string;
   CreatedBy: string;
-  ModifiedBy: string;
+  ModifiedBy: string | null;
   BoardId: string;
   CampaignId: string;
   PublishDate: string;
   ExpirationDate: string;
   IsFeatured: boolean;
   Title: string | null;
-  Description: string;
+  Description: string | null;
   ImageUrl: string | null;
   LinkTitle: string | null;
   LinkUrl: string | null;
@@ -2281,7 +2284,7 @@ interface Story {
   LinkContent: string | null;
   Type: string;
   Status: string;
-  PostlogId?: string;
+  PostlogId: string | null;
   ShareCount: number;
   AltTexts: string | null;
   VideoTitle: string | null;
@@ -2289,10 +2292,35 @@ interface Story {
   VideoSubtitle: string | null;
   PreviewFrame: number | null;
   WorkflowId: string | null;
+  Messages: Record<string, StoryMessage>;
+  Media: Record<string, unknown>;
+  Topics: Record<
+    string,
+    {
+      Id: string;
+      Name: string;
+    }
+  >;
+  Tags: Array<{
+    Id: string;
+    Tag: string;
+  }>;
+  Postlog: StoryPostlog | null;
+}
+interface StoryListItem extends Omit<Story, 'Messages' | 'Media' | 'Topics' | 'Tags' | 'Postlog'> {
   Messages: StoryMessage[];
   Media: unknown[];
   Topics: string[];
   Tags: string[];
+  Postlog: [];
+  PreviewStatus: 'draft' | 'pending' | 'rejected' | 'scheduled' | 'published' | 'expired';
+  ResharePostAuthor: StoryRepostAuthor | null;
+  SharedBy?: Array<{
+    Id: string;
+    Name: string;
+    PictureUrl: string | null;
+    Email: string;
+  }>;
 }
 interface StoryListParams {
   boardId?: string;
@@ -2317,14 +2345,58 @@ interface StoryMessage {
     Id: string;
     Text: string;
   }[];
+  AltTexts: string[];
   LinkTitle: string;
   LinkUrl: string;
   Description: string;
   ImageUrl: string;
-  VideoPreview: string;
-  VideoTitle: string;
-  VideoSubtitle: string;
+  VideoPreview: string | null;
+  VideoTitle: string | null;
+  VideoSubtitle: string | null;
+  PreviewFrame: number | null;
   Media: unknown[];
+}
+interface StoryPostlog {
+  Id: string;
+  Created: string;
+  Modified: string;
+  Status: 'success' | 'error' | 'deleted';
+  AccountId: string;
+  CampaignId: string;
+  PostId: string;
+  MessageId: string;
+  CredentialId: string;
+  Network: string;
+  GroupId: string;
+  GroupName: string;
+  RemoteId: string;
+  Error: string;
+  ErrorCode: string;
+  Note: string;
+  LinkId: string;
+  Clicks: number;
+  Converts: number;
+  Comments: number;
+  NewComments: number;
+  Likes: number;
+  NextDataUpdate: string;
+  LastCommentFound: string;
+  RemoteUrl: string;
+  UpdateKey: string;
+  SDBId: string | null;
+  PublishedDate: string | null;
+  PrivacyStatus: string | null;
+}
+interface StoryRepostAuthor {
+  Id: string;
+  Name: string;
+  DisplayName: string;
+  Type: string;
+  Network: string;
+  NetworkAccountId: string;
+  NetworkUsername: string;
+  ImageLink: string;
+  RemoteUrl: string;
 }
 interface Stream {
   Id: string;
@@ -2519,7 +2591,7 @@ interface UpdateLinkParams {
   longUrl: string;
 }
 interface UpdateMediaParams {
-  folderId: string;
+  folderId?: string;
 }
 interface UpdateMessageParams {
   message?: string;
@@ -2822,6 +2894,9 @@ interface WorkflowApprover {
   Name: string;
   Email: string;
 }
+interface WorkflowDetail extends Omit<Workflow, 'Status'> {
+  Status: 'active' | 'inactive' | 'deleted';
+}
 interface WorkflowGetParams {
   withSteps?: 0 | 1;
 }
@@ -2929,7 +3004,7 @@ declare class WorkflowStepsResource extends BaseResource {
   list(params?: WorkflowStepListParams, options?: CallOptions): Promise<WorkflowStep[]>;
 }
 declare class WorkflowsResource extends BaseResource {
-  get(id: string, params?: WorkflowGetParams, options?: CallOptions): Promise<Workflow>;
+  get(id: string, params?: WorkflowGetParams, options?: CallOptions): Promise<WorkflowDetail>;
   list(params?: WorkflowListParams, options?: CallOptions): Promise<Workflow[]>;
 }
 export {
@@ -3187,8 +3262,11 @@ export {
   type SortOrder,
   type StoriesResource,
   type Story,
+  type StoryListItem,
   type StoryListParams,
   type StoryMessage,
+  type StoryPostlog,
+  type StoryRepostAuthor,
   type Stream,
   type StreamListParams,
   type StreamTab,
@@ -3255,6 +3333,7 @@ export {
   type Workflow,
   type WorkflowApprovalAction,
   type WorkflowApprover,
+  type WorkflowDetail,
   type WorkflowGetParams,
   type WorkflowItem,
   type WorkflowItemAuthor,

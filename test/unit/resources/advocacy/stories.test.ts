@@ -15,7 +15,17 @@ describe('advocacy.stories', () => {
     expect(api.requests).toMatchObject([
       { method: 'GET', url: `${API}/story/${story.ID}`, body: undefined },
     ]);
-    expect(result).toEqual(story);
+    expect(result).toEqual({ ...story, Postlog: null });
+  });
+
+  it('get gives empty maps for a story without messages, media or topics', async () => {
+    // StoryQuery::onLoadAll falls back to [] (StoryQuery.php:107-120).
+    const bare = { ...story, Messages: [], Media: [], Topics: [], Tags: [] };
+    const api = createFakeApi([{ Result: true, Item: bare }]);
+
+    const result = await api.client.advocacy.stories.get(story.ID);
+
+    expect(result).toEqual({ ...bare, Messages: {}, Media: {}, Topics: {}, Postlog: null });
   });
 
   it('list sends the docs example filters and keeps Count and Offset', async () => {
@@ -97,7 +107,7 @@ describe('advocacy.stories', () => {
       ['tags[]', 'Product Launch'],
       ['tags[]', 'Q4 Report'],
     ]);
-    expect(created).toEqual(story);
+    expect(created).toEqual({ ...story, Postlog: null });
   });
 
   it('create sends postlogId and generateMessages for a repost story and resolves to it', async () => {
@@ -112,6 +122,8 @@ describe('advocacy.stories', () => {
       Description: 'We just shipped the Q4 report.',
       Type: 'post-attachment',
       PostlogId: '007000000000001',
+      Messages: [],
+      Media: [],
       Topics: [],
       Tags: [],
       Postlog: {
@@ -161,13 +173,17 @@ describe('advocacy.stories', () => {
         body: `boardId=${BOARD}&postlogId=007000000000001&generateMessages=true`,
       },
     ]);
-    expect(created).toEqual(repost);
+    expect(created).toEqual({ ...repost, Messages: {}, Media: {}, Topics: {} });
   });
 
   it('update replaces the tags by name', async () => {
     // StoryController.php:976-1043 builds the update from the same input (:385-469) and answers
     // the saved story as Item.
-    const updated = { ...story, Tags: [{ Id: '00E000000000003', Tag: 'Launch' }] };
+    const updated = {
+      ...story,
+      ModifiedBy: '00A000000000001',
+      Tags: [{ Id: '00E000000000003', Tag: 'Launch' }],
+    };
     const api = createFakeApi([{ Result: true, Item: updated }]);
 
     const result = await api.client.advocacy.stories.update(story.ID, { tags: ['Launch'] });
@@ -175,6 +191,6 @@ describe('advocacy.stories', () => {
     expect(api.requests).toMatchObject([
       { method: 'POST', url: `${API}/story/${story.ID}`, body: 'tags%5B%5D=Launch' },
     ]);
-    expect(result).toEqual(updated);
+    expect(result).toEqual({ ...updated, Postlog: null });
   });
 });

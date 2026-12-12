@@ -497,30 +497,84 @@ export interface StoryMessage {
   Message: string;
   Type: string;
   Mentions: { Id: string; Text: string }[];
+  /** One alt text per image, in the order of the images; `[]` when there are none. */
+  AltTexts: string[];
   LinkTitle: string;
   LinkUrl: string;
   Description: string;
   ImageUrl: string;
-  VideoPreview: string;
-  VideoTitle: string;
-  VideoSubtitle: string;
+  /** `null` on a message without a video. */
+  VideoPreview: string | null;
+  /** `null` on a message without a video. */
+  VideoTitle: string | null;
+  /** `null` on a message without a video. */
+  VideoSubtitle: string | null;
+  PreviewFrame: number | null;
   Media: unknown[];
 }
 
+/** The sent LinkedIn post that a repost story shares. */
+export interface StoryPostlog {
+  Id: string;
+  Created: string;
+  Modified: string;
+  Status: 'success' | 'error' | 'deleted';
+  AccountId: string;
+  CampaignId: string;
+  PostId: string;
+  MessageId: string;
+  CredentialId: string;
+  Network: string;
+  GroupId: string;
+  GroupName: string;
+  RemoteId: string;
+  Error: string;
+  ErrorCode: string;
+  Note: string;
+  LinkId: string;
+  Clicks: number;
+  Converts: number;
+  Comments: number;
+  NewComments: number;
+  Likes: number;
+  NextDataUpdate: string;
+  LastCommentFound: string;
+  RemoteUrl: string;
+  UpdateKey: string;
+  SDBId: string | null;
+  PublishedDate: string | null;
+  PrivacyStatus: string | null;
+}
+
+/** The LinkedIn profile that published the post a repost story shares. */
+export interface StoryRepostAuthor {
+  Id: string;
+  Name: string;
+  DisplayName: string;
+  Type: string;
+  Network: string;
+  NetworkAccountId: string;
+  NetworkUsername: string;
+  ImageLink: string;
+  RemoteUrl: string;
+}
+
+/** A story as `stories.get()`, `create()` and `update()` return it. */
 export interface Story {
   ID: string;
   Created: string;
   Modified: string;
   AccountId: string;
   CreatedBy: string;
-  ModifiedBy: string;
+  /** `null` until the story is edited. */
+  ModifiedBy: string | null;
   BoardId: string;
   CampaignId: string;
   PublishDate: string;
   ExpirationDate: string;
   IsFeatured: boolean;
   Title: string | null;
-  Description: string;
+  Description: string | null;
   ImageUrl: string | null;
   LinkTitle: string | null;
   LinkUrl: string | null;
@@ -528,8 +582,8 @@ export interface Story {
   LinkContent: string | null;
   Type: string;
   Status: string;
-  /** Present on repost stories created from a LinkedIn post. */
-  PostlogId?: string;
+  /** The LinkedIn post that a repost story shares; `null` on any other story. */
+  PostlogId: string | null;
   ShareCount: number;
   AltTexts: string | null;
   VideoTitle: string | null;
@@ -537,10 +591,36 @@ export interface Story {
   VideoSubtitle: string | null;
   PreviewFrame: number | null;
   WorkflowId: string | null;
+  /** The messages by their id. */
+  Messages: Record<string, StoryMessage>;
+  /** The media by their id. */
+  Media: Record<string, unknown>;
+  /** The topics by their id. */
+  Topics: Record<string, { Id: string; Name: string }>;
+  Tags: Array<{ Id: string; Tag: string }>;
+  /** The post that a repost story shares; `null` on any other story. */
+  Postlog: StoryPostlog | null;
+}
+
+/** A story as `stories.list()` returns it. */
+export interface StoryListItem extends Omit<
+  Story,
+  'Messages' | 'Media' | 'Topics' | 'Tags' | 'Postlog'
+> {
   Messages: StoryMessage[];
   Media: unknown[];
+  /** The names of the topics. */
   Topics: string[];
+  /** The names of the tags. */
   Tags: string[];
+  /** Always `[]`: only `stories.get()` has the post of a repost story. */
+  Postlog: [];
+  /** `Status`, with an approved story told apart by its publish and expiration dates. */
+  PreviewStatus: 'draft' | 'pending' | 'rejected' | 'scheduled' | 'published' | 'expired';
+  /** `null` on a story that is not a repost. */
+  ResharePostAuthor: StoryRepostAuthor | null;
+  /** The last advocates who shared the story, up to four. Only with `boardId`. */
+  SharedBy?: Array<{ Id: string; Name: string; PictureUrl: string | null; Email: string }>;
 }
 
 export interface StoryListParams {

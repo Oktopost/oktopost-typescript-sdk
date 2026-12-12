@@ -17,6 +17,16 @@ describe('publishing.links', () => {
     expect(result).toEqual(link);
   });
 
+  it('getByHash gives an empty map for a link without UTM parameters', async () => {
+    // Link::getQueryParams returns [] when no tag sets one (library/okt-core/Source/Link.php:188-205).
+    const plain = { ...link, FinalUrl: link.LongUrl, Params: [] };
+    const api = createFakeApi([{ Result: true, Link: plain }]);
+
+    const result = await api.client.publishing.links.getByHash('aB3xY9');
+
+    expect(result).toEqual({ ...plain, Params: {} });
+  });
+
   it('list sends its filters, paging and order, and keeps one row per profile', async () => {
     // LinkController.php:16-26, 49-79 reads hash, ids and credentialIds (comma lists) and the
     // default query parameters; QueryLinks pages by 25, 50 or 100 and orders by created
