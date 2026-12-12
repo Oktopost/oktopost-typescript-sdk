@@ -134,21 +134,38 @@ describe('constructEvents', () => {
     ]);
   });
 
-  it.each<[string, Buffer, unknown]>([
-    ['a missing header', batch.body, undefined],
-    ['a header array of two values', batch.body, [batch.signature, batch.signature]],
+  it.each<[string, Buffer, unknown, string]>([
+    ['a missing header', batch.body, undefined, 'The X-Oktopost-Secret header is missing'],
+    [
+      'a header array of two values',
+      batch.body,
+      [batch.signature, batch.signature],
+      'The X-Oktopost-Secret header was sent more than once',
+    ],
+    [
+      'a header array of one value, as req.headersDistinct gives it',
+      batch.body,
+      [batch.signature],
+      "The X-Oktopost-Secret header is an array: pass the header's value, such as req.headers['x-oktopost-secret']",
+    ],
     [
       'a header sent twice, which Node.js joins',
       batch.body,
       `${batch.signature}, ${batch.signature}`,
+      'The X-Oktopost-Secret header is not 40 lowercase hex digits',
     ],
-    ['a body with one byte changed', withByteChanged(batch.body, 100), batch.signature],
-  ])('throws OktopostWebhookSignatureError for %s', (_, body, header) => {
+    [
+      'a body with one byte changed',
+      withByteChanged(batch.body, 100),
+      batch.signature,
+      'The X-Oktopost-Secret header does not match the body: verify the body bytes as received, with the secret of the webhook that sent it',
+    ],
+  ])('throws OktopostWebhookSignatureError for %s', (_, body, header, message) => {
     const error = thrownBy(() => constructEvents(body, header as string, secret));
     expect(error).toBeInstanceOf(OktopostWebhookSignatureError);
     expect(error).toBeInstanceOf(OktopostError);
     expect((error as Error).name).toBe('OktopostWebhookSignatureError');
-    expect((error as Error).message).toContain('X-Oktopost-Secret');
+    expect((error as Error).message).toBe(message);
   });
 
   it('reads the payloads from a Fetch API Request, and throws for one without the header', async () => {

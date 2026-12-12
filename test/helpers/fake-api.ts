@@ -54,3 +54,8 @@ export function createFakeApi(
 
   return { client, requests };
 }
+
+/** The fields of a form body, for a body that sends none of them twice. */
+export function form(body: string | undefined): Record<string, string> {
+  return Object.fromEntries(new URLSearchParams(body));
+}

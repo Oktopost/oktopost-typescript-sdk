@@ -51,7 +51,7 @@ import type { Lead, LeadActivity } from '../../src/types/leads.js';
 // Names the lead ContactId, and the profile may be null (LeadActivityMapper.php:22-32, OutboundLeadActivity.php:28-36)
 {
   const activity: LeadActivity = {
-    Id: '0la000000000001',
+    Id: 'act000000000001',
     ActivityDate: '2026-12-01 09:00:00',
     AccountId: '001000000000001',
     ContactId: '0ld000000000001',

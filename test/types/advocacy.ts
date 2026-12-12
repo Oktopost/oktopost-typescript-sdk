@@ -60,7 +60,7 @@ const withoutBoard: AdvocateListItem = {
     AgentId: null,
     AdvocateBoardAgentPostMode: 'review',
     // BoardLeaderboardModule.php:94-97, BoardLeaderboardDateRange.php:24-26.
-    Leaderboards: [{ Id: '0LB000000000001', Name: 'Monthly', DefaultDateRange: 'monthly' }],
+    Leaderboards: [{ Id: 'ldb000000000001', Name: 'Monthly', DefaultDateRange: 'monthly' }],
   };
 
   // The empty answer has no Value, so a read must check for it first.
@@ -105,7 +105,7 @@ const advocate: Advocate = {
   LastBoardLogin: '2026-06-01 08:00:00',
   Timezone: 'Europe/London',
   Profiles: [],
-  Boards: [{ Id: '0BD000000000001', Name: 'Employees' }],
+  Boards: [{ Id: 'BRD000000000001', Name: 'Employees' }],
 };
 
 // With a board, and from update: topics, latest share, leaderboard, custom fields and agent
@@ -114,11 +114,11 @@ const advocate: Advocate = {
   // A board with leaderboards on: one rank per leaderboard (AdvocateModule.php:161-206).
   const onBoard: Advocate = {
     ...advocate,
-    Topics: [{ Id: '0TO000000000001', Name: 'Product' }],
+    Topics: [{ Id: 'TPC000000000001', Name: 'Product' }],
     LatestShares: [],
     Leaderboard: [
       {
-        Id: '0LB000000000001',
+        Id: 'ldb000000000001',
         Name: 'Monthly',
         Period: 'monthly',
         Points: 40,
@@ -129,7 +129,7 @@ const advocate: Advocate = {
     CustomFields: [],
     // Agent::toArray (Agent.php:13-51) with the advocate's settings (AdvocateModule.php:269-286).
     Agent: {
-      ID: '0AG000000000001',
+      ID: 'agn000000000001',
       Created: '2026-05-01 09:00:00',
       Modified: '2026-05-01 09:00:00',
       AccountID: '001000000000001',
@@ -138,7 +138,7 @@ const advocate: Advocate = {
       Name: 'Sharing assistant',
       BrandGuidelinesID: null,
       Settings: null,
-      BoardIDs: ['0BD000000000001'],
+      BoardIDs: ['BRD000000000001'],
       AdvocateBoardAgentSettings: null,
     },
   };
@@ -169,17 +169,17 @@ const advocate: Advocate = {
 // An update needs a role or custom fields: with neither the API answers 400
 // (AdvocateController.php:763-822, 542-627).
 {
-  const role: UpdateAdvocateParams = { boardId: 'brd000000000001', role: 'contributor' };
+  const role: UpdateAdvocateParams = { boardId: 'BRD000000000001', role: 'contributor' };
   const fields: UpdateAdvocateParams = {
-    boardId: 'brd000000000001',
+    boardId: 'BRD000000000001',
     customFields: { '0CF000000000001': '0CO000000000002', '0CF000000000002': '' },
   };
   // @ts-expect-error - neither role nor customFields
-  const nothing: UpdateAdvocateParams = { boardId: 'brd000000000001' };
+  const nothing: UpdateAdvocateParams = { boardId: 'BRD000000000001' };
   // @ts-expect-error - the same for an entry of a bulk update
   const bareEntry: BulkUpdateAdvocateEntry = { userId: '00A000000000001' };
   const bulk: BulkUpdateAdvocatesParams = {
-    boardId: 'brd000000000001',
+    boardId: 'BRD000000000001',
     users: [
       { userId: '00A000000000001', role: 'contributor' },
       { userId: '00A000000000002', customFields: { '0CF000000000001': '0CO000000000001' } },
@@ -192,13 +192,13 @@ const advocate: Advocate = {
 // The list filters the docs list (AdvocatesQueryParser.php:91-99,139-142,179-361)
 {
   const docs: AdvocateListParams = {
-    boardId: 'brd000000000001',
+    boardId: 'BRD000000000001',
     q: 'jane',
     lastSeen: 30,
     _order: 'shares,0',
   };
   const filters: AdvocateListParams = {
-    boardId: 'brd000000000001',
+    boardId: 'BRD000000000001',
     role: ['contributor', 'champion'],
     customFields: { '0CF000000000001': ['0CO000000000001', 'none'] },
     leaderboard: 'none',
@@ -211,7 +211,7 @@ const advocate: Advocate = {
   // Operator.php:13-18.
   const operators: AdvocateShareAmountOperator[] = ['==', '!=', '>', '>=', '<', '<='];
   // @ts-expect-error - not one of the operators Operator.php:13-18 accepts
-  const operator: AdvocateListParams = { boardId: 'brd000000000001', shareAmountOperator: '=' };
+  const operator: AdvocateListParams = { boardId: 'BRD000000000001', shareAmountOperator: '=' };
 
   void [docs, filters, operators, operator];
 }
@@ -222,11 +222,11 @@ const advocate: Advocate = {
   const none: AdvocateListParams = {};
   const search: AdvocateListParams = { q: 'jane', _page: 1, _count: 50, _order: 'name,1' };
   const neverSeenOrOther: AdvocateListParams = {
-    boardId: 'brd000000000001',
+    boardId: 'BRD000000000001',
     lastSeen: 7,
     neverSeen: false,
   };
-  const all: AdvocateListAllParams = { boardId: 'brd000000000001', notSeen: 30, role: 'champion' };
+  const all: AdvocateListAllParams = { boardId: 'BRD000000000001', notSeen: 30, role: 'champion' };
   // @ts-expect-error - role needs boardId
   const role: AdvocateListParams = { role: 'champion' };
   // @ts-expect-error - customFields needs boardId
@@ -240,9 +240,9 @@ const advocate: Advocate = {
   // @ts-expect-error - lastSeen needs boardId
   const lastSeen: AdvocateListParams = { lastSeen: 7 };
   // @ts-expect-error - lastSeen and notSeen exclude each other
-  const both: AdvocateListParams = { boardId: 'brd000000000001', lastSeen: 7, notSeen: 30 };
+  const both: AdvocateListParams = { boardId: 'BRD000000000001', lastSeen: 7, notSeen: 30 };
   // @ts-expect-error - so do notSeen and neverSeen
-  const never: AdvocateListAllParams = { boardId: 'brd000000000001', notSeen: 30, neverSeen: true };
+  const never: AdvocateListAllParams = { boardId: 'BRD000000000001', notSeen: 30, neverSeen: true };
 
   void [none, search, neverSeenOrOther, all, role, customFields, leaderboard, sharesPeriod];
   void [shareAmount, lastSeen, both, never];
@@ -263,7 +263,7 @@ const advocate: Advocate = {
     status: 'published',
     approveStatus: 'approved',
     createdBy: '00A000000000001,00A000000000002',
-    topicIds: ['tpc000000000001'],
+    topicIds: ['TPC000000000001'],
     isRepost: false,
   };
   // @ts-expect-error - approveStatus, not status, takes pending
@@ -356,7 +356,7 @@ const config: BoardConfig = {
   const board: Board = {
     Config: config,
     Created: '2026-01-01 09:00:00',
-    Id: '0BD000000000001',
+    Id: 'BRD000000000001',
     Name: 'Oktopost advocates',
     Status: 'active',
     UsersCount: 12,
@@ -384,7 +384,7 @@ const config: BoardConfig = {
         Options: [{ ID: '0CO000000000001', Value: 'EMEA' }],
       },
     ],
-    Teams: [{ Id: '0TM000000000001', Name: 'EMEA' }],
+    Teams: [{ Id: '025000000000001', Name: 'EMEA' }],
   };
 
   expectTypeOf<BoardConfig['NotificationsTimeUTC']>().toEqualTypeOf<number>();
@@ -455,7 +455,7 @@ const config: BoardConfig = {
     Messages: { [message.Id]: message },
     Media: { '026000000000001': { Id: '026000000000001', Type: 'image' } },
     Topics: { TPC000000000001: { Id: 'TPC000000000001', Name: 'Product' } },
-    Tags: [{ Id: '00E000000000001', Tag: 'Launch' }],
+    Tags: [{ Id: '0AF000000000001', Tag: 'Launch' }],
     // BaseObject.php:55-57 with Postlog.php:145-174.
     Postlog: {
       Id: '007000000000001',
@@ -528,9 +528,9 @@ const config: BoardConfig = {
 // A topic counts with numbers and lists its custom fields (QueryTopic.php:47-54,115-126)
 {
   const topic: Topic = {
-    Id: '0TO000000000001',
+    Id: 'TPC000000000001',
     Name: 'Product',
-    BoardId: '0BD000000000001',
+    BoardId: 'BRD000000000001',
     Used: 4,
     Subscribers: 12,
     LastUsedDate: '2026-12-01 09:00:00',

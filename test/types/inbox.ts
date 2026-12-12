@@ -33,7 +33,7 @@ const note: ConversationNote = {
   ItemId: 'eit000000000001',
   ObjectType: 'Note',
   Data: {
-    Id: 'eln000000000001',
+    Id: 'ean000000000001',
     Created: '2026-12-01 09:00:00',
     Modified: '2026-12-01 09:00:00',
     AuditTrailId: 'eat000000000001',
@@ -79,7 +79,7 @@ const note: ConversationNote = {
     Status: 'deleted',
     AssigneeId: '00A000000000002',
     Assignment: {
-      Id: 'eas000000000001',
+      Id: 'est000000000001',
       Created: '2026-12-01 09:00:00',
       Modified: '2026-12-01 09:00:00',
       ItemId: 'eit000000000001',
@@ -136,7 +136,7 @@ const note: ConversationNote = {
 // A row is every CannedResponse column with the authors joined (CannedResponseQuery.php:49-70,93-117)
 {
   const neverEdited: CannedResponse = {
-    ID: '0CR000000000001',
+    ID: 'cnr000000000001',
     AccountID: '001000000000001',
     Name: 'Thanks',
     Content: 'Thanks for reaching out!',

@@ -8,7 +8,7 @@ import type {
   BulkInviteAdvocatesResponse,
   BulkInviteAdvocateError,
 } from '../../../../src/types/advocacy.js';
-import { createFakeApi } from '../../../helpers/fake-api.js';
+import { createFakeApi, form } from '../../../helpers/fake-api.js';
 import { BOARD, advocateRow } from '../../../fixtures/advocacy/rows.js';
 
 describe('InviteAdvocateParams (type-level)', () => {
@@ -61,10 +61,6 @@ describe('InviteAdvocateParams (type-level)', () => {
 
 const API = 'https://api.oktopost.com/v2';
 const ADVOCATE = '00A000000000001';
-
-function form(body: string | undefined): Record<string, string> {
-  return Object.fromEntries(new URLSearchParams(body));
-}
 
 // AdvocateController.php:110-115 without a board: AdvocateModule.php:88-103 (User.php:1144-1160,
 // BoardModule.php:99-108).
@@ -150,7 +146,7 @@ describe('advocacy.advocates', () => {
 
   it('list sends the docs example search as the API reads it', async () => {
     // AdvocatesQueryParser.php:91-99,101-104,152-158; the docs example is
-    // ?boardId=brd000000000001&q=jane&lastSeen=30&_order=shares,0. The answer is Items and Total
+    // ?boardId=BRD000000000001&q=jane&lastSeen=30&_order=shares,0. The answer is Items and Total
     // (AdvocateController.php:652-681, AdvocatesQueryDAO.php:672-678).
     const row = advocateRow(1);
     const api = createFakeApi([{ Result: true, Items: [row], Total: 1 }]);
@@ -297,6 +293,19 @@ describe('advocacy.advocates', () => {
       ['users[2][lastName]', 'Email'],
     ]);
     expect(result).toEqual({ Users: [invited, reinvited], Errors: [refused] });
+  });
+
+  it('bulkInvite resolves with an empty Errors when every entry is invited', async () => {
+    // respondBulkResult adds Errors only for refused entries (AdvocateController.php:353-366).
+    const api = createFakeApi([{ Result: true, Users: [invited] }]);
+
+    const result = await api.client.advocacy.advocates.bulkInvite({
+      boardId: BOARD,
+      users: [{ email: invited.Email, firstName: 'Jane', lastName: 'Roe' }],
+    });
+
+    expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/advocate/bulk` }]);
+    expect(result).toStrictEqual({ Users: [invited], Errors: [] });
   });
 
   it('update posts the role and custom field answers, as the docs example does', async () => {

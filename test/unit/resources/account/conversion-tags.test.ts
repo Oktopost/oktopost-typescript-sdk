@@ -6,7 +6,7 @@ const API = 'https://api.oktopost.com/v2';
 // QueryConversionTags.php:46-51 selects these columns, and loadData (:86-91) adds the
 // conversions of the last 7 days.
 const tag = {
-  Id: '0CT000000000001',
+  Id: '029000000000001',
   Tag: 'signup',
   Value: '10',
   Status: 'active',

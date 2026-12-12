@@ -1,5 +1,6 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
 import { createFakeApi } from '../../../helpers/fake-api.js';
+import { id } from '../../../helpers/id.js';
 import { OktopostError } from '../../../../src/http/errors.js';
 import type { LeadActivity, LeadActivityListResponse } from '../../../../src/types/leads.js';
 
@@ -19,15 +20,15 @@ function activityDate(n: number): string {
 // click, whose Data is ClickActivity::getApiData (ClickActivity.php:51-54).
 function activity(n: number) {
   return {
-    Id: `act${String(n).padStart(12, '0')}`,
+    Id: id('act', n),
     ContactId: '0ld000000000001',
     ActivityDate: activityDate(n),
     AccountId: '001000000000001',
     Type: 'click',
     Network: 'LinkedIn',
     ProfileId: null,
-    PostlogId: '006000000000001',
-    Data: { LinklogId: '00L000000000001', PostlogId: '006000000000001' },
+    PostlogId: '007000000000001',
+    Data: { LinklogId: '009000000000001', PostlogId: '007000000000001' },
   };
 }
 
@@ -114,7 +115,10 @@ describe('leads.activities at the fetch boundary', () => {
     const error = await iterate().catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(OktopostError);
-    expect((error as OktopostError).message).toMatch(/^GET \/lead-activity did not apply next/);
+    expect((error as OktopostError).message).toBe(
+      'GET /lead-activity did not apply next: the page after activities dated 2026-12-01 11:59:10 ' +
+        'starts at 2026-12-01 12:00:00, so the API started the list over',
+    );
     expect(api.requests).toHaveLength(2);
     expect(collected).toEqual(firstPage);
   });

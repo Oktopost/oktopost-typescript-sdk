@@ -67,7 +67,7 @@ const s3: ExportItem = {
 {
   // Dashboard.Name is VARCHAR(256) NULL (squids/db/2020/07/12/App_AddDashboardTable/main.sql:10).
   const legacy: DashboardListItem = {
-    Id: '0DB000000000001',
+    Id: 'dsh000000000001',
     Name: null,
     Description: null,
     Visibility: 'shared',
@@ -94,7 +94,7 @@ const s3: ExportItem = {
 {
   // AbstractWidget.php:230-242 and Report.php:704-718.
   const report: DashboardReportWidget = {
-    Id: '0WG000000000001',
+    Id: 'wgt000000000001',
     Created: '2026-11-01 09:00:00',
     Modified: '2026-11-01 09:00:00',
     CreatedBy: '00A000000000001',
@@ -116,7 +116,7 @@ const s3: ExportItem = {
   };
   // TextWidget.php:14-19.
   const text: DashboardTextWidget = {
-    Id: '0WG000000000002',
+    Id: 'wgt000000000002',
     Created: '2026-11-01 09:00:00',
     Modified: '2026-11-01 09:00:00',
     CreatedBy: '00A000000000001',
@@ -128,7 +128,7 @@ const s3: ExportItem = {
     Content: 'Numbers refresh every morning.',
   };
   const dashboard: Dashboard = {
-    Id: '0DB000000000001',
+    Id: 'dsh000000000001',
     Created: '2026-11-01 09:00:00',
     Modified: '2026-11-02 09:00:00',
     CreatedBy: '00A000000000001',

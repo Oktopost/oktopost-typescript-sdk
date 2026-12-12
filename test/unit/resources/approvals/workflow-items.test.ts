@@ -1,5 +1,6 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
 import { createFakeApi } from '../../../helpers/fake-api.js';
+import { id } from '../../../helpers/id.js';
 import { WORKFLOW, workflowItem, workflowStep } from '../../../fixtures/approvals/workflows.js';
 import type {
   WorkflowApprovalAction,
@@ -42,7 +43,7 @@ describe('workflowItems.create at the fetch boundary', () => {
 // WorkflowItemController.php:167-182 answers response(['Total', 'Items']), to which response() adds
 // Result; WorkflowItemMapper.php:14-33 maps each item, with MessageId for a message item.
 function item(n: number) {
-  return workflowItem(n, { MessageId: `005${String(n).padStart(12, '0')}` });
+  return workflowItem(n, { MessageId: id('005', n) });
 }
 
 describe('workflowItems.list at the fetch boundary', () => {

@@ -60,13 +60,13 @@ describe('account.teamEntities at the fetch boundary', () => {
     const api = createFakeApi([SUCCESS]);
 
     const result = await api.client.account.teamEntities.delete(USER_ID, {
-      teamIds: '025000000000001',
+      teamIds: '025000000000001,025000000000002',
     });
 
     expect(api.requests).toMatchObject([
       {
         method: 'DELETE',
-        url: `${API}/team-entity/${USER_ID}?teamIds=025000000000001`,
+        url: `${API}/team-entity/${USER_ID}?teamIds=025000000000001%2C025000000000002`,
         body: undefined,
       },
     ]);

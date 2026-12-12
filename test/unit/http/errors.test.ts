@@ -173,6 +173,7 @@ describe('OktopostRateLimitError', () => {
     it.each([
       ['30', 30],
       [' 7 ', 7],
+      ['0', 0],
       ['Wed, 25 Nov 2026 12:00:42 GMT', undefined],
       ['soon', undefined],
       ['1.5', undefined],

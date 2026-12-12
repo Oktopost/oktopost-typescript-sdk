@@ -7,25 +7,6 @@ const API = 'https://api.oktopost.com/v2';
 // Oktopost-App library/Oktopost/Web/JsonResponse.php success(), the answer of these delete actions.
 const SUCCESS = { Result: true };
 
-// CredentialController::putAction and ::deleteAction answer ['Credential' => CredentialMapper::map()],
-// with no Teams key for an account without teams. NativePostsEnabled is IsNativeEnabled, a column the
-// object casts to 0 or 1 (Credential.php:259, BaseObject.php:711-714).
-const credential = {
-  Id: '003000000000001',
-  Created: '2024-03-04 10:15:00',
-  Name: 'Oktopost',
-  DisplayName: 'Oktopost EMEA',
-  Status: 'valid',
-  Network: 'LinkedIn',
-  ImageLink: 'https://media.licdn.com/dms/image/oktopost.png',
-  NetworkUsername: 'oktopost',
-  NetworkAccountId: '2414183',
-  NativePostsEnabled: 1,
-};
-
-// Credential::setDeleteFlags (Credential.php:144-176) turns native posts off and marks the profile deleted.
-const deletedCredential = { ...credential, Status: 'deleted', NativePostsEnabled: 0 };
-
 // CustomCalendarEventsController::putAction answers ['Item' => Narrow::toArray(CustomEventData)].
 const customEvent = {
   ID: '0ce000000000001',
@@ -37,23 +18,10 @@ const customEvent = {
   Campaigns: [],
 };
 
-// WorkflowItemNoteController::putAction answers ['Notes' => [Mapper::getArrayFor($note)]], App\Objects\Note.
-const note = {
-  Id: '0nt000000000001',
-  Created: '2026-12-07 09:30:00',
-  Modified: '2026-12-07 09:30:00',
-  AccountId: '001000000000001',
-  UserId: '00A000000000001',
-  Status: 'active',
-  EntityId: '005000000000001',
-  Text: 'Please shorten the headline',
-  AdditionalData: { Mentions: [] },
-};
-
 interface Case {
   name: string;
   call: (client: Oktopost) => Promise<unknown>;
-  method: 'POST' | 'PUT' | 'DELETE';
+  method: 'PUT' | 'DELETE';
   url: string;
   body?: string;
   reply?: object;
@@ -61,54 +29,6 @@ interface Case {
 }
 
 const cases: Case[] = [
-  {
-    name: 'account.cnames.delete',
-    call: (c) => c.account.cnames.delete('0CN000000000001'),
-    method: 'DELETE',
-    url: `${API}/cname/0CN000000000001`,
-  },
-  {
-    name: 'account.socialProfiles.update',
-    call: (c) =>
-      c.account.socialProfiles.update('003000000000001', {
-        displayName: 'Oktopost EMEA',
-        nativePostsEnabled: 1,
-      }),
-    method: 'POST',
-    url: `${API}/credential/003000000000001`,
-    body: 'displayName=Oktopost+EMEA&nativePostsEnabled=1',
-    reply: { Result: true, Credential: credential },
-    returns: credential,
-  },
-  {
-    name: 'account.socialProfiles.delete',
-    call: (c) => c.account.socialProfiles.delete('003000000000001'),
-    method: 'DELETE',
-    url: `${API}/credential/003000000000001`,
-    reply: { Result: true, Credential: deletedCredential },
-    returns: deletedCredential,
-  },
-  {
-    name: 'account.teamEntities.delete',
-    call: (c) =>
-      c.account.teamEntities.delete('002000000000001', {
-        teamIds: '025000000000001,025000000000002',
-      }),
-    method: 'DELETE',
-    url: `${API}/team-entity/002000000000001?teamIds=025000000000001%2C025000000000002`,
-  },
-  {
-    name: 'account.teams.delete',
-    call: (c) => c.account.teams.delete('025000000000001'),
-    method: 'DELETE',
-    url: `${API}/team/025000000000001`,
-  },
-  {
-    name: 'account.users.delete',
-    call: (c) => c.account.users.delete('00A000000000001'),
-    method: 'DELETE',
-    url: `${API}/user/00A000000000001`,
-  },
   {
     name: 'advocacy.advocates.delete',
     call: (c) => c.advocacy.advocates.delete('00A000000000002', 'BRD000000000001'),
@@ -135,44 +55,16 @@ const cases: Case[] = [
     url: `${API}/board-topic/TPC000000000001`,
   },
   {
-    name: 'approvals.workflowItemNotes.create',
-    call: (c) =>
-      c.approvals.workflowItemNotes.create('005000000000001', 'Please shorten the headline'),
-    method: 'POST',
-    url: `${API}/workflow-item-note/005000000000001`,
-    body: 'note=Please+shorten+the+headline',
-    reply: { Result: true, Notes: [note] },
-    returns: note,
-  },
-  {
     name: 'approvals.workflowItems.delete',
     call: (c) => c.approvals.workflowItems.delete('005000000000001'),
     method: 'DELETE',
     url: `${API}/workflow-item/005000000000001`,
   },
   {
-    name: 'events.webhooks.delete',
-    call: (c) => c.events.webhooks.delete('0WA000000000001'),
-    method: 'DELETE',
-    url: `${API}/webhook/0WA000000000001`,
-  },
-  {
     name: 'inbox.conversationTags.delete',
     call: (c) => c.inbox.conversationTags.delete('etg000000000001'),
     method: 'DELETE',
     url: `${API}/conversation-tag/etg000000000001`,
-  },
-  {
-    name: 'leads.activities.delete',
-    call: (c) => c.leads.activities.delete('act000000000001', '00D000000000001'),
-    method: 'DELETE',
-    url: `${API}/lead-activity/act000000000001?leadId=00D000000000001`,
-  },
-  {
-    name: 'leads.leads.delete',
-    call: (c) => c.leads.leads.delete('00D000000000001'),
-    method: 'DELETE',
-    url: `${API}/lead/00D000000000001`,
   },
   {
     name: 'media.folders.delete',
@@ -226,9 +118,9 @@ const cases: Case[] = [
   },
   {
     name: 'publishing.tags.delete',
-    call: (c) => c.publishing.tags.delete('00E000000000001'),
+    call: (c) => c.publishing.tags.delete('0AF000000000001'),
     method: 'DELETE',
-    url: `${API}/tag/00E000000000001`,
+    url: `${API}/tag/0AF000000000001`,
   },
   {
     name: 'streams.tabs.delete',

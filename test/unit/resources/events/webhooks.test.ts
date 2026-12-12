@@ -1,8 +1,9 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
+import { webhookRow } from '../../../fixtures/events/rows.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
-const ID = '0WH000000000001';
+const ID = '0WA000000000001';
 
 // JsonResponse::success() (library/Oktopost/Web/JsonResponse.php:200-203).
 const SUCCESS = { Result: true };
@@ -15,7 +16,7 @@ const webhook = {
   Created: '2026-12-01 10:00:00',
   Modified: '2026-12-01 10:00:00',
   AccountId: '001000000000001',
-  CreatedBy: '00u000000000001',
+  CreatedBy: '00A000000000001',
   Name: 'R&amp;D',
   Description: '',
   Event: 'postCreated',
@@ -40,23 +41,6 @@ const listItem = {
   Created: '2026-12-01 10:00:00',
   Modified: '2026-12-01 10:00:00',
 };
-
-// QueryWebhooks.php:25-36 selects these columns for a list row, with the date of the latest
-// payload, and loadData (:84-88) casts IsEnabled to an int.
-function row(index: number) {
-  return {
-    Id: `0WH${String(index).padStart(12, '0')}`,
-    Name: `Hook ${index}`,
-    Description: '',
-    Event: 'postCreated',
-    Url: `https://example.com/hook/${index}`,
-    LastExecutionDate: '2026-12-01 11:00:00',
-    IsEnabled: 1,
-    Secret: 'YWM3ZjZmOGRhMDBiMjUyOGEwNzhmNWZiODc5MjIxOTIxZmIxMTc0NmIyYzc0Yj',
-    Created: '2026-12-01 10:00:00',
-    Modified: '2026-12-01 10:00:00',
-  };
-}
 
 function page(items: object[], total: number) {
   return { Result: true, Items: items, Total: total };
@@ -92,12 +76,12 @@ describe('events.webhooks at the fetch boundary', () => {
     ],
   ])('list with %s sends its query and resolves to the page', async (_, params, path) => {
     // WebhookController.php:130-160 reads name and event and answers JsonResponse::query().
-    const api = createFakeApi([page([row(1)], 21)]);
+    const api = createFakeApi([page([webhookRow(1)], 21)]);
 
     const result = await api.client.events.webhooks.list(params);
 
     expect(api.requests).toMatchObject([{ method: 'GET', url: `${API}${path}`, body: undefined }]);
-    expect(result).toStrictEqual({ Items: [row(1)], Total: 21 });
+    expect(result).toStrictEqual({ Items: [webhookRow(1)], Total: 21 });
   });
 
   it('list looks a webhook up by url and event, and returns list items', async () => {
@@ -170,48 +154,4 @@ describe('events.webhooks at the fetch boundary', () => {
     ]);
     expect(result).toBeUndefined();
   });
-});
-
-describe('events.webhooks.listAll', () => {
-  const rows = Array.from({ length: 102 }, (_, index) => row(index));
-
-  it.each([
-    {
-      stop: 'once it has Total items',
-      replies: [page(rows.slice(0, 100), 101), page(rows.slice(100, 101), 101)],
-      yielded: rows.slice(0, 101),
-      pages: 2,
-    },
-    {
-      stop: 'once it has the Total of the latest page, which fell while it read',
-      replies: [page(rows.slice(0, 100), 102), page(rows.slice(100, 101), 101)],
-      yielded: rows.slice(0, 101),
-      pages: 2,
-    },
-    {
-      stop: 'after one page when that page holds Total',
-      replies: [page(rows.slice(0, 100), 100)],
-      yielded: rows.slice(0, 100),
-      pages: 1,
-    },
-  ])(
-    'reads pages of 100 with the caller filters and stops $stop',
-    async ({ replies, yielded, pages }) => {
-      // QueryWebhooks.php:55 allows a page of 100.
-      const api = createFakeApi(replies);
-
-      const items = await Array.fromAsync(
-        api.client.events.webhooks.listAll({ event: 'postCreated', _order: 'created,1' }),
-      );
-
-      expect(items).toStrictEqual(yielded);
-      expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual(
-        Array.from(
-          { length: pages },
-          (_, index) =>
-            `GET ${API}/webhook?event=postCreated&_order=created%2C1&_page=${index}&_count=100`,
-        ),
-      );
-    },
-  );
 });

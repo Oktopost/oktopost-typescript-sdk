@@ -2,13 +2,14 @@ import { describe, it, expect, expectTypeOf } from 'vitest';
 import type { ConversationTimeline } from '../../../../src/types/inbox.js';
 import { conversation } from '../../../fixtures/inbox/rows.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
+import { id } from '../../../helpers/id.js';
 
 const API = 'https://api.oktopost.com/v2/conversation';
 
 // The tags of a conversation: engagement Tag objects (engagement/src/Engagement/Tag.php:21-29).
 function itemTags(...values: string[]) {
   return values.map((Value, index) => ({
-    Id: `etg${String(index + 1).padStart(12, '0')}`,
+    Id: id('etg', index + 1),
     Created: '2026-11-01 09:00:00',
     Modified: '2026-11-01 09:00:00',
     InboxId: 'ein000000000001',

@@ -1,12 +1,8 @@
 import { OktopostApiError, OktopostError } from '../../../../src/http/errors.js';
-import { createFakeApi } from '../../../helpers/fake-api.js';
+import { createFakeApi, form } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
 const ID = '014000000000001';
-
-function form(body: string | undefined): Record<string, string> {
-  return Object.fromEntries(new URLSearchParams(body));
-}
 
 // IntegrationResponseFormatter::format (library/Oktopost/Integrations/Helpers/IntegrationResponseFormatter.php:16-49):
 // IntegrationConfig::toArray() (library/Oktopost/Objects/IntegrationConfig.php:83-99), CnameId added,
@@ -69,7 +65,7 @@ describe('account.integrations at the fetch boundary', () => {
             Network: 'LinkedIn',
           },
         ],
-        Boards: [{ Id: '0BO000000000001', Name: 'Employees' }],
+        Boards: [{ Id: 'BRD000000000001', Name: 'Employees' }],
       },
     };
     const api = createFakeApi([{ Result: true, Integration: withAssets }]);

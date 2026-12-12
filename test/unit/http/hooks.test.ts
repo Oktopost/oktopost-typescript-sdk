@@ -11,7 +11,7 @@ import type { OktopostRequestInfo, OktopostResponseInfo } from '../../../src/htt
 import { version } from '../../../package.json';
 
 const TRACE_ID = 'r7Kq2xPa';
-const TAG_ID = '00T000000000001';
+const TAG_ID = '0AF000000000001';
 
 // OktoRestController::basicInit sends X-Trace-ID on every response (OktoRestController.php:94).
 function apiResponse(status: number, body: unknown): Response {
@@ -85,6 +85,18 @@ function clientWith(replies: Array<Response | Error>, maxRetries = 0) {
   });
   return { client, requests, responses };
 }
+
+it('an onRequest that is not a function is refused when the client is constructed', () => {
+  const construct = () =>
+    new Oktopost({ accountId: '001000000000001', apiKey: 'key', onRequest: 'log' as never });
+
+  expect(construct).toThrow(
+    expect.objectContaining({
+      name: 'OktopostConfigError',
+      message: 'onRequest must be a function, got "log"',
+    }),
+  );
+});
 
 describe('onResponse', () => {
   it.each([
@@ -244,7 +256,7 @@ it('a 403 that onResponse rejects fails the call with OktopostHookError', async 
   });
 
   const error = await client.publishing.posts
-    .create({ messageId: '005000000000001', credentialIds: '00C000000000001' })
+    .create({ messageId: '005000000000001', credentialIds: '003000000000001' })
     .catch((e: unknown) => e);
 
   expect(error).not.toBeInstanceOf(OktopostPermissionError);
@@ -286,7 +298,7 @@ describe('onResponse gets its own copy of the body', () => {
     });
 
     const error = await client.media.media
-      .update('00M000000000001', { folderId: '0MF000000000001' })
+      .update('026000000000001', { folderId: '035000000000001' })
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(OktopostApiError);
@@ -305,7 +317,7 @@ describe('onResponse gets its own copy of the body', () => {
       body.Result = true;
     });
 
-    const error = await client.media.media.delete('00M000000000001').catch((e: unknown) => e);
+    const error = await client.media.media.delete('026000000000001').catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(OktopostApiError);
     expect(error).toMatchObject({ statusCode: 200, message: 'Unknown API error' });

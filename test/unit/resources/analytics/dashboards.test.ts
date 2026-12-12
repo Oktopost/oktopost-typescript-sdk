@@ -6,7 +6,7 @@ describe('analytics.dashboards at the fetch boundary', () => {
   const API = 'https://api.oktopost.com/v2';
   // DashboardMapper::getApiResponseArray (DashboardMapper.php:96-123) without widgets.
   const dashboard = {
-    Id: '0DB000000000001',
+    Id: 'dsh000000000001',
     Created: '2026-11-01 09:00:00',
     Modified: '2026-11-02 09:00:00',
     CreatedBy: '00A000000000001',
@@ -48,7 +48,7 @@ describe('analytics.dashboards at the fetch boundary', () => {
     // AbstractWidget::toApiArray drops the account, user, status and visibility fields and sends
     // Metadata decoded (AbstractWidget.php:221-242); a text widget adds Content (TextWidget.php:14-19).
     const textWidget = {
-      Id: '0WG000000000001',
+      Id: 'wgt000000000001',
       Created: '2026-11-01 09:00:00',
       Modified: '2026-11-01 09:00:00',
       CreatedBy: '00A000000000001',
@@ -72,7 +72,7 @@ describe('analytics.dashboards at the fetch boundary', () => {
     const result = await api.client.analytics.dashboards.get(dashboard.Id);
 
     expect(api.requests).toMatchObject([
-      { method: 'GET', url: `${API}/dashboard/0DB000000000001`, body: undefined },
+      { method: 'GET', url: `${API}/dashboard/dsh000000000001`, body: undefined },
     ]);
     expect(result).toStrictEqual(sent);
   });
@@ -85,14 +85,14 @@ describe('analytics.dashboards at the fetch boundary', () => {
     ]);
 
     const report = await api.client.analytics.dashboards.getReportData(dashboard.Id, {
-      id: '0WG000000000002',
+      id: 'wgt000000000002',
       filter: { advocacyCountPerBoard: 1, tags: '' },
     });
 
     expect(api.requests).toMatchObject([
       {
         method: 'GET',
-        url: `${API}/dashboard/0DB000000000001/report?id=0WG000000000002&filter%5BadvocacyCountPerBoard%5D=1&filter%5Btags%5D=`,
+        url: `${API}/dashboard/dsh000000000001/report?id=wgt000000000002&filter%5BadvocacyCountPerBoard%5D=1&filter%5Btags%5D=`,
         body: undefined,
       },
     ]);
@@ -110,7 +110,7 @@ describe('analytics.dashboards at the fetch boundary', () => {
     const unfiltered = await api.client.analytics.dashboards.get(dashboard.Id);
     const filtered = await api.client.analytics.dashboards.get(dashboard.Id);
 
-    expect(api.requests[0].url).toBe(`${API}/dashboard/0DB000000000001`);
+    expect(api.requests[0].url).toBe(`${API}/dashboard/dsh000000000001`);
     expect(unfiltered).toEqual({ ...dashboard, Filters: {} });
     expect(filtered).toEqual({ ...dashboard, Filters: { post: postFilter } });
   });
@@ -131,11 +131,11 @@ describe('analytics.dashboards at the fetch boundary', () => {
     ]);
     const { dashboards } = api.client.analytics;
 
-    const byNetwork = await dashboards.getReportData(dashboard.Id, { id: '0WG000000000001' });
-    const byCampaign = await dashboards.getReportData(dashboard.Id, { id: '0WG000000000002' });
-    const kpi = await dashboards.getReportData(dashboard.Id, { id: '0WG000000000003' });
+    const byNetwork = await dashboards.getReportData(dashboard.Id, { id: 'wgt000000000001' });
+    const byCampaign = await dashboards.getReportData(dashboard.Id, { id: 'wgt000000000002' });
+    const kpi = await dashboards.getReportData(dashboard.Id, { id: 'wgt000000000003' });
 
-    expect(api.requests[0].url).toBe(`${API}/dashboard/0DB000000000001/report?id=0WG000000000001`);
+    expect(api.requests[0].url).toBe(`${API}/dashboard/dsh000000000001/report?id=wgt000000000001`);
     expect(byNetwork).toEqual({ Data: [{ Network: 'LinkedIn', Clicks: 12 }], Entities: {} });
     expect(byCampaign).toEqual({
       Data: [{ CampaignID: '002000000000001', Clicks: 12 }],

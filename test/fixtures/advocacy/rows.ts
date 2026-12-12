@@ -1,12 +1,9 @@
 // Response bodies of the advocacy endpoints, shaped from Oktopost-App origin/master; each export
 // cites the PHP that builds it.
 import type { StoryListItem } from '../../../src/types/advocacy.js';
+import { id } from '../../helpers/id.js';
 
 export const BOARD = 'BRD000000000001';
-
-export function oktopostId(prefix: string, index: number): string {
-  return `${prefix}${String(index).padStart(12, '0')}`;
-}
 
 // BoardConfig::getData (board/src/BoardService/Objects/BoardConfig.php:83-131,845-881) as
 // QueryBoards::loadData sends it, with Roles from getRolesAsArray (QueryBoards.php:218-229). The
@@ -80,7 +77,7 @@ export const boardConfig = {
 // HasPendingMessages).
 export function boardRow(index: number) {
   return {
-    Id: oktopostId('BRD', index),
+    Id: id('BRD', index),
     Name: `Employees ${index}`,
     Status: 'active',
     Created: '2026-01-01 09:00:00',
@@ -96,7 +93,7 @@ export function boardRow(index: number) {
 export function advocateRow(index: number) {
   return {
     Email: `jane${index}@example.com`,
-    Id: oktopostId('00A', index),
+    Id: id('00A', index),
     LastBoardLogin: '2026-06-01 08:00:00',
     Name: `Jane Smith ${index}`,
     PictureUrl: null,
@@ -116,7 +113,7 @@ export function advocateRow(index: number) {
 // from CustomFieldEntityDAO.php:294-330, one entry per field with its options).
 export function topicRow(index: number) {
   return {
-    Id: oktopostId('TPC', index),
+    Id: id('TPC', index),
     Name: `Product ${index}`,
     BoardId: BOARD,
     Used: 4,
@@ -209,8 +206,8 @@ export const story = {
   Media: { [storyMedia.Id]: storyMedia },
   Topics: { TPC000000000001: { Id: 'TPC000000000001', Name: 'Product' } },
   Tags: [
-    { Id: '00E000000000001', Tag: 'Product Launch' },
-    { Id: '00E000000000002', Tag: 'Q4 Report' },
+    { Id: '0AF000000000001', Tag: 'Product Launch' },
+    { Id: '0AF000000000002', Tag: 'Q4 Report' },
   ],
   Postlog: [],
 };
@@ -221,7 +218,7 @@ export const story = {
 export function storyRow(index: number) {
   return {
     ...storyFields,
-    ID: oktopostId('0AS', index),
+    ID: id('0AS', index),
     Title: `Product launch ${index}`,
     Messages: [storyMessage],
     Media: [storyMedia],

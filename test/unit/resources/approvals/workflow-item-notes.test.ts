@@ -1,13 +1,14 @@
 import { describe, it, expect, expectTypeOf } from 'vitest';
 import type { WorkflowItemNote } from '../../../../src/types/approvals.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
+import { id } from '../../../helpers/id.js';
 
 const API = 'https://api.oktopost.com/v2';
 
 // Mapper::getArrayFor($note) of a workflow note (WorkflowItemNoteController.php:93,121).
 function note(n: number) {
   return {
-    Id: `0nt${String(n).padStart(12, '0')}`,
+    Id: id('0nt', n),
     Created: '2026-12-07 09:30:00',
     Modified: '2026-12-07 09:30:00',
     AccountId: '001000000000001',

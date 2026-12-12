@@ -42,6 +42,20 @@ describe('publishing.posts.get', () => {
     expect(post).toEqual({ ...postData, Credentials: profiles, Postlogs: postlogs, Stats: stats });
   });
 
+  it('keeps the playlists of a YouTube post, which every answer but GET /post sends as a list', async () => {
+    // Post.php:565 sends getPlaylists() (:1459-1467).
+    const video = {
+      ...postData,
+      Network: 'Youtube',
+      Playlists: ['PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf'],
+    };
+    const api = createFakeApi([{ Result: true, Post: video }]);
+
+    const post = await api.client.publishing.posts.get(postColumns.Id);
+
+    expect(post).toEqual({ ...video, Credentials: profiles });
+  });
+
   it('gives a post without profiles an empty list', async () => {
     // Post.php:564 implodes no credentials into ''.
     const api = createFakeApi([{ Result: true, Post: { ...postData, Credentials: '' } }]);

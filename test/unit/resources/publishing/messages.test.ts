@@ -143,10 +143,6 @@ describe('publishing.messages at the fetch boundary', () => {
     expect(message).toEqual(sent);
   });
 
-  function form(body: string | undefined): [string, string][] {
-    return [...new URLSearchParams(body)];
-  }
-
   it('create sends tag names as a list, as the docs example writes them', async () => {
     // MessageController.php:125-152 reads tags with getArray (TagNamesInput.php:36-74); create and
     // update answer getMessageData($message, true), which adds Tags (MessageController.php:229, 238-262).
@@ -169,7 +165,7 @@ describe('publishing.messages at the fetch boundary', () => {
     });
 
     expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/message` }]);
-    expect(form(api.requests[0].body)).toEqual([
+    expect([...new URLSearchParams(api.requests[0].body)]).toEqual([
       ['network', 'Facebook'],
       ['campaignId', '002000000000001'],
       ['message', 'Oktopost Rocks'],
@@ -191,7 +187,7 @@ describe('publishing.messages at the fetch boundary', () => {
       media: '026000000000001',
     });
 
-    expect(form(api.requests[0].body)).toContainEqual(['network', 'TikTok']);
+    expect([...new URLSearchParams(api.requests[0].body)]).toContainEqual(['network', 'TikTok']);
     expect(message.Network).toBe('TikTok');
   });
 
@@ -216,7 +212,7 @@ describe('publishing.messages at the fetch boundary', () => {
     });
 
     expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/message/${columns.Id}` }]);
-    expect(form(api.requests[0].body)).toEqual([
+    expect([...new URLSearchParams(api.requests[0].body)]).toEqual([
       ['media', '026000000000001,026000000000002'],
       ['title', 'Launch video'],
       ['tags[]', 'Launch'],

@@ -55,7 +55,7 @@ const created: User = {
   const fetched: User = {
     ...created,
     HasBrowserExtension: 1,
-    Teams: [{ Id: '0TM000000000001', Name: 'EMEA' }],
+    Teams: [{ Id: '025000000000001', Name: 'EMEA' }],
   };
 
   void fetched;
@@ -111,7 +111,7 @@ const fetched: SocialProfile = {
   NetworkUsername: 'oktopost',
   NativePostsEnabled: 0,
   NetworkAccountId: '1234567',
-  Teams: [{ Id: '0TM000000000001', Name: 'EMEA' }],
+  Teams: [{ Id: '025000000000001', Name: 'EMEA' }],
 };
 
 // A list row has neither NetworkAccountId nor Teams (QueryCredentials.php:34-44)
@@ -144,7 +144,7 @@ const fetched: SocialProfile = {
 // A LinkedIn preset nulls what it does not target and names each place (AudienceTargetingPresetService.php:258-354)
 {
   const preset: TargetingPreset = {
-    Id: '0TP000000000001',
+    Id: '0tp000000000001',
     CredentialId: '003000000000001',
     AccountId: '001000000000001',
     Name: 'EMEA engineers',

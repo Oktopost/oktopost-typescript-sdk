@@ -127,7 +127,7 @@ describe('BaseHttpClient', () => {
     const client = createClient({ fetch });
 
     await client.request('PUT', '/calendar/custom-events', {
-      body: { id: '0CE1', campaignIds: '' },
+      body: { id: '0ce000000000001', campaignIds: '' },
     });
 
     const [, withEmpty] = fetch.mock.calls[0];
@@ -136,7 +136,7 @@ describe('BaseHttpClient', () => {
     expect(decodedEmpty.get('campaignIds')).toBe('');
 
     await client.request('PUT', '/calendar/custom-events', {
-      body: { id: '0CE1', campaignIds: undefined },
+      body: { id: '0ce000000000001', campaignIds: undefined },
     });
 
     const [, withUndefined] = fetch.mock.calls[1];

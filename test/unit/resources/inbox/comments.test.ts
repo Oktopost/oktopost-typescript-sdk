@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { CommentListParams } from '../../../../src/types/inbox.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
+import { id } from '../../../helpers/id.js';
 
 const API = 'https://api.oktopost.com/v2/comments';
 
@@ -11,10 +12,10 @@ function comment(n: number, date: string) {
     ProfileName: 'Jane Doe',
     Date: date,
     CommentText: `Comment ${n}`,
-    CommentId: `0cm${String(n).padStart(12, '0')}`,
-    ActivityId: `act${String(n).padStart(12, '0')}`,
+    CommentId: id('0so', n),
+    ActivityId: id('act', n),
     Network: 'LinkedIn',
-    PostlogId: '006000000000001',
+    PostlogId: '007000000000001',
   };
 }
 
@@ -30,10 +31,10 @@ function reply(n: number, date: string) {
     ProfileName: 'Jane Doe',
     Date: date,
     CommentText: `Reply ${n}`,
-    CommentId: `0tw${String(n).padStart(12, '0')}`,
-    ActivityId: `act${String(n).padStart(12, '0')}`,
+    CommentId: id('0st', n),
+    ActivityId: id('act', n),
     Network: 'Twitter',
-    PostlogId: '006000000000002',
+    PostlogId: '007000000000002',
   };
 }
 
@@ -75,27 +76,27 @@ describe('comments at the fetch boundary', () => {
       { Result: true, Data: [] },
     ]);
 
-    const first = await api.client.inbox.comments.listByPostlog('006000000000002');
-    const second = await api.client.inbox.comments.listByPostlog('006000000000002', {
+    const first = await api.client.inbox.comments.listByPostlog('007000000000002');
+    const second = await api.client.inbox.comments.listByPostlog('007000000000002', {
       beforeDate: firstReplies[0].Date,
       beforeCommentId: firstReplies[0].CommentId,
     });
-    const last = await api.client.inbox.comments.listByPostlog('006000000000002', {
+    const last = await api.client.inbox.comments.listByPostlog('007000000000002', {
       beforeDate: olderReplies[0].Date,
       beforeCommentId: olderReplies[0].CommentId,
     });
 
     expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
-      `GET ${API}/006000000000002`,
-      `GET ${API}/006000000000002?beforeDate=2026-12-02+10%3A00%3A00&beforeCommentId=0tw000000000003`,
-      `GET ${API}/006000000000002?beforeDate=2026-12-01+09%3A00%3A00&beforeCommentId=0tw000000000001`,
+      `GET ${API}/007000000000002`,
+      `GET ${API}/007000000000002?beforeDate=2026-12-02+10%3A00%3A00&beforeCommentId=0st000000000003`,
+      `GET ${API}/007000000000002?beforeDate=2026-12-01+09%3A00%3A00&beforeCommentId=0st000000000001`,
     ]);
     expect([first, second, last]).toEqual([firstReplies, olderReplies, []]);
   });
 
   it('rejects the parameters the API ignores', () => {
     // @ts-expect-error - indexAction never reads postlogId (CommentsController.php:17-31)
-    const byPostlog: CommentListParams = { postlogId: '006000000000001' };
+    const byPostlog: CommentListParams = { postlogId: '007000000000001' };
     // @ts-expect-error - the API applies beforeDate only with beforeActivityId (CommentsLoader.php:35-38)
     const halfCursor: CommentListParams = { beforeDate: '2026-12-02 10:00:00' };
 

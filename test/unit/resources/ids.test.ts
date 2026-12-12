@@ -204,9 +204,9 @@ const ID_IN_PATH: Array<[method: string, call: IdCall, request: string]> = [
     (c, id) =>
       c.inbox.comments.listByPostlog(id, {
         beforeDate: '2026-12-01',
-        beforeCommentId: '0cm000000000001',
+        beforeCommentId: '0so000000000001',
       }),
-    `GET /comments/${SEGMENT}?beforeDate=2026-12-01&beforeCommentId=0cm000000000001`,
+    `GET /comments/${SEGMENT}?beforeDate=2026-12-01&beforeCommentId=0so000000000001`,
   ],
   [
     'inbox.conversationTags.get',
@@ -235,8 +235,8 @@ const ID_IN_PATH: Array<[method: string, call: IdCall, request: string]> = [
   ],
   [
     'inbox.conversations.getTimeline',
-    (c, id) => c.inbox.conversations.getTimeline(id, { last_loaded_id: '0tl000000000001' }),
-    `GET /conversation/${SEGMENT}/timeline?last_loaded_id=0tl000000000001`,
+    (c, id) => c.inbox.conversations.getTimeline(id, { last_loaded_id: 'eat000000000001' }),
+    `GET /conversation/${SEGMENT}/timeline?last_loaded_id=eat000000000001`,
   ],
   [
     'inbox.conversations.assign',
@@ -261,7 +261,7 @@ const ID_IN_PATH: Array<[method: string, call: IdCall, request: string]> = [
   [
     'inbox.conversations.createSalesforceCase',
     (c, id) =>
-      c.inbox.conversations.createSalesforceCase(id, { integration_id: '0in000000000001' }),
+      c.inbox.conversations.createSalesforceCase(id, { integration_id: '014000000000001' }),
     `POST /conversation/${SEGMENT}/create-case`,
   ],
   [
@@ -423,9 +423,9 @@ const NOT_AN_ID: Array<[label: string, value: unknown, problem: string]> = [
   ['NaN', NaN, `NaN: ${ID_RULE}`],
   ['Infinity', Infinity, `Infinity: ${ID_RULE}`],
   ['a boolean', true, `true: ${ID_RULE}`],
-  ['a symbol', Symbol('0PO000000000001'), `a symbol: ${ID_RULE}`],
-  ['an array', ['0PO000000000001'], `an array: ${ID_RULE}`],
-  ['a plain object', { id: '0PO000000000001' }, `an object: ${ID_RULE}`],
+  ['a symbol', Symbol('004000000000001'), `a symbol: ${ID_RULE}`],
+  ['an array', ['004000000000001'], `an array: ${ID_RULE}`],
+  ['a plain object', { id: '004000000000001' }, `an object: ${ID_RULE}`],
   ['a Date', new Date(0), `a Date: ${ID_RULE}`],
   ['a string with a lone surrogate', 'ab\uD800', `"ab\\ud800", ${LONE_SURROGATE}`],
   [

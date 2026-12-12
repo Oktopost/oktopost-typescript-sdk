@@ -41,6 +41,18 @@ describe('a request that got no response', () => {
     });
   });
 
+  it('leaves the code out of the message when the cause has none', async () => {
+    const api = createFakeApi([new TypeError('fetch failed')]);
+
+    const error = await api.client.me().catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostConnectionError);
+    expect(error).toMatchObject({
+      message: 'Request to GET /me got no response: fetch failed',
+      code: undefined,
+    });
+  });
+
   it('resends a POST once the real fetch finds the port closed', async () => {
     const port = await closedPort();
     let refused = 0;
@@ -62,7 +74,7 @@ describe('a request that got no response', () => {
 
     const outcome = client.leads.links
       .replace({
-        integrationId: '0IN000000000001',
+        integrationId: '014000000000001',
         linkedRecordId: '00Q5e00000AbCdE',
         newLinkedRecordId: '00Q5e00000FgHiJ',
       })

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createFakeApi } from '../../../helpers/fake-api.js';
+import { id } from '../../../helpers/id.js';
 
 const API = 'https://api.oktopost.com/v2';
 const ID = '025000000000001';
@@ -10,7 +11,7 @@ const SUCCESS = { Result: true };
 // TeamController::mapOne (TeamController.php:46-54).
 function team(index: number, name: string) {
   return {
-    Id: `025${String(index).padStart(12, '0')}`,
+    Id: id('025', index),
     Created: '2026-01-05 09:00:00',
     Modified: '2026-01-05 09:00:00',
     Name: name,

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 import { BOARD, story, storyRow } from '../../../fixtures/advocacy/rows.js';
 
@@ -53,6 +53,8 @@ describe('advocacy.stories', () => {
       ['_order', 'publishDate,0'],
     ]);
     expect(page).toEqual({ Count: 1, Offset: 0, Total: 1, Items: rows });
+    expectTypeOf(page.Count).toEqualTypeOf<number>();
+    expectTypeOf(page.Offset).toEqualTypeOf<number>();
   });
 
   it('list sends the approval, author, topic, tag, featured and repost filters', async () => {
@@ -65,7 +67,7 @@ describe('advocacy.stories', () => {
       approveStatus: 'pending',
       createdBy: ['00A000000000001', '00A000000000002'],
       topicIds: 'TPC000000000001,TPC000000000002',
-      tagIds: '00E000000000001',
+      tagIds: '0AF000000000001',
       isFeatured: false,
       isRepost: true,
     });
@@ -78,7 +80,7 @@ describe('advocacy.stories', () => {
       ['createdBy[]', '00A000000000001'],
       ['createdBy[]', '00A000000000002'],
       ['topicIds', 'TPC000000000001,TPC000000000002'],
-      ['tagIds', '00E000000000001'],
+      ['tagIds', '0AF000000000001'],
       ['isFeatured', 'false'],
       ['isRepost', 'true'],
     ]);
@@ -182,7 +184,7 @@ describe('advocacy.stories', () => {
     const updated = {
       ...story,
       ModifiedBy: '00A000000000001',
-      Tags: [{ Id: '00E000000000003', Tag: 'Launch' }],
+      Tags: [{ Id: '0AF000000000003', Tag: 'Launch' }],
     };
     const api = createFakeApi([{ Result: true, Item: updated }]);
 

@@ -220,6 +220,158 @@ describe('calendar.get', () => {
     expect(result).toEqual(nothing);
   });
 
+  it('resolves to every collection as the API fills it: maps by id, and lists of sends and events', async () => {
+    // Loader::load (library/Oktopost/Calendar/DAO/Collection/Loader.php:397-437) fills the maps with
+    // the columns of Fields/*.php. A post has the account's time with StartDateTimeUTC beside it
+    // (PostsMediatorDAO.php:223-224), an image its thumbnail (Loader.php:368-391), and CustomEvents
+    // keeps the fields an event has empty (CalendarFacadeDAO.php:64-67).
+    const collections = {
+      Posts: {
+        '004000000000001': {
+          Id: '004000000000001',
+          StartDateTime: '2026-12-08 12:00:00',
+          Source: 'API',
+          Status: 'complete',
+          MessageId: '005000000000001',
+          CampaignId: '002000000000001',
+          ContentSource: '',
+          Network: 'LinkedIn',
+          TotalCount: 1,
+          Clicks: 4,
+          Converts: 0,
+          ApproveStatus: 'approved',
+          ShareAsInstagramStory: null,
+          StartDateTimeUTC: '2026-12-08 10:00:00',
+          CredentialIds: ['003000000000001'],
+          MessageIds: ['005000000000001'],
+          FirstCommentId: 'fct000000000001',
+        },
+      },
+      Messages: {
+        '005000000000001': {
+          Id: '005000000000001',
+          Status: 'default',
+          Network: 'LinkedIn',
+          CampaignId: '002000000000001',
+          CreatedBy: '00A000000000001',
+          Subject: '',
+          ImageUrl: '',
+          Description: '',
+          LinkTitle: '',
+          LinkUrl: '',
+          Url: '',
+          Clicks: 4,
+          Converts: 0,
+          IsBoardMessage: 0,
+          Message: 'Our new report is out',
+          Type: 'image',
+          AltTexts: ['The cover of the report'],
+          VideoPreview: null,
+          MessageLength: 21,
+          MediaIds: ['026000000000001'],
+        },
+      },
+      FirstComments: {
+        fct000000000001: {
+          Id: 'fct000000000001',
+          Enabled: 1,
+          Network: 'LinkedIn',
+          Status: 'complete',
+          ScheduledAt: '2026-12-08 10:00:00',
+          Text: 'Read the full report',
+          CampaignId: null,
+          LinkTitle: null,
+          LinkUrl: null,
+          ImageUrl: null,
+          MediaIds: [],
+        },
+      },
+      Media: {
+        '026000000000001': {
+          Id: '026000000000001',
+          Status: 'valid',
+          Resource: 'https://media.example.com/report.png',
+          Name: 'report.png',
+          VideoPreview: null,
+          Description: '',
+          Type: 'Image',
+          StorageId: 'UMD000000000001',
+          Thumbnail: 'https://media.example.com/report-thumbnail.png',
+        },
+      },
+      Campaigns: {
+        '002000000000001': {
+          Id: '002000000000001',
+          Name: 'Product launch',
+          Status: 'active',
+          Color: '#3492bf',
+        },
+      },
+      Credentials: {
+        '003000000000001': {
+          Id: '003000000000001',
+          Name: 'Oktopost',
+          DisplayName: 'Oktopost',
+          Status: 'valid',
+          Network: 'LinkedIn',
+          ExpiresOn: '3999-12-31 23:59:59',
+          ImageLink: 'https://media.example.com/logo.png',
+          IsHidden: 0,
+          BoardOnly: 0,
+          NetworkAccountId: '2414183',
+          NetworkUsername: 'oktopost',
+          ParentCredentialId: '',
+        },
+      },
+      Postlogs: [
+        {
+          Id: '007000000000001',
+          CredentialId: '003000000000001',
+          PostId: '004000000000001',
+          MessageId: '005000000000001',
+          Status: 'success',
+          RemoteUrl: 'https://www.linkedin.com/feed/update/urn:li:share:7200000000000000001',
+          PublishedDate: '2026-12-08 10:00:04',
+        },
+      ],
+      CommentLogs: [
+        {
+          Id: 'fcl000000000001',
+          CommentId: 'fct000000000001',
+          PostId: '004000000000001',
+          PostlogId: '007000000000001',
+          CredentialId: '003000000000001',
+          Network: 'LinkedIn',
+          Status: 'success',
+          RemoteId: 'urn:li:comment:(urn:li:activity:7200000000000000001,7200000000000000002)',
+          PublishedDate: '2026-12-08 10:00:09',
+        },
+      ],
+      CustomEvents: [
+        {
+          ID: '0ce000000000001',
+          Title: 'Office closed',
+          Description: '',
+          Color: '#e74c3c',
+          StartDateTime: '2026-12-25 00:00:00',
+          EndDateTime: '2026-12-25 23:59:59',
+          Campaigns: [],
+        },
+      ],
+    };
+    const api = createFakeApi([{ Result: true, ...collections }]);
+
+    const calendar = await api.client.publishing.calendar.get({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+    });
+
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/calendar`, body: 'fromDate=2026-12-01&toDate=2026-12-31' },
+    ]);
+    expect(calendar).toStrictEqual(collections);
+  });
+
   it('sends the filters as the JSON text the docs example posts', async () => {
     const api = createFakeApi([{ Result: true, ...nothing }]);
 

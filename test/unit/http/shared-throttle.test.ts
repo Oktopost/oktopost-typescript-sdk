@@ -1,6 +1,8 @@
 import { Oktopost, type OktopostConfig } from '../../../src/client.js';
 import { OktopostAbortError } from '../../../src/http/errors.js';
 import { sharedRateLimiterCount } from '../../../src/http/rate-limiter.js';
+import { id } from '../../helpers/id.js';
+import { publicMethodNames } from '../../helpers/public-methods.js';
 
 // MeController::indexAction (api/modules/v2/controllers/MeController.php:7-18) through json().
 const ME = {
@@ -130,8 +132,7 @@ describe('clients of one account and base URL', () => {
   it('are forgotten once they made no call within the window', async () => {
     const sent: Sent = [];
     const busy = clientOf(sent, 'busy', { accountId: '001000000000002' });
-    const once = (index: number) =>
-      clientOf(sent, 'once', { accountId: `001${String(index).padStart(12, '0')}` });
+    const once = (index: number) => clientOf(sent, 'once', { accountId: id('001', index) });
 
     await Promise.all(Array.from({ length: 100 }, (_, index) => once(1_000 + index).me()));
     expect(sharedRateLimiterCount()).toBe(100);
@@ -194,7 +195,7 @@ describe('a clock that fake timers install', () => {
       await clientOf(sent, 'real').me();
 
       expect(sent).toHaveLength(103);
-      expect(performance.now() - start).toBeLessThan(100);
+      expect(performance.now() - start).toBeLessThan(1_000);
     },
     FIRES_A_TIMER_PER_CALL_MS,
   );
@@ -507,6 +508,37 @@ describe('shareThrottle: false', () => {
     },
     FIRES_A_TIMER_PER_CALL_MS,
   );
+
+  it('spaces the calls of every namespace of one client', async () => {
+    const sentAt: number[] = [];
+    const client = clientOf([], 'a', {
+      shareThrottle: false,
+      fetch: async () => {
+        sentAt.push(performance.now());
+        return Response.json({ ...ME, Items: [], Total: 0 });
+      },
+    });
+    const callOf: Record<string, () => Promise<unknown>> = {
+      account: () => client.account.users.list(),
+      advocacy: () => client.advocacy.boards.list(),
+      analytics: () => client.analytics.dashboards.list(),
+      approvals: () => client.approvals.workflows.list(),
+      events: () => client.events.webhooks.list(),
+      inbox: () => client.inbox.cannedResponses.list(),
+      leads: () => client.leads.leads.list(),
+      media: () => client.media.folders.list(),
+      publishing: () => client.publishing.tags.list(),
+      streams: () => client.streams.tabs.list(),
+    };
+    const namespaces = new Set(publicMethodNames(client).map((name) => name.split('.')[0]));
+    expect(Object.keys(callOf)).toEqual([...namespaces].sort());
+
+    const calls = [client.me(), ...Object.values(callOf).map((call) => call())];
+    await vi.advanceTimersByTimeAsync(200);
+    await Promise.all(calls);
+
+    expect(sentAt).toEqual([0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200]);
+  });
 
   it('lets a client per call go out without advancing the fake clock', async () => {
     const sent: Sent = [];

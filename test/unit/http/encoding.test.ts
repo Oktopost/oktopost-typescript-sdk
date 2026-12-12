@@ -122,7 +122,7 @@ describe('bracket-notation encoding', () => {
     const { client, fetch } = createClientWithFetch();
     const events = new CalendarCustomEventsResource(client);
 
-    await events.update({ id: '0CE1', campaignIds: ['x1', 'x2'] });
+    await events.update({ id: '0ce000000000001', campaignIds: ['x1', 'x2'] });
 
     const body = requestBody(fetch);
     expect(body.getAll('campaignIds[]')).toEqual(['x1', 'x2']);
@@ -157,7 +157,7 @@ describe('a value the encoder cannot send', () => {
 
     const sent = posts.create({
       messageId: '005000000000001',
-      credentialIds: '00C000000000001',
+      credentialIds: '003000000000001',
       startDateTime: new Date('2026-12-08T10:00:00Z') as unknown as number,
     });
 
@@ -273,9 +273,10 @@ describe('a value the encoder cannot send', () => {
         toDate: '2026-12-31',
         filters: { campaigns: ['002000000000001', NaN as never] },
       }),
-    ).rejects.toThrow(
-      'Cannot send params.filters.campaigns[1] of POST /calendar, which is NaN: pass a finite number',
-    );
+    ).rejects.toMatchObject({
+      message:
+        'Cannot send params.filters.campaigns[1] of POST /calendar, which is NaN: pass a finite number',
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -284,14 +285,46 @@ describe('a value the encoder cannot send', () => {
     const integrations = new IntegrationsResource(client);
 
     await expect(
-      integrations.executeAction('0IN000000000001', 'lead.create', {
+      integrations.executeAction('014000000000001', 'lead.create', {
         data: { tags: new Set(['customer']) },
       }),
-    ).rejects.toThrow(
-      `Cannot send payload.data.tags of POST /integration-action, which is an instance of Set: ${sendable}`,
-    );
+    ).rejects.toMatchObject({
+      message: `Cannot send payload.data.tags of POST /integration-action, which is an instance of Set: ${sendable}`,
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['a function', () => '002000000000001'],
+    ['a symbol', Symbol('002000000000001')],
+  ])(
+    'rejects %s in the calendar filters and in an integration action payload, which JSON would send as null or leave out',
+    async (kind, value) => {
+      const { client, fetch } = createClientWithFetch();
+      const calendar = new CalendarResource(client);
+      const integrations = new IntegrationsResource(client);
+
+      await expect(
+        calendar.get({
+          fromDate: '2026-12-01',
+          toDate: '2026-12-31',
+          filters: { campaigns: [value as never] },
+        }),
+      ).rejects.toMatchObject({
+        name: 'OktopostError',
+        message: `Cannot send params.filters.campaigns[0] of POST /calendar, which is ${kind}: ${sendable}`,
+      });
+      await expect(
+        integrations.executeAction('014000000000001', 'lead.create', {
+          data: { campaign: value },
+        }),
+      ).rejects.toMatchObject({
+        name: 'OktopostError',
+        message: `Cannot send payload.data.campaign of POST /integration-action, which is ${kind}: ${sendable}`,
+      });
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects a parameters object that is not a plain object', async () => {
     const { client, fetch } = createClientWithFetch();
@@ -333,7 +366,7 @@ describe('a string with a lone surrogate', () => {
     const advocates = new AdvocatesResource(client);
 
     const sent = advocates.list({
-      boardId: '0BD000000000001',
+      boardId: 'BRD000000000001',
       customFields: { '0CF000000000001': ['0CO000000000001', '\udc00'] },
     });
 
@@ -365,7 +398,7 @@ describe('a string with a lone surrogate', () => {
 
     await expect(
       advocates.bulkUpdate({
-        boardId: '0BD000000000001',
+        boardId: 'BRD000000000001',
         users: [{ userId: '00A000000000001', customFields: { '0CF000000000001': 'Sales\ud83c' } }],
       }),
     ).rejects.toThrow(
@@ -373,7 +406,7 @@ describe('a string with a lone surrogate', () => {
     );
     await expect(
       advocates.update('00A000000000001', {
-        boardId: '0BD000000000001',
+        boardId: 'BRD000000000001',
         customFields: { '0CF\ud800': '0CO000000000001' },
       }),
     ).rejects.toThrow(
@@ -392,9 +425,9 @@ describe('a string with a lone surrogate', () => {
         toDate: '2026-12-31',
         filters: { campaigns: ['002000000000001', '002\ud800'] },
       }),
-    ).rejects.toThrow(
-      `Cannot send params.filters.campaigns[1] of POST /calendar, which is "002\\ud800", ${malformed}`,
-    );
+    ).rejects.toMatchObject({
+      message: `Cannot send params.filters.campaigns[1] of POST /calendar, which is "002\\ud800", ${malformed}`,
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -403,12 +436,12 @@ describe('a string with a lone surrogate', () => {
     const integrations = new IntegrationsResource(client);
 
     await expect(
-      integrations.executeAction('0IN000000000001', 'lead.create', {
+      integrations.executeAction('014000000000001', 'lead.create', {
         data: { 'Last\udc00': 'Lovelace' },
       }),
-    ).rejects.toThrow(
-      `Cannot send a key of payload.data of POST /integration-action, which is "Last\\udc00", ${malformed}`,
-    );
+    ).rejects.toMatchObject({
+      message: `Cannot send a key of payload.data of POST /integration-action, which is "Last\\udc00", ${malformed}`,
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 

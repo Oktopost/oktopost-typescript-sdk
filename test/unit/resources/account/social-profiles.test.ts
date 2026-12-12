@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Oktopost } from '../../../../src/client.js';
+import { targetingPreset } from '../../../fixtures/account/rows.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
@@ -26,26 +27,6 @@ const credential = {
   ...row,
   NetworkAccountId: '2414183',
   Teams: [{ Id: '025000000000001', Name: 'EMEA' }],
-};
-
-// CredentialTargetingPresetController::toArray (CredentialTargetingPresetController.php:16-35) of a
-// LinkedIn preset, which nulls what it does not target (AudienceTargetingPresetService.php:258-354).
-const preset = {
-  Id: '0TP000000000001',
-  CredentialId: ID,
-  AccountId: '001000000000001',
-  Name: 'EMEA engineers',
-  Gender: null,
-  MinAge: 0,
-  MaxAge: 0,
-  Interests: null,
-  Education: 0,
-  CompanySize: null,
-  Industry: ['4'],
-  Function: ['8'],
-  Seniority: null,
-  Geography: [{ value: 'urn:li:geo:100506914', name: 'Europe' }],
-  Language: null,
 };
 
 describe('account.socialProfiles at the fetch boundary', () => {
@@ -148,7 +129,7 @@ describe('account.socialProfiles at the fetch boundary', () => {
     'listTargetingPresets with %s sends GET /credential/:id/targeting-presets and resolves to the page',
     async (_, call, query) => {
       // CredentialTargetingPresetController.php:38-68.
-      const api = createFakeApi([{ Result: true, Items: [preset], Total: 1 }]);
+      const api = createFakeApi([{ Result: true, Items: [targetingPreset(1)], Total: 1 }]);
 
       const page = await call(api.client);
 
@@ -159,7 +140,7 @@ describe('account.socialProfiles at the fetch boundary', () => {
           body: undefined,
         },
       ]);
-      expect(page).toStrictEqual({ Items: [preset], Total: 1 });
+      expect(page).toStrictEqual({ Items: [targetingPreset(1)], Total: 1 });
     },
   );
 });

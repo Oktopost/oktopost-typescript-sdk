@@ -1,6 +1,5 @@
 // The rows the inbox lists answer with, as the Oktopost-App origin/master code builds them.
-
-export const id = (prefix: string, index: number) => `${prefix}${String(index).padStart(12, '0')}`;
+import { id } from '../../helpers/id.js';
 
 const author = { Id: '00A000000000001', Name: 'Ann Lee', Email: 'ann@example.com' };
 
@@ -29,7 +28,7 @@ export function cannedResponse(index: number) {
 function profile(remoteId: string, type: string, name: string, username: string) {
   // engagement/src/Engagement/Profile.php:29-44.
   return {
-    Id: `spr${remoteId.slice(-12)}`,
+    Id: `0sp${remoteId.slice(-12)}`,
     Created: '2026-01-05 12:00:00',
     Modified: '2026-12-07 10:00:00',
     Network: 'Twitter',
@@ -75,8 +74,8 @@ export function conversation(index: number) {
       Created: '2026-12-07 10:00:05',
       Modified: '2026-12-07 10:00:05',
       ItemId: itemId,
-      MyProfileId: 'spr000000000001',
-      RemoteUserProfileId: 'spr000000000002',
+      MyProfileId: '0sp000000000001',
+      RemoteUserProfileId: '0sp000000000002',
       MyProfile: profile('1000000000000000001', 'page', 'Oktopost', 'oktopost'),
       RemoteUserProfile: profile('1000000000000000002', 'person', 'Jane Doe', 'janedoe'),
       Content: {

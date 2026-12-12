@@ -407,12 +407,12 @@ describe('a per-call timeout', () => {
     const client = clientWith(fetch, { onRequest });
 
     const error = await client.publishing.tags
-      .delete('00T000000000001', { timeout: timeout as number })
+      .delete('0AF000000000001', { timeout: timeout as number })
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(OktopostConfigError);
     expect(error).toMatchObject({
-      message: `timeout of DELETE /tag/00T000000000001 must be a number of milliseconds from 1 to 2147483647, got ${shown}`,
+      message: `timeout of DELETE /tag/0AF000000000001 must be a number of milliseconds from 1 to 2147483647, got ${shown}`,
     });
     expect(fetch).not.toHaveBeenCalled();
     expect(onRequest).not.toHaveBeenCalled();

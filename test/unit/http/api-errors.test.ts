@@ -46,7 +46,7 @@ describe('an error answer keeps what the server said', () => {
     const error = await failure(
       api.client.publishing.posts.create({
         messageId: '005000000000001',
-        credentialIds: '00C000000000001',
+        credentialIds: '003000000000001',
       }),
     );
 
@@ -96,7 +96,7 @@ describe('an error answer keeps what the server said', () => {
 
     const error = await failure(
       api.client.leads.links.replace({
-        integrationId: '0IN000000000001',
+        integrationId: '014000000000001',
         linkedRecordId: '00Q5e00000AbCdE',
         newLinkedRecordId: '00Q5e00000FgHiJ',
       }),
@@ -119,7 +119,7 @@ describe('an error answer keeps what the server said', () => {
       new Response(JSON.stringify({ Result: false, Errors: [] }), { status: 404 }),
     ]);
 
-    const error = await failure(api.client.publishing.tags.get('00T000000000001'));
+    const error = await failure(api.client.publishing.tags.get('0AF000000000001'));
 
     expect(error).toBeInstanceOf(OktopostNotFoundError);
     expect(error).toMatchObject({
@@ -137,7 +137,7 @@ describe('an error answer keeps what the server said', () => {
     const body = {
       Result: false,
       Errors: {
-        SocialListening: { NotFound: 'Pipeline with ID 0SL000000000001 not found' },
+        SocialListening: { NotFound: 'Pipeline with ID sl1000000000001 not found' },
         API: { Error: 'The page you are looking for was not found' },
       },
       Codes: { SocialListening: { NotFound: -1 }, API: { Error: -1 } },
@@ -145,14 +145,14 @@ describe('an error answer keeps what the server said', () => {
     const api = createFakeApi([apiResponse(404, body)]);
 
     const error = await failure(
-      api.client.getHttpClient().get('/social-listening-pipeline/0SL000000000001'),
+      api.client.getHttpClient().get('/social-listening-pipeline/sl1000000000001'),
     );
 
     expect(error).toBeInstanceOf(OktopostNotFoundError);
     expect(error).toMatchObject({
-      message: 'Pipeline with ID 0SL000000000001 not found',
+      message: 'Pipeline with ID sl1000000000001 not found',
       messages: [
-        'Pipeline with ID 0SL000000000001 not found',
+        'Pipeline with ID sl1000000000001 not found',
         'The page you are looking for was not found',
       ],
     });
@@ -165,7 +165,7 @@ describe('an error answer keeps what the server said', () => {
     const api = createFakeApi([apiResponse(400, body)]);
 
     const error = await failure(
-      api.client.inbox.conversations.reply('0CV000000000001', { message: 'Thanks!' }),
+      api.client.inbox.conversations.reply('eit000000000001', { message: 'Thanks!' }),
     );
 
     expect(error).toBeInstanceOf(OktopostApiError);
@@ -186,7 +186,7 @@ describe('an error answer keeps what the server said', () => {
     const body = { Result: false, Errors: ['Please try again later'] };
     const api = createFakeApi([apiResponse(400, body)]);
 
-    const error = await failure(api.client.getHttpClient().get('/video-validate/00M000000000001'));
+    const error = await failure(api.client.getHttpClient().get('/video-validate/026000000000001'));
 
     expect(error).toBeInstanceOf(OktopostApiError);
     expect(error).toMatchObject({
@@ -273,6 +273,21 @@ describe('an error answer keeps what the server said', () => {
       codes: undefined,
       messages: [],
       requestId: TRACE_ID,
+    });
+  });
+
+  it('a JSON error the API did not write, such as a gateway sends, is named by its status', async () => {
+    const api = createFakeApi([
+      new Response(JSON.stringify({ message: 'Service Unavailable' }), { status: 503 }),
+    ]);
+
+    const error = await failure(api.client.me());
+
+    expect(error).toBeInstanceOf(OktopostApiError);
+    expect(error).toMatchObject({
+      statusCode: 503,
+      message: 'Request failed with status 503',
+      messages: [],
     });
   });
 

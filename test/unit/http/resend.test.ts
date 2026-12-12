@@ -62,7 +62,7 @@ const writes: Array<[string, (client: Oktopost) => Promise<unknown>]> = [
     (client) =>
       client.publishing.posts.create({
         messageId: '005000000000001',
-        credentialIds: '00C000000000001',
+        credentialIds: '003000000000001',
       }),
   ],
   [
@@ -70,7 +70,7 @@ const writes: Array<[string, (client: Oktopost) => Promise<unknown>]> = [
     (client) =>
       client.publishing.calendar.customEvents.update({ id: '0ce000000000001', title: 'Launch' }),
   ],
-  ['DELETE', (client) => client.publishing.tags.delete('00T000000000001')],
+  ['DELETE', (client) => client.publishing.tags.delete('0AF000000000001')],
 ];
 
 describe('resending a request', () => {
@@ -100,7 +100,7 @@ describe('resending a request', () => {
     });
 
     await expect(
-      settled(api.client.publishing.tags.delete('00T000000000001')),
+      settled(api.client.publishing.tags.delete('0AF000000000001')),
     ).resolves.toBeUndefined();
     expect(api.requests.map((request) => request.method)).toEqual(['DELETE', 'DELETE']);
   });
@@ -124,7 +124,7 @@ describe('resending a request', () => {
 
     const result = await settled(
       api.client.leads.links.replace({
-        integrationId: '0IN000000000001',
+        integrationId: '014000000000001',
         linkedRecordId: '00Q5e00000AbCdE',
         newLinkedRecordId: '00Q5e00000FgHiJ',
       }),
@@ -139,7 +139,7 @@ describe('resending a request', () => {
       maxRetries: 2,
     });
 
-    const error = await settled(api.client.publishing.tags.delete('00T000000000001'));
+    const error = await settled(api.client.publishing.tags.delete('0AF000000000001'));
 
     expect(error).toMatchObject({ name: 'OktopostConnectionError', code: 'UND_ERR_SOCKET' });
     expect(api.requests).toHaveLength(1);
@@ -148,7 +148,7 @@ describe('resending a request', () => {
   it('resends a write after a 429 with Retry-After, without the 5xx option', async () => {
     const api = createFakeApi([accountBlocked('2'), { Result: true }], { maxRetries: 1 });
 
-    const call = api.client.publishing.tags.delete('00T000000000001');
+    const call = api.client.publishing.tags.delete('0AF000000000001');
     await vi.advanceTimersByTimeAsync(1_999);
     expect(api.requests).toHaveLength(1);
 
@@ -156,10 +156,35 @@ describe('resending a request', () => {
     expect(api.requests).toHaveLength(2);
   });
 
+  it('resends a write at once after a 429 with Retry-After: 0', async () => {
+    const api = createFakeApi([accountBlocked('0'), { Result: true }], { maxRetries: 1 });
+
+    await expect(
+      settled(api.client.publishing.tags.delete('0AF000000000001')),
+    ).resolves.toBeUndefined();
+    expect(api.requests.map((request) => request.method)).toEqual(['DELETE', 'DELETE']);
+  });
+
+  it('gives up a write the API keeps answering with a 429, once it was resent maxRetries times', async () => {
+    const attempts: number[] = [];
+    const blocked = Array.from({ length: 10 }, () => accountBlocked('1'));
+    const api = createFakeApi(blocked, {
+      maxRetries: 3,
+      onRequest: ({ attempt }) => attempts.push(attempt),
+    });
+
+    const error = await settled(api.client.publishing.tags.delete('0AF000000000001'));
+
+    expect(error).toBeInstanceOf(OktopostRateLimitError);
+    expect(error).toMatchObject({ statusCode: 429, retryAfter: 1, requestId: TRACE_ID });
+    expect(api.requests.map((request) => request.method)).toEqual(Array(4).fill('DELETE'));
+    expect(attempts).toEqual([1, 2, 3, 4]);
+  });
+
   it('resends a write after a 400 carrying the plan limit, once its Retry-After has passed', async () => {
     const api = createFakeApi([planLimit('2'), { Result: true }], { maxRetries: 1 });
 
-    const call = api.client.publishing.tags.delete('00T000000000001');
+    const call = api.client.publishing.tags.delete('0AF000000000001');
     await vi.advanceTimersByTimeAsync(1_999);
     expect(api.requests).toHaveLength(1);
 
@@ -184,7 +209,7 @@ describe('resending a request', () => {
   it('throws the plan limit at once when its Retry-After exceeds maxRateLimitWaitMs', async () => {
     const api = createFakeApi([planLimit('61'), { Result: true }], { maxRetries: 1 });
 
-    const error = await settled(api.client.publishing.tags.delete('00T000000000001'));
+    const error = await settled(api.client.publishing.tags.delete('0AF000000000001'));
 
     expect(error).toBeInstanceOf(OktopostRateLimitError);
     expect(error).toMatchObject({ statusCode: 400, limit: 'plan', retryAfter: 61 });
@@ -197,7 +222,7 @@ describe('resending a request', () => {
       maxRateLimitWaitMs: Infinity,
     });
 
-    const error = await settled(api.client.publishing.tags.delete('00T000000000001'));
+    const error = await settled(api.client.publishing.tags.delete('0AF000000000001'));
 
     expect(error).toBeInstanceOf(OktopostRateLimitError);
     expect(error).toMatchObject({ retryAfter: 2_147_484 });

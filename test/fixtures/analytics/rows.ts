@@ -1,6 +1,5 @@
 // The rows the analytics lists answer with, as the Oktopost-App origin/master code builds them.
-
-export const id = (prefix: string, index: number) => `${prefix}${String(index).padStart(12, '0')}`;
+import { id } from '../../helpers/id.js';
 
 /**
  * A row of GET /click: the columns QueryClicks selects (QueryClicks.php:61-91), with Picture cast to
@@ -44,7 +43,7 @@ export function click(index: number) {
  */
 export function dashboardListItem(index: number) {
   return {
-    Id: id('0DB', index),
+    Id: id('dsh', index),
     Name: `Weekly ${index}`,
     Description: 'Weekly numbers',
     Visibility: 'shared',

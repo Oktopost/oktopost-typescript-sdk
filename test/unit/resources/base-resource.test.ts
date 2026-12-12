@@ -72,15 +72,19 @@ describe('listAll paging at the fetch boundary', () => {
     `https://api.oktopost.com/v2/campaign?_page=${page}&_count=100`;
 
   it('stops at an empty page even when Total says there are more', async () => {
+    // LeadController.php:176-185 leaves out a lead it cannot load, so Total can count more.
     const api = createFakeApi([
-      { Result: true, Items: [{ Id: 'cmp1' }, { Id: 'cmp2' }], Total: 250 },
+      { Result: true, Items: rows(2), Total: 250 },
       { Result: true, Items: [], Total: 250 },
     ]);
 
-    const items = await Array.fromAsync(api.client.publishing.campaigns.listAll());
+    const items = await Array.fromAsync(api.client.leads.leads.listAll());
 
-    expect(items).toEqual([{ Id: 'cmp1' }, { Id: 'cmp2' }]);
-    expect(api.requests.map((r) => r.url)).toEqual([campaignUrl(0), campaignUrl(1)]);
+    expect(items).toEqual(rows(2));
+    expect(api.requests.map((r) => r.url)).toEqual([
+      `${API}/lead?_page=0&_count=100`,
+      `${API}/lead?_page=1&_count=100`,
+    ]);
   });
 
   it('throws an OktopostError naming the request when a page has no Items', async () => {
@@ -157,9 +161,12 @@ describe('listAll stops by the items received', () => {
     expect(api.requests).toHaveLength(1);
   });
 
-  it('stops after the page that brings the items received to Total, without asking for another', async () => {
+  it.each([
+    ['Total', 101],
+    ['the Total of the latest page, which fell while it read', 102],
+  ])('stops after the page that brings the items received to %s', async (_case, firstTotal) => {
     const api = createFakeApi([
-      { Result: true, Items: rows(100), Total: 101 },
+      { Result: true, Items: rows(100), Total: firstTotal },
       { Result: true, Items: rows(1, 100), Total: 101 },
     ]);
     const resource = new TestResource(api.client.getHttpClient());

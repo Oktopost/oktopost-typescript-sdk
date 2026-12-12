@@ -143,7 +143,7 @@ import type {
 // Advocates: one key, a board custom field id among them (AdvocatesQueryParser.php:152-158, AdvocatesQueryDAO.php:34-41,512-517)
 {
   const order: AdvocateListParams = { _order: 'lastseen,0' };
-  const byField: AdvocateListParams = { boardId: '0BD000000000001', _order: '0CF000000000001,1' };
+  const byField: AdvocateListParams = { boardId: 'BRD000000000001', _order: '0CF000000000001,1' };
   // @ts-expect-error - one key only
   const twoKeys: AdvocateListParams = { _order: 'name,1|email,1' };
 

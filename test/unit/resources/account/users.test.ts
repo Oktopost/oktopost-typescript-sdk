@@ -1,15 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { createFakeApi } from '../../../helpers/fake-api.js';
+import { userRow } from '../../../fixtures/account/rows.js';
+import { createFakeApi, form } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
 const ID = '00A000000000002';
 
 // JsonResponse::success() (library/Oktopost/Web/JsonResponse.php:200-203).
 const SUCCESS = { Result: true };
-
-function form(body: string | undefined): Record<string, string> {
-  return Object.fromEntries(new URLSearchParams(body));
-}
 
 // UserController.php:139 answers with getData($user): User::getData (User.php:194-218,
 // 1120-1130) with Timezone and Language (UserController.php:69-78).
@@ -41,24 +38,6 @@ const createdUser = {
   Language: 'en',
 };
 
-// QueryUsers.php:21-30 selects these columns for a list row; Role is a built-in role's id or a
-// custom role's name.
-function listRow(index: number) {
-  return {
-    Id: `00A${String(index).padStart(12, '0')}`,
-    Name: `User ${index}`,
-    Email: `user${index}@example.com`,
-    LastLogin: '2026-12-01 09:00:00',
-    Timezone: 'UTC',
-    Language: 'en',
-    Role: 'publisher',
-  };
-}
-
-function page(items: object[], total: number) {
-  return { Result: true, Items: items, Total: total };
-}
-
 describe('account.users at the fetch boundary', () => {
   it('get sends GET /user/:id and resolves to the User with their teams', async () => {
     // UserController.php:86-103 adds the teams the API user sees (OktoRestController.php:334-353).
@@ -87,8 +66,8 @@ describe('account.users at the fetch boundary', () => {
     ],
   ])('list with %s sends its query and resolves to the page', async (_, params, path) => {
     // UserController.php:105-108 answers JsonResponse::query().
-    const rows = [listRow(1), listRow(2)];
-    const api = createFakeApi([page(rows, 2)]);
+    const rows = [userRow(1), userRow(2)];
+    const api = createFakeApi([{ Result: true, Items: rows, Total: 2 }]);
 
     const result = await api.client.account.users.list(params);
 
@@ -169,46 +148,4 @@ describe('account.users at the fetch boundary', () => {
     ]);
     expect(result).toBeUndefined();
   });
-});
-
-describe('account.users.listAll', () => {
-  const rows = Array.from({ length: 102 }, (_, index) => listRow(index));
-
-  it.each([
-    {
-      stop: 'once it has Total items',
-      replies: [page(rows.slice(0, 100), 101), page(rows.slice(100, 101), 101)],
-      yielded: rows.slice(0, 101),
-      pages: 2,
-    },
-    {
-      stop: 'once it has the Total of the latest page, which fell while it read',
-      replies: [page(rows.slice(0, 100), 102), page(rows.slice(100, 101), 101)],
-      yielded: rows.slice(0, 101),
-      pages: 2,
-    },
-    {
-      stop: 'after one page when that page holds Total',
-      replies: [page(rows.slice(0, 100), 100)],
-      yielded: rows.slice(0, 100),
-      pages: 1,
-    },
-  ])(
-    'reads pages of 100 with the caller filters and stops $stop',
-    async ({ replies, yielded, pages }) => {
-      const api = createFakeApi(replies);
-
-      const items = await Array.fromAsync(
-        api.client.account.users.listAll({ q: 'okto', _order: 'name,1' }),
-      );
-
-      expect(items).toStrictEqual(yielded);
-      expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual(
-        Array.from(
-          { length: pages },
-          (_, index) => `GET ${API}/user?q=okto&_order=name%2C1&_page=${index}&_count=100`,
-        ),
-      );
-    },
-  );
 });
