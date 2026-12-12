@@ -1,13 +1,16 @@
 import type {
   CampaignStatus,
+  Flag,
   MediaType,
   Network,
   PaginationParams,
   PostSource,
   PostStatus,
+  SocialNetwork,
   SortOrder,
   UploadStatus,
 } from './common.js';
+import type { PostAnalyticsStats } from './analytics.js';
 
 export interface Campaign {
   Id: string;
@@ -55,6 +58,7 @@ export interface Campaign {
    * all teams gets only the teams they are in.
    */
   Teams?: Array<{ Id: string; Name: string }>;
+  /** Only from `get()` with `withTags`. */
   Tags?: string[];
 }
 
@@ -124,6 +128,7 @@ export interface CampaignListItem {
   PendingAppPosts?: number;
   /** Present on every item of a page in which some campaign has pending posts, and only then. */
   PendingBoardPosts?: number;
+  /** Only with `withTags`. */
   Tags?: string[];
 }
 
@@ -139,9 +144,9 @@ export type CampaignOrder = SortOrder<
 
 export interface CampaignListParams extends Omit<PaginationParams, '_count' | '_order'> {
   /** 1 to 200; defaults to 15. */
-  _count?: number;
-  _order?: CampaignOrder;
-  q?: string;
+  _count?: number | undefined;
+  _order?: CampaignOrder | undefined;
+  q?: string | undefined;
   /**
    * One status, or several separated by commas without spaces, such as `archived,paused`. Without
    * it the API lists every status but `archived`.
@@ -150,32 +155,34 @@ export interface CampaignListParams extends Omit<PaginationParams, '_count' | '_
     | CampaignStatus
     | `${CampaignStatus},${CampaignStatus}`
     | `${CampaignStatus},${CampaignStatus},${CampaignStatus}`
-    | `${CampaignStatus},${CampaignStatus},${CampaignStatus},${CampaignStatus}`;
-  withTags?: 0 | 1;
+    | `${CampaignStatus},${CampaignStatus},${CampaignStatus},${CampaignStatus}`
+    | undefined;
+  withTags?: Flag | undefined;
 }
 
 export interface CampaignGetParams {
-  withTags?: 0 | 1;
+  withTags?: Flag | undefined;
 }
 
 export interface CreateCampaignParams {
   name: string;
-  url?: string;
+  url?: string | undefined;
   /** Tag ids separated by commas. An unknown id is left out without an error. */
-  tagIds?: string;
+  tagIds?: string | undefined;
 }
 
+/** `''` leaves `name` or `url` as it was. */
 export interface UpdateCampaignParams {
-  name?: string;
-  url?: string;
+  name?: string | undefined;
+  url?: string | undefined;
   /**
    * `archived` also deletes the campaign's posts that were not sent, drafts included. `active`
    * resumes a paused campaign and makes an archived one `complete`; on a completed campaign it is a
    * 500, and so is `paused` on an archived one.
    */
-  status?: 'active' | 'paused' | 'archived';
+  status?: 'active' | 'paused' | 'archived' | undefined;
   /** Tag ids separated by commas, replacing the campaign's tags; `''` removes them all. */
-  tagIds?: string;
+  tagIds?: string | undefined;
 }
 
 /** A media item of a message: the media item without `VideoPreview`. */
@@ -191,7 +198,7 @@ export interface MessageListItem {
   CreatedBy: string;
   ModifiedBy: string;
   CampaignId: string;
-  Network: Network;
+  Network: SocialNetwork;
   Subject: string;
   Message: string;
   Md5: string;
@@ -225,6 +232,7 @@ export interface MessageListItem {
   IsFeatured: 0 | 1 | boolean;
   /** `0000-00-00 00:00:00` when the message was never featured. */
   FeaturedAt: string;
+  /** Only with `withTags`, or from `create()` and `update()`. */
   Tags?: string[];
 }
 
@@ -244,10 +252,10 @@ export type MessageListFilter =
   | {
       campaignId: string;
       /** Up to 100 message ids, separated by commas. */
-      ids?: string;
+      ids?: string | undefined;
     }
   | {
-      campaignId?: string;
+      campaignId?: string | undefined;
       /** Up to 100 message ids, separated by commas. */
       ids: string;
     };
@@ -260,15 +268,18 @@ export type MessageListFilter =
 export type MessageOrder = SortOrder<'m.date' | 'm.network'>;
 
 export type MessageListParams = MessageListFilter &
-  Omit<PaginationParams, '_order'> & { withTags?: 0 | 1; _order?: MessageOrder };
+  Omit<PaginationParams, '_order'> & {
+    withTags?: Flag | undefined;
+    _order?: MessageOrder | undefined;
+  };
 
 export interface MessageGetParams {
-  withTags?: 0 | 1;
+  withTags?: Flag | undefined;
 }
 
 export type MessageListAllParams = MessageListFilter & {
-  withTags?: 0 | 1;
-  _order?: MessageOrder;
+  withTags?: Flag | undefined;
+  _order?: MessageOrder | undefined;
 };
 
 export interface CreateMessageParams {
@@ -279,58 +290,52 @@ export interface CreateMessageParams {
    * Ignored, with `linkTitle`, `description` and `imageUrl`, on Twitter and on a message with
    * `media`.
    */
-  linkUrl?: string;
-  linkTitle?: string;
-  description?: string;
-  imageUrl?: string;
+  linkUrl?: string | undefined;
+  linkTitle?: string | undefined;
+  description?: string | undefined;
+  imageUrl?: string | undefined;
   /**
    * Tag ids separated by commas; `''` for no tags. Without `tagIds` and `tags` the message takes
    * its campaign's tags.
    */
-  tagIds?: string;
+  tagIds?: string | undefined;
   /**
    * Tag names, up to 100 of up to 64 characters. The API creates the ones it does not know when the
-   * API user may create tags, and leaves them out otherwise. Send either `tags` or `tagIds`: both
-   * non-empty is a 400.
+   * API user may create tags, and leaves them out otherwise; `[]` for no tags. Send either `tags`
+   * or `tagIds`: both non-empty is a 400, and with `tags: []` the API ignores `tagIds`.
    */
-  tags?: string[];
+  tags?: readonly string[] | undefined;
   /** Media ids separated by commas. */
-  media?: string;
+  media?: string | undefined;
   /** The title of a YouTube video. */
-  title?: string;
+  title?: string | undefined;
 }
 
+/** `''` leaves a text or a URL as it was; only the fields that say so can be emptied. */
 export interface UpdateMessageParams {
-  message?: string;
+  message?: string | undefined;
   /**
    * Ignored, with `linkTitle`, `description` and `imageUrl`, on Twitter and on a message with
    * media.
    */
-  linkUrl?: string;
-  linkTitle?: string;
-  description?: string;
-  imageUrl?: string;
+  linkUrl?: string | undefined;
+  linkTitle?: string | undefined;
+  description?: string | undefined;
+  imageUrl?: string | undefined;
   /** Media ids separated by commas, replacing the message's media; `''` removes them all. */
-  media?: string;
+  media?: string | undefined;
   /** The title of a YouTube video; ignored on other networks. */
-  title?: string;
+  title?: string | undefined;
   /** Tag ids separated by commas, replacing the message's tags; `''` removes them all. */
-  tagIds?: string;
+  tagIds?: string | undefined;
   /**
-   * Tag names replacing the message's tags. Send either `tags` or `tagIds`: both non-empty is a
-   * 400. An empty list sends nothing, so use `tagIds: ''` to remove the tags.
+   * Tag names replacing the message's tags; `[]` removes them all. Send either `tags` or `tagIds`:
+   * both non-empty is a 400, and with `tags: []` the API ignores `tagIds`.
    */
-  tags?: string[];
+  tags?: readonly string[] | undefined;
 }
 
-export interface PostStats {
-  LinkClicks: number;
-  Conversions: number;
-  Comments: number;
-  Likes: number;
-  Shares: number;
-  ImpressionsAdded: number;
-}
+export type PostStats = PostAnalyticsStats;
 
 export interface FirstComment {
   Id: string;
@@ -398,6 +403,9 @@ export interface Post {
    * successful and failed. `list()` leaves it out on a post with none.
    */
   Postlogs?: Postlog[];
+  /**
+   * Absent when the post has none, and always absent from `changeCampaign()`: read the post again.
+   */
   FirstComment?: FirstComment;
   /**
    * Only from `list()` with `withCampaigns`, and only for the 15 most recently created campaigns
@@ -430,41 +438,41 @@ export type PostOrder = SortOrder<'created' | 'modified' | 'startDateTime'>;
 
 export interface PostListParams extends Omit<PaginationParams, '_count' | '_order'> {
   /** 1 to 100; defaults to 25. */
-  _count?: number;
-  _order?: PostOrder;
-  campaignId?: string;
-  messageId?: string;
-  status?: PostStatus;
-  createdBy?: string;
+  _count?: number | undefined;
+  _order?: PostOrder | undefined;
+  campaignId?: string | undefined;
+  messageId?: string | undefined;
+  status?: PostStatus | undefined;
+  createdBy?: string | undefined;
   /** `Embedded` and `Native` posts cannot be filtered on: the API refuses them. */
-  source?: Exclude<PostSource, 'Embedded' | 'Native'>;
+  source?: Exclude<PostSource, 'Embedded' | 'Native'> | undefined;
   /**
    * Posts dated before this moment: `YYYY-MM-DD HH:MM:SS` in UTC, compared with the first key of
    * `_order` (`created` by default); see `PostOrder`.
    */
-  before?: string;
+  before?: string | undefined;
   /** Posts dated at this moment or later; the same form as `before`. */
-  after?: string;
+  after?: string | undefined;
   /** Adds `Postlogs` to each post that has sends. */
-  withPostlogs?: boolean | 0 | 1;
+  withPostlogs?: Flag | undefined;
   /** Adds `Message` to the posts of up to 25 of the page's messages; see `Post.Message`. */
-  withMessages?: boolean | 0 | 1;
+  withMessages?: Flag | undefined;
   /** Adds `Campaign` to the posts of up to 15 of the page's campaigns; see `Post.Campaign`. */
-  withCampaigns?: boolean | 0 | 1;
+  withCampaigns?: Flag | undefined;
   /** With `withMessages` or `withCampaigns`, adds `Tags` to each `Message` or `Campaign`. */
-  withTags?: boolean | 0 | 1;
+  withTags?: Flag | undefined;
 }
 
 export interface PostGetParams {
-  stats?: 0 | 1;
-  postlogs?: 0 | 1;
+  stats?: Flag | undefined;
+  postlogs?: Flag | undefined;
 }
 
 export interface FirstCommentInput {
   /** Comment text. Maximum 3000 characters. */
-  text?: string;
+  text?: string | undefined;
   /** A single pre-uploaded image media ID. Images only. */
-  media?: string;
+  media?: string | undefined;
 }
 
 export interface CreatePostParams {
@@ -478,39 +486,42 @@ export interface CreatePostParams {
    * Unix time in seconds, not milliseconds. Defaults to one minute from now. With `status:
    * 'inqueue'` or `'inqueue-draft'` the profile's queue sets the time.
    */
-  startDateTime?: number;
+  startDateTime?: number | undefined;
   /**
    * Defaults to `pending`: the post goes out at `startDateTime`. `inqueue` puts it in the profile's
    * queue. For a user whose role cannot approve, the API saves `draft` or `inqueue-draft` instead.
    */
-  status?: 'pending' | 'inqueue' | 'draft' | 'inqueue-draft';
+  status?: 'pending' | 'inqueue' | 'draft' | 'inqueue-draft' | undefined;
   /**
    * LinkedIn pages only: a targeting preset of one of the post's profiles
    * (`account.socialProfiles.listTargetingPresets()`).
    */
-  targetingPresetId?: string;
+  targetingPresetId?: string | undefined;
   /**
    * Submits the post to this approval workflow: once approved, it goes out at `startDateTime`, so
    * do not send `status: 'inqueue'` with it. Set `startDateTime` far enough ahead, because an hour
    * after it the post can no longer be approved.
    */
-  workflowId?: string;
+  workflowId?: string | undefined;
   /** LinkedIn only: a comment the profile adds once the post is sent. */
-  firstComment?: FirstCommentInput;
+  firstComment?: FirstCommentInput | undefined;
 }
 
 export interface UpdatePostParams {
   /** Replaces the post's messages, and moves the post to this message's campaign. */
-  messageId?: string;
+  messageId?: string | undefined;
   /** Social profile ids separated by commas, up to 50, replacing the post's profiles. */
-  credentialIds?: string;
+  credentialIds?: string | undefined;
   /** Unix time in seconds, not milliseconds. */
-  startDateTime?: number;
-  status?: 'pending' | 'inqueue' | 'draft' | 'inqueue-draft';
+  startDateTime?: number | undefined;
+  status?: 'pending' | 'inqueue' | 'draft' | 'inqueue-draft' | undefined;
   /** `''` removes the targeting. */
-  targetingPresetId?: string;
-  /** Pass `null` to remove an existing first comment. */
-  firstComment?: FirstCommentInput | null;
+  targetingPresetId?: string | undefined;
+  /**
+   * Pass `null` to remove an existing first comment; on a post that is not on LinkedIn that is a
+   * 400.
+   */
+  firstComment?: FirstCommentInput | null | undefined;
 }
 
 export interface ChangePostCampaignParams {
@@ -578,7 +589,7 @@ export interface Postlog {
 }
 
 export interface PostlogGetParams {
-  stats?: 0 | 1;
+  stats?: Flag | undefined;
 }
 
 export interface MediaItem {
@@ -622,22 +633,22 @@ export type MediaListItem = MediaItem;
 /** The API always lists the most recently modified media first; it has no `_order`. */
 export interface MediaListParams extends Omit<PaginationParams, '_count' | '_order'> {
   /** Defaults to 12, and the API serves 12 for any other value. */
-  _count?: 10 | 12 | 25 | 30 | 50 | 100;
+  _count?: 10 | 12 | 25 | 30 | 50 | 100 | undefined;
   /** Text in the name, the description or the title. */
-  q?: string;
-  type?: MediaType;
+  q?: string | undefined;
+  type?: MediaType | undefined;
   /**
    * Filter media by folder. Pass a folder ID to list assets in that folder, an
    * empty string to list only root-level assets, or omit to list across all folders.
    */
-  folderId?: string;
+  folderId?: string | undefined;
 }
 
 export interface CreateMediaParams {
   /** The URL of an image, a video or a PDF. For a large file use `uploads.create()`. */
   resource: string;
   /** The folder to put the media in; `''` or none for the root. */
-  folderId?: string;
+  folderId?: string | undefined;
 }
 
 export interface UpdateMediaParams {
@@ -646,7 +657,7 @@ export interface UpdateMediaParams {
    * that folder already holds the same file, the moved item replaces it and the other copy is
    * deleted.
    */
-  folderId?: string;
+  folderId?: string | undefined;
 }
 
 export interface Upload {
@@ -671,25 +682,25 @@ export interface Upload {
 /** The API always lists the newest uploads first; it has no `_order`. */
 export interface UploadListParams extends Omit<PaginationParams, '_count' | '_order'> {
   /** 1 to 100; defaults to 25. */
-  _count?: number;
-  status?: UploadStatus;
+  _count?: number | undefined;
+  status?: UploadStatus | undefined;
   /**
    * The source URL as the upload was created with it, not encoded. The API answers 400 to a URL
    * over 2000 bytes in UTF-8, each `%` and `+` counting three.
    */
-  source?: string;
+  source?: string | undefined;
 }
 
 export interface CreateUploadParams {
   /** An http or https URL of a file up to 8 GB. */
   source: string;
-  name?: string;
+  name?: string | undefined;
   /**
    * `video/mp4`, `image/gif`, `image/png`, `image/jpeg`, `image/jpg` or `application/pdf`. May be
    * left out when `name`, or `source` if `name` has no extension, ends in `.mp4`, `.gif`, `.png`,
    * `.jpg`, `.jpeg` or `.pdf`.
    */
-  mimeType?: string;
+  mimeType?: string | undefined;
 }
 
 export interface VideoValidation {
@@ -709,38 +720,38 @@ export interface CalendarParams {
    * its custom events are not.
    */
   toDate: string;
-  filters?: CalendarFilters;
+  filters?: CalendarFilters | undefined;
 }
 
 export interface CalendarFilters {
-  campaigns?: string[];
+  campaigns?: readonly string[] | undefined;
   /** Tag ids: the posts of campaigns with one of these tags. */
-  campaignTags?: string[];
+  campaignTags?: readonly string[] | undefined;
   /** Social profile ids. */
-  credentials?: string[];
-  messages?: string[];
+  credentials?: readonly string[] | undefined;
+  messages?: readonly string[] | undefined;
   /** Tag ids: the posts of messages with one of these tags. */
-  messageTags?: string[];
-  networks?: string[];
-  postSources?: string[];
+  messageTags?: readonly string[] | undefined;
+  networks?: readonly string[] | undefined;
+  postSources?: readonly string[] | undefined;
   /**
    * `draft` includes `inqueue-draft` and leaves out the posts that wait for approval; `error`
    * includes `incomplete`.
    */
-  statuses?: string[];
+  statuses?: readonly string[] | undefined;
   /** Team ids: the posts of campaigns in one of these teams. */
-  teams?: string[];
+  teams?: readonly string[] | undefined;
   /** User ids: the posts these users created. */
-  users?: string[];
+  users?: readonly string[] | undefined;
   /** `true` for posts with a first comment only, `false` for posts without one. */
-  hasFirstComment?: boolean;
+  hasFirstComment?: Flag | undefined;
   /**
    * `promoted` and `organic` match LinkedIn and Facebook posts only; the posts of the other
    * networks are `unknown`.
    */
-  promotion?: Array<'promoted' | 'organic' | 'unknown'>;
+  promotion?: ReadonlyArray<'promoted' | 'organic' | 'unknown'> | undefined;
   /** Includes the posts of archived campaigns. */
-  showArchived?: boolean;
+  showArchived?: Flag | undefined;
 }
 
 export interface CalendarCampaign {
@@ -919,27 +930,27 @@ export interface CustomCalendarEventListParams extends Omit<PaginationParams, '_
    * Always descending, and without the `,0` or `,1` suffix other lists take: the API refuses
    * `created,0`. Defaults to `created`.
    */
-  _order?: 'created' | 'modified' | 'startDateTime';
-  ids?: string[];
+  _order?: 'created' | 'modified' | 'startDateTime' | undefined;
+  ids?: readonly string[] | undefined;
   /** Events of one of these campaigns, and events without a campaign. */
-  campaignIds?: string[];
+  campaignIds?: readonly string[] | undefined;
   /**
    * Unix time in seconds; its day in the API user's time zone. Events that end on this day or
    * later.
    */
-  after?: number;
+  after?: number | undefined;
   /**
    * Unix time in seconds; its day in the API user's time zone. Events that start on this day or
    * earlier.
    */
-  before?: number;
+  before?: number | undefined;
 }
 
 export interface CreateCustomCalendarEventParams {
   /** Up to 80 bytes. */
   title: string;
   /** Up to 2000 characters without its HTML tags, and 3000 bytes with them. */
-  description?: string;
+  description?: string | undefined;
   /**
    * Unix time in seconds, not milliseconds. The event starts on its day in the API user's time
    * zone; the time of day is dropped.
@@ -949,25 +960,24 @@ export interface CreateCustomCalendarEventParams {
    * Unix time in seconds, read as `startDate` is: the last day of the event. Defaults to
    * `startDate`.
    */
-  endDate?: number;
-  campaignIds?: string[];
+  endDate?: number | undefined;
+  campaignIds?: readonly string[] | undefined;
 }
 
 export interface UpdateCustomCalendarEventParams {
-  id: string;
   /** Up to 80 bytes. */
-  title?: string;
+  title?: string | undefined;
   /** Up to 2000 characters without its HTML tags, and 3000 bytes with them. */
-  description?: string;
+  description?: string | undefined;
   /**
    * Unix time in seconds, not milliseconds. The event starts on its day in the API user's time
    * zone; the time of day is dropped. Send `endDate` too to move the whole event.
    */
-  startDate?: number;
+  startDate?: number | undefined;
   /** Unix time in seconds, read as `startDate` is: the last day of the event. */
-  endDate?: number;
+  endDate?: number | undefined;
   /** Replaces the event's campaigns, except those the API user may not see; `[]` removes them. */
-  campaignIds?: string[];
+  campaignIds?: readonly string[] | undefined;
 }
 
 export interface Tag {
@@ -990,8 +1000,8 @@ export type TagOrder = SortOrder<'id' | 'tag' | 'created' | 'lastUsed'>;
 
 export interface TagListParams extends Omit<PaginationParams, '_count' | '_order'> {
   /** 1 to 1000; defaults to 25. */
-  _count?: number;
-  _order?: TagOrder;
+  _count?: number | undefined;
+  _order?: TagOrder | undefined;
 }
 
 export interface CreateTagParams {
@@ -1045,13 +1055,13 @@ export interface LinkListItem extends LinkRecord {
 
 export interface LinkListParams extends Omit<PaginationParams, '_order'> {
   /** Defaults to `created,0`, newest first. */
-  _order?: 'created' | 'created,0' | 'created,1';
+  _order?: 'created' | 'created,0' | 'created,1' | undefined;
   /** The 6 characters that end the short URL. */
-  hash?: string;
+  hash?: string | undefined;
   /** Social profile ids separated by commas, up to 1000 characters in all: about 30 ids. */
-  credentialIds?: string;
+  credentialIds?: string | undefined;
   /** Up to 100 link ids, separated by commas. */
-  ids?: string;
+  ids?: string | undefined;
 }
 
 export interface UpdateLinkParams {

@@ -60,7 +60,7 @@ describe('advocacy.stories', () => {
   it('list sends the approval, author, topic, tag, featured and repost filters', async () => {
     // StoryController.php:878-906: approveStatus is one of three values, createdBy and topicIds
     // are ids as a list or comma-separated (ObjectIdValidation.php:107-125), tagIds comma-separated,
-    // isFeatured and isRepost getBoolean ('true'/'false', VariableValidation.php:107-123).
+    // isFeatured and isRepost a flag.
     const api = createFakeApi([{ Result: true, Count: 0, Offset: 0, Total: 0, Items: [] }]);
 
     const page = await api.client.advocacy.stories.list({
@@ -81,8 +81,8 @@ describe('advocacy.stories', () => {
       ['createdBy[]', '00A000000000002'],
       ['topicIds', 'TPC000000000001,TPC000000000002'],
       ['tagIds', '0AF000000000001'],
-      ['isFeatured', 'false'],
-      ['isRepost', 'true'],
+      ['isFeatured', '0'],
+      ['isRepost', '1'],
     ]);
     expect(page).toEqual({ Count: 0, Offset: 0, Total: 0, Items: [] });
   });
@@ -172,7 +172,7 @@ describe('advocacy.stories', () => {
       {
         method: 'POST',
         url: `${API}/story`,
-        body: `boardId=${BOARD}&postlogId=007000000000001&generateMessages=true`,
+        body: `boardId=${BOARD}&postlogId=007000000000001&generateMessages=1`,
       },
     ]);
     expect(created).toEqual({ ...repost, Messages: {}, Media: {}, Topics: {} });
@@ -194,5 +194,22 @@ describe('advocacy.stories', () => {
       { method: 'POST', url: `${API}/story/${story.ID}`, body: 'tags%5B%5D=Launch' },
     ]);
     expect(result).toEqual({ ...updated, Postlog: null });
+  });
+
+  it('sends an empty tags to create a story without tags and to remove the tags of one', async () => {
+    // The API clears the tags for an empty parameter and keeps them when there is none.
+    const answer = { Result: true, Item: { ...story, Tags: [] } };
+    const api = createFakeApi([answer, answer, answer]);
+    const { stories } = api.client.advocacy;
+
+    await stories.create({ boardId: BOARD, postlogId: '007000000000001', tags: [] });
+    await stories.update(story.ID, { tags: [] });
+    await stories.update(story.ID, { title: 'Launch', tags: undefined });
+
+    expect(api.requests.map(({ body }) => body)).toEqual([
+      `boardId=${BOARD}&postlogId=007000000000001&tags=`,
+      'tags=',
+      'title=Launch',
+    ]);
   });
 });

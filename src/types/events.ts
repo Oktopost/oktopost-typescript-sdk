@@ -1,4 +1,4 @@
-import type { SortOrder } from './common.js';
+import type { Flag, SortOrder } from './common.js';
 /** A webhook as `events.webhooks.get()`, `create()` and `update()` return it. */
 export interface WebhookConfig {
   Id: string;
@@ -52,20 +52,20 @@ export type WebhookOrder = SortOrder<
 >;
 
 export interface WebhookConfigListParams {
-  event?: string;
+  event?: string | undefined;
   /** Webhooks whose name contains this text. Ignored when `url` is given. */
-  name?: string;
+  name?: string | undefined;
   /**
    * Finds the webhooks at exactly this URL, hidden ones (`isHidden: 1`) included, which the list
    * otherwise leaves out: with `event`, the one webhook for that event, if any; without it, every
    * webhook at the URL. The lookup is not paged and ignores `name`, `_page`, `_count` and
    * `_order`. An unknown `event` fails with a 400. Not in the API docs.
    */
-  url?: string;
-  _order?: WebhookOrder;
-  _page?: number;
+  url?: string | undefined;
+  _order?: WebhookOrder | undefined;
+  _page?: number | undefined;
   /** Defaults to 25. */
-  _count?: 20 | 25 | 50 | 100;
+  _count?: 20 | 25 | 50 | 100 | undefined;
 }
 
 export interface CreateWebhookConfigParams {
@@ -73,20 +73,20 @@ export interface CreateWebhookConfigParams {
   event: string;
   name: string;
   url: string;
-  description?: string;
-  isEnabled?: 0 | 1;
+  description?: string | undefined;
+  isEnabled?: Flag | undefined;
   /**
    * A hidden webhook is left out of `list()` (but not of a lookup by `url`) and the Oktopost app.
    */
-  isHidden?: 0 | 1;
+  isHidden?: Flag | undefined;
 }
 
 export interface UpdateWebhookConfigParams {
-  event?: string;
-  name?: string;
-  url?: string;
-  description?: string;
-  isEnabled?: 0 | 1;
+  event?: string | undefined;
+  name?: string | undefined;
+  url?: string | undefined;
+  description?: string | undefined;
+  isEnabled?: Flag | undefined;
 }
 
 export interface WebhookLogEntry {
@@ -118,10 +118,10 @@ export interface WebhookLogEntry {
 export type WebhookLogOrder = SortOrder<'id' | 'created' | 'responseCode' | 'executionTime'>;
 
 export interface WebhookLogListParams {
-  _page?: number;
+  _page?: number | undefined;
   /** Defaults to 25. */
-  _count?: 20 | 25 | 50 | 100;
-  _order?: WebhookLogOrder;
+  _count?: 20 | 25 | 50 | 100 | undefined;
+  _order?: WebhookLogOrder | undefined;
 }
 
 /** What `events.webhookEvents.get()` returns: a made-up payload of the event, not a real one. */

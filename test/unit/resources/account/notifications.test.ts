@@ -55,4 +55,18 @@ describe('account.notifications at the fetch boundary', () => {
     ]);
     expect(result).toStrictEqual(updated);
   });
+
+  it('update takes the settings as get returned them and sends each as 1 or 0', async () => {
+    const api = createFakeApi([
+      { Result: true, Items: settings },
+      { Result: true, Items: settings },
+    ]);
+    const { notifications } = api.client.account;
+
+    await notifications.update(await notifications.get());
+
+    expect([...new URLSearchParams(api.requests[1].body)]).toEqual(
+      Object.entries(settings).map(([name, on]) => [name, on ? '1' : '0']),
+    );
+  });
 });

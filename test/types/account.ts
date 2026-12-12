@@ -7,6 +7,7 @@
 import { expectTypeOf } from 'vitest';
 import type {
   Cname,
+  CreateIntegrationParams,
   CreateUserParams,
   NotificationSettings,
   SocialProfile,
@@ -18,6 +19,7 @@ import type {
   UserLanguage,
   UserListItem,
 } from '../../src/types/account.js';
+import type { Flag } from '../../src/types/common.js';
 
 // Users
 // User::getData (User.php:194-218) with Timezone and Language (UserController.php:69-78).
@@ -128,7 +130,10 @@ const fetched: SocialProfile = {
     NativePostsEnabled: 1,
   };
 
-  void [fetched, row];
+  // @ts-expect-error - the API writes it as Youtube
+  const misspelled: SocialProfile['Network'] = 'YouTube';
+
+  void [fetched, row, misspelled];
 }
 
 // includeIsAdvocateAttached adds a boolean to each list row (QueryCredentials.php:92-111)
@@ -220,11 +225,29 @@ const withoutInbox: NotificationSettings = {
     SendDailyEmailReport: false,
   };
 
-  void [withoutInbox, withInbox];
+  const sentBack: UpdateNotificationParams = withInbox;
+
+  void [withoutInbox, withInbox, sentBack];
 }
 
 // An update can send every key the settings have (NotificationController.php:167-182)
 {
   expectTypeOf<keyof UpdateNotificationParams>().toEqualTypeOf<keyof NotificationSettings>();
-  expectTypeOf<UpdateNotificationParams['EmailPostFailed']>().toEqualTypeOf<0 | 1 | undefined>();
+  expectTypeOf<UpdateNotificationParams['EmailPostFailed']>().toEqualTypeOf<Flag | undefined>();
+}
+
+// Integration settings take the caller's own interface, and a boolean
+{
+  interface TrackingSettings {
+    accountKey: string;
+    trackSocialClicks: boolean;
+  }
+  const settings: TrackingSettings = { accountKey: 'ck-123', trackSocialClicks: false };
+  const integration: CreateIntegrationParams = {
+    type: 'cd',
+    cnameId: '0CN000000000001',
+    settings,
+  };
+
+  void integration;
 }

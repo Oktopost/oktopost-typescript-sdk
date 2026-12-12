@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { sendEmptyList, toMap } from '../empty-values.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
@@ -20,9 +21,9 @@ type SentStory = Omit<Story, StoryMap | 'Postlog'> & {
 function toStory({ Messages, Media, Topics, Postlog, ...story }: SentStory): Story {
   return {
     ...story,
-    Messages: Array.isArray(Messages) ? {} : Messages,
-    Media: Array.isArray(Media) ? {} : Media,
-    Topics: Array.isArray(Topics) ? {} : Topics,
+    Messages: toMap(Messages),
+    Media: toMap(Media),
+    Topics: toMap(Topics),
     Postlog: Array.isArray(Postlog) ? null : Postlog,
   };
 }
@@ -60,7 +61,7 @@ export class StoriesResource extends BaseResource {
         'POST',
         path`/story`,
         'Item',
-        { body: params },
+        { body: sendEmptyList(params, 'tags') },
         options,
       ),
     );
@@ -76,7 +77,7 @@ export class StoriesResource extends BaseResource {
         'POST',
         path`/story/${id}`,
         'Item',
-        { body: params },
+        { body: sendEmptyList(params, 'tags') },
         options,
       ),
     );

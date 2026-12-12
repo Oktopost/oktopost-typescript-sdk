@@ -230,4 +230,30 @@ describe('publishing.messages at the fetch boundary', () => {
 
     expect(api.requests[0].body).toBe('media=&tagIds=');
   });
+
+  it('sends an empty tags to create a message without tags and to remove the tags of one', async () => {
+    // Without the parameter a new message takes the tags of its campaign, and an update keeps the
+    // tags the message has.
+    const answer = {
+      Result: true,
+      Message: { ...columns, AltTexts: [], IsNative: false, Media: [], Tags: [] },
+    };
+    const api = createFakeApi([answer, answer, answer]);
+    const { messages } = api.client.publishing;
+
+    await messages.create({
+      network: 'LinkedIn',
+      campaignId: columns.CampaignId,
+      message: 'Report',
+      tags: [],
+    });
+    await messages.update(columns.Id, { tags: [] });
+    await messages.update(columns.Id, { message: 'Report', tags: undefined });
+
+    expect(api.requests.map(({ body }) => body)).toEqual([
+      `network=LinkedIn&campaignId=${columns.CampaignId}&message=Report&tags=`,
+      'tags=',
+      'message=Report',
+    ]);
+  });
 });

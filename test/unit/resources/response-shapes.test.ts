@@ -20,6 +20,30 @@ it('me resolves to the user and the account, without Result', async () => {
   expect(result).toStrictEqual(me);
 });
 
+it.each([
+  {
+    call: (client: Oktopost) =>
+      client.advocacy.advocates.invite({
+        boardId: 'BRD000000000001',
+        userId: '00A000000000001',
+      }),
+    sent: {},
+    problem: "POST /advocate (status 200) has no 'Users'",
+  },
+  {
+    call: (client: Oktopost) => client.account.teams.listAll().next(),
+    sent: { Total: 0 },
+    problem: "GET /team (status 200) has no 'Items'",
+  },
+])('rejects an answer when the response from $problem', async ({ call, sent, problem }) => {
+  const api = createFakeApi([{ Result: true, ...sent }]);
+
+  await expect(call(api.client)).rejects.toMatchObject({
+    name: 'OktopostError',
+    message: `The response from ${problem}`,
+  });
+});
+
 describe('a page without its list or its Total', () => {
   const webhooks = (client: Oktopost) => client.events.webhooks.list();
   const conversations = (client: Oktopost) => client.inbox.conversations.list();

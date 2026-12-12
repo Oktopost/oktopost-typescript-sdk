@@ -15,9 +15,9 @@ export interface Comment {
  * (`YYYY-MM-DD HH:MM:SS`) and `beforeActivityId` of the oldest comment received: the API ignores
  * either one alone. A call can return fewer than 100 while older comments remain.
  */
-export type CommentListParams = { network?: string } & (
+export type CommentListParams = { network?: string | undefined } & (
   | { beforeDate: string; beforeActivityId: string }
-  | { beforeDate?: never; beforeActivityId?: never }
+  | { beforeDate?: undefined; beforeActivityId?: undefined }
 );
 
 /**
@@ -151,25 +151,25 @@ export interface ConversationAssignment {
 
 export interface ConversationListParams {
   /** Values of `ConversationItemType`, separated by commas. */
-  type?: string;
+  type?: string | undefined;
   /** `open`, `closed` or both, separated by a comma. Both by default. */
-  status?: string;
+  status?: string | undefined;
   /** Networks, separated by commas. */
-  network?: string;
+  network?: string | undefined;
   /**
    * ISO 639 language codes, separated by commas, such as `en,de`; `und` for conversations with no
    * detected language.
    */
-  language?: string;
+  language?: string | undefined;
   /** User ids, separated by commas. */
-  assignee_id?: string;
+  assignee_id?: string | undefined;
   /** The ids of conversation tags, separated by commas, not their texts. */
-  tag?: string;
-  q?: string;
+  tag?: string | undefined;
+  q?: string | undefined;
   /**
    * Defaults to 25. The API takes no page or cursor, so this is all of the list a call can reach.
    */
-  _count?: number;
+  _count?: number | undefined;
 }
 
 export interface ConversationTimelineParams {
@@ -177,35 +177,35 @@ export interface ConversationTimelineParams {
    * Leave it out: it does not page the timeline, and with a value the answer can miss the newest
    * entries.
    */
-  last_loaded_id?: string;
+  last_loaded_id?: string | undefined;
 }
 
 export interface AssignConversationParams {
   assignee_id: string;
   /** Also added to the notes of the conversation. */
-  note?: string;
+  note?: string | undefined;
 }
 
 export interface ReplyConversationParams {
   message: string;
   /** The social profile that replies; defaults to the one that can answer the conversation. */
-  credential_id?: string;
+  credential_id?: string | undefined;
   /**
    * The id of a comment in the timeline, to reply to it instead of the post. Not used on Twitter or
    * in private conversations.
    */
-  parent_comment_id?: string;
+  parent_comment_id?: string | undefined;
   /** Leave it out: replies through the API go out as text only. */
-  media?: unknown[];
+  media?: readonly unknown[] | undefined;
 }
 
 export interface CreateSalesforceCaseParams {
   integration_id: string;
   /** The Salesforce id of the owner, not an Oktopost id. */
-  case_owner?: string;
+  case_owner?: string | undefined;
   /** The Salesforce id of the contact, not an Oktopost id. */
-  contact_id?: string;
-  case_description?: string;
+  contact_id?: string | undefined;
+  case_description?: string | undefined;
 }
 
 export interface ConversationTag {
@@ -249,11 +249,11 @@ export type ConversationTagOrder = SortOrder<'created' | 'tag'>;
 
 export interface ConversationTagListParams {
   /** Matches tags whose text contains this string. */
-  q?: string;
-  _page?: number;
+  q?: string | undefined;
+  _page?: number | undefined;
   /** Defaults to 20, because the API's own default of 25 is above its cap. */
-  _count?: ConversationTagPageSize;
-  _order?: ConversationTagOrder;
+  _count?: ConversationTagPageSize | undefined;
+  _order?: ConversationTagOrder | undefined;
 }
 
 export interface UpdateConversationTagParams {
@@ -288,14 +288,16 @@ export interface CannedResponse {
 
 export interface CannedResponseListParams extends Omit<PaginationParams, '_count' | '_order'> {
   /** Any positive integer; defaults to 25. */
-  _count?: number;
+  _count?: number | undefined;
   /**
    * `created`, `updated`, `createdBy`, `name` or `privacy`, optionally followed by `,0`
    * (descending, the default) or `,1` (ascending). The API sorts by `created` for another key.
    */
-  _order?: `${'created' | 'updated' | 'createdBy' | 'name' | 'privacy'}${'' | ',0' | ',1'}`;
+  _order?:
+    | `${'created' | 'updated' | 'createdBy' | 'name' | 'privacy'}${'' | ',0' | ',1'}`
+    | undefined;
   /** Text in the name or the content. */
-  q?: string;
+  q?: string | undefined;
 }
 
 export interface CreateCannedResponseParams {
@@ -303,5 +305,5 @@ export interface CreateCannedResponseParams {
   name: string;
   content: string;
   /** Defaults to `shared`. */
-  visibility?: CannedResponseVisibility;
+  visibility?: CannedResponseVisibility | undefined;
 }

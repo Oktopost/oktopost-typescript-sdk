@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { sendEmptyList } from '../empty-values.js';
 import { path, requireId } from '../../http/path.js';
 import { unwrap, withoutResult } from '../../http/unwrap.js';
 import { encodeJson, type BaseHttpClient, type CallOptions } from '../../http/base-client.js';
@@ -92,23 +93,19 @@ export class CalendarCustomEventsResource extends BaseResource {
   }
 
   async update(
+    id: string,
     params: UpdateCustomCalendarEventParams,
     options?: CallOptions,
   ): Promise<CustomCalendarEvent> {
-    const { campaignIds, ...rest } = params;
-    const payload =
-      campaignIds === undefined
-        ? rest
-        : { ...rest, campaignIds: campaignIds.length ? campaignIds : '' };
-    // This endpoint picks its action from the HTTP method, so an update must be a PUT. Its
-    // controller parses the raw body (mergeRawBodyParams), and a description of up to 3000
-    // bytes is too long for a URL.
+    const eventId = requireId(id, 'send id of PUT /calendar/custom-events');
+    // This endpoint picks its action from the HTTP method, so an update must be a PUT. It is the
+    // one that reads a PUT body, and a description of up to 3000 bytes is too long for a URL.
     return withEmptyFields(
       await this.field<{ Item: SentCustomEvent }>(
         'PUT',
         path`/calendar/custom-events`,
         'Item',
-        { body: payload },
+        { body: { ...sendEmptyList(params, 'campaignIds'), id: eventId } },
         options,
       ),
     );

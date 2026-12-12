@@ -24,13 +24,13 @@ export interface Page<T> {
 
 export interface PaginationParams {
   /** Zero-based: `0` is the first page. */
-  _page?: number;
-  _count?: 25 | 50 | 100;
+  _page?: number | undefined;
+  _count?: 25 | 50 | 100 | undefined;
   /**
    * A key the list sorts by, optionally followed by `,0` (descending, the default) or `,1`
    * (ascending).
    */
-  _order?: string;
+  _order?: string | undefined;
 }
 
 /**
@@ -58,13 +58,18 @@ export interface MeResponse {
   };
 }
 
-/** The API writes YouTube as `Youtube`, in what it returns and what it takes. */
-export type Network =
+/**
+ * A yes/no parameter. In a query string or a form body the client sends `true` as `1` and `false`
+ * as `0`.
+ */
+export type Flag = boolean | 0 | 1;
+
+/** A network as the API writes it, such as `Youtube`. */
+export type SocialNetwork =
   | 'Twitter'
   | 'LinkedIn'
   | 'Facebook'
   | 'Instagram'
-  | 'YouTube'
   | 'Youtube'
   | 'WeChat'
   | 'Xing'
@@ -72,6 +77,9 @@ export type Network =
   | 'Threads'
   | 'Bluesky'
   | 'WhatsApp';
+
+/** A network to send to the API, which also takes `YouTube`. */
+export type Network = SocialNetwork | 'YouTube';
 
 export type CampaignStatus = 'active' | 'paused' | 'archived' | 'complete';
 

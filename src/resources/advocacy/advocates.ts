@@ -130,6 +130,12 @@ export class AdvocatesResource extends BaseResource {
    * Removes the advocate from this board, and from the account when it was their last active board.
    */
   async delete(id: string, boardId: string, options?: CallOptions): Promise<void> {
-    await this.send('DELETE', path`/advocate/${id}`, { query: { boardId } }, options);
+    const advocatePath = path`/advocate/${id}`;
+    await this.send(
+      'DELETE',
+      advocatePath,
+      { query: { boardId: requireId(boardId, `send boardId of DELETE ${advocatePath}`) } },
+      options,
+    );
   }
 }

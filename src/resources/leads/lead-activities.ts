@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { OktopostError } from '../../http/errors.js';
-import { path } from '../../http/path.js';
+import { path, requireId } from '../../http/path.js';
 import { unwrapList, withoutResult } from '../../http/unwrap.js';
 import type {
   LeadActivity,
@@ -53,6 +53,12 @@ export class LeadActivitiesResource extends BaseResource {
   }
 
   async delete(id: string, leadId: string, options?: CallOptions): Promise<void> {
-    await this.send('DELETE', path`/lead-activity/${id}`, { query: { leadId } }, options);
+    const activityPath = path`/lead-activity/${id}`;
+    await this.send(
+      'DELETE',
+      activityPath,
+      { query: { leadId: requireId(leadId, `send leadId of DELETE ${activityPath}`) } },
+      options,
+    );
   }
 }

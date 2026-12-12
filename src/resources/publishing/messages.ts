@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { sendEmptyList } from '../empty-values.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
@@ -78,7 +79,7 @@ export class MessagesResource extends BaseResource {
       'POST',
       path`/message`,
       'Message',
-      { body: params },
+      { body: sendEmptyList(params, 'tags') },
       options,
     );
   }
@@ -93,7 +94,7 @@ export class MessagesResource extends BaseResource {
       'POST',
       path`/message/${id}`,
       'Message',
-      { body: params },
+      { body: sendEmptyList(params, 'tags') },
       options,
     );
   }

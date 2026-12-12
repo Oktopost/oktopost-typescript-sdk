@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { toMap } from '../empty-values.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
@@ -23,7 +24,7 @@ export class LinksResource extends BaseResource {
       undefined,
       options,
     );
-    return { ...link, Params: Array.isArray(Params) ? {} : Params };
+    return { ...link, Params: toMap(Params) };
   }
 
   async list(params?: LinkListParams, options?: CallOptions): Promise<Page<LinkListItem>> {

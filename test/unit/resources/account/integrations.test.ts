@@ -86,13 +86,19 @@ describe('account.integrations at the fetch boundary', () => {
     const result = await api.client.account.integrations.create({
       type: 'cd',
       cnameId: '0CN000000000001',
-      settings: { accountKey: 'ck-123', trackSocialClicks: 1, type: 'ga' },
+      settings: {
+        accountKey: 'ck-123',
+        trackSocialClicks: 1,
+        trackDocumentViews: false,
+        type: 'ga',
+      },
     });
 
     expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/integration` }]);
     expect(form(api.requests[0]!.body)).toEqual({
       accountKey: 'ck-123',
       trackSocialClicks: '1',
+      trackDocumentViews: '0',
       type: 'cd',
       cnameId: '0CN000000000001',
     });
@@ -140,6 +146,21 @@ describe('account.integrations at the fetch boundary', () => {
     expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/integration/${ID}` }]);
     expect(form(api.requests[0]!.body)).toEqual({ environment: 'prodeu', state: 'disabled' });
     expect(result).toEqual(disabled);
+  });
+
+  it('get, create and update return an empty AuthData as a map', async () => {
+    // The API sends an empty map as a list.
+    const answer = { Result: true, Integration: { ...integration, AuthData: [] } };
+    const api = createFakeApi([answer, answer, answer]);
+    const { integrations } = api.client.account;
+
+    const results = [
+      await integrations.get(ID),
+      await integrations.create({ type: 'cd', cnameId: '0CN000000000001' }),
+      await integrations.update(ID, { state: 'enabled' }),
+    ];
+
+    expect(results).toEqual(results.map(() => ({ ...integration, AuthData: {} })));
   });
 
   it('delete sends DELETE /integration/:id', async () => {

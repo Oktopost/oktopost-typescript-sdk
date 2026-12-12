@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { toMap } from '../empty-values.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type {
@@ -18,13 +19,13 @@ type SentReportData = Omit<DashboardReportData, 'Entities' | 'Extended'> & {
 };
 
 function toDashboard({ Filters, ...dashboard }: SentDashboard): Dashboard {
-  return { ...dashboard, Filters: Array.isArray(Filters) ? {} : Filters };
+  return { ...dashboard, Filters: toMap(Filters) };
 }
 
 function toReportData({ Entities, Extended, ...data }: SentReportData): DashboardReportData {
   return {
     ...data,
-    ...(Entities !== undefined && { Entities: Array.isArray(Entities) ? {} : Entities }),
+    ...(Entities !== undefined && { Entities: toMap(Entities) }),
     ...(Extended !== undefined && { Extended: toReportData(Extended) }),
   };
 }

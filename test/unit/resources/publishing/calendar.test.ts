@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { OktopostArgumentError } from '../../../../src/http/errors.js';
 import { createFakeApi } from '../../../helpers/fake-api.js';
 
 const API = 'https://api.oktopost.com/v2';
@@ -157,14 +158,14 @@ describe('calendar.customEvents single events', () => {
     {
       change: 'sends the campaigns as a list',
       campaignIds: ['002000000000002'],
-      body: 'id=0ce000000000004&campaignIds%5B%5D=002000000000002',
+      body: 'campaignIds%5B%5D=002000000000002&id=0ce000000000004',
       reply: withCampaign,
       result: withCampaignFilled,
     },
     {
       change: 'sends an empty campaignIds to clear the campaigns',
       campaignIds: [],
-      body: 'id=0ce000000000004&campaignIds=',
+      body: 'campaignIds=&id=0ce000000000004',
       reply: bare,
       result: filled,
     },
@@ -178,8 +179,7 @@ describe('calendar.customEvents single events', () => {
   ])('update $change', async ({ campaignIds, body, reply, result }) => {
     const api = createFakeApi([{ Result: true, Item: reply }]);
 
-    const event = await api.client.publishing.calendar.customEvents.update({
-      id: bare.ID,
+    const event = await api.client.publishing.calendar.customEvents.update(bare.ID, {
       campaignIds,
     });
 
@@ -187,6 +187,27 @@ describe('calendar.customEvents single events', () => {
       { method: 'PUT', url: `${API}/calendar/custom-events`, body },
     ]);
     expect(event).toEqual(result);
+  });
+
+  it.each([
+    ['an empty id', '', 'an empty string'],
+    [
+      'the id inside the parameters, as 2.0.0 took it',
+      { id: bare.ID, title: 'Launch' },
+      'an object',
+    ],
+  ])('update refuses %s before anything is sent', async (_, id, kind) => {
+    const api = createFakeApi([]);
+
+    const error = await api.client.publishing.calendar.customEvents
+      .update(id as string, { title: 'Launch' })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OktopostArgumentError);
+    expect(error).toMatchObject({
+      message: `Cannot send id of PUT /calendar/custom-events: the value is ${kind}: pass a non-empty string, a finite number or a bigint`,
+    });
+    expect(api.requests).toEqual([]);
   });
 });
 

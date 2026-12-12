@@ -229,13 +229,12 @@ describe('publishing.posts.list', () => {
     expect(page.Items[1]).not.toHaveProperty('Message');
   });
 
-  it('sends boolean flags as getBoolean reads them', async () => {
-    // VariableValidation.php:107-123: 'true' is true and 'false' is false.
+  it('sends boolean flags as 1 and 0', async () => {
     const api = createFakeApi([{ Result: true, Items: [], Total: 0 }]);
 
     await api.client.publishing.posts.list({ withCampaigns: true, withTags: false });
 
-    expect(api.requests[0].url).toBe(`${API}/post?withCampaigns=true&withTags=false`);
+    expect(api.requests[0].url).toBe(`${API}/post?withCampaigns=1&withTags=0`);
   });
 
   it('listAll reads the embedded message the same way', async () => {
@@ -258,7 +257,7 @@ describe('publishing.posts.list', () => {
       api.client.publishing.posts.listAll({ withMessages: true }),
     );
 
-    expect(api.requests[0].url).toBe(`${API}/post?withMessages=true&_page=0&_count=100`);
+    expect(api.requests[0].url).toBe(`${API}/post?withMessages=1&_page=0&_count=100`);
     expect(posts[0].Message?.AltTexts).toEqual([]);
     expect(posts[0].Playlists).toBeNull();
   });

@@ -68,7 +68,7 @@ const writes: Array<[string, (client: Oktopost) => Promise<unknown>]> = [
   [
     'PUT',
     (client) =>
-      client.publishing.calendar.customEvents.update({ id: '0ce000000000001', title: 'Launch' }),
+      client.publishing.calendar.customEvents.update('0ce000000000001', { title: 'Launch' }),
   ],
   ['DELETE', (client) => client.publishing.tags.delete('0AF000000000001')],
 ];

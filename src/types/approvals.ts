@@ -1,4 +1,4 @@
-import type { Page } from './common.js';
+import type { Flag, Page } from './common.js';
 
 export interface WorkflowApprover {
   Id: string;
@@ -31,15 +31,15 @@ export interface WorkflowDetail extends Omit<Workflow, 'Status'> {
 }
 
 export interface WorkflowListParams {
-  withSteps?: 0 | 1;
+  withSteps?: Flag | undefined;
 }
 
 export interface WorkflowGetParams {
-  withSteps?: 0 | 1;
+  withSteps?: Flag | undefined;
 }
 
 export interface WorkflowStepListParams {
-  workflowId?: string;
+  workflowId?: string | undefined;
 }
 
 /** One approval or rejection in an item's history. */
@@ -83,18 +83,20 @@ export interface WorkflowItemAuthor {
 
 export interface WorkflowItemListParams {
   /** Zero-based. Leave it out for an account that has no workflows. */
-  _page?: number;
+  _page?: number | undefined;
   /** 1 to 1000; the API defaults to 20. */
-  _count?: number;
-  stepId?: string;
-  workflowId?: string;
-  withHistory?: 0 | 1;
-  withAuthors?: 0 | 1;
-  withSteps?: 0 | 1;
+  _count?: number | undefined;
+  stepId?: string | undefined;
+  workflowId?: string | undefined;
+  withHistory?: Flag | undefined;
+  withAuthors?: Flag | undefined;
+  withSteps?: Flag | undefined;
 }
 
 export interface WorkflowItemListResponse extends Page<WorkflowItem> {
+  /** By user id. Only with `withAuthors`, and not on a page without items. */
   Authors?: Record<string, WorkflowItemAuthor>;
+  /** By step id. Only with `withSteps`, and not on a page without items. */
   Steps?: Record<string, WorkflowStep>;
 }
 
@@ -109,20 +111,15 @@ export interface CreateWorkflowItemParams {
 
 export interface ApproveRejectParams {
   /** Up to 999 bytes. */
-  note?: string;
+  note?: string | undefined;
   /**
    * Only for `reject()`: rejects the item only while it is on this step, and does nothing once it
    * moved on. `approve()` ignores it.
    */
-  stepId?: string;
+  stepId?: string | undefined;
 }
 
-export interface WorkflowNoteAuthor {
-  Id: string;
-  Name: string;
-  Email: string;
-  LastLogin: string;
-}
+export type WorkflowNoteAuthor = WorkflowItemAuthor;
 
 export interface WorkflowItemNote {
   Id: string;

@@ -1,4 +1,4 @@
-import type { PaginationParams } from './common.js';
+import type { Flag, PaginationParams } from './common.js';
 
 export interface AdvocateProfile {
   Id: string;
@@ -173,14 +173,16 @@ export type AdvocateListAllParams = {
    * (descending) or `,1` (ascending, the default). Defaults to `name,1`. The API sorts by name,
    * ascending, for any other key.
    */
-  _order?: `${'name' | 'email' | 'lastboardlogin' | 'lastseen' | 'shares' | 'role'}${'' | ',0' | ',1'}`;
+  _order?:
+    | `${'name' | 'email' | 'lastboardlogin' | 'lastseen' | 'shares' | 'role'}${'' | ',0' | ',1'}`
+    | undefined;
   /** Advocates whose name or email contains this text. */
-  q?: string;
+  q?: string | undefined;
   /**
    * @deprecated Use `q`. The API searches name and email for both, and reads `email` only without
    * `q`.
    */
-  email?: string;
+  email?: string | undefined;
 } & (
   | {
       /**
@@ -188,15 +190,15 @@ export type AdvocateListAllParams = {
        * `BoardJoinDate`, `AgentId` and `AdvocateBoardAgentPostMode` to each row.
        */
       boardId?: undefined;
-      role?: never;
-      customFields?: never;
-      leaderboard?: never;
-      lastSeen?: never;
-      notSeen?: never;
-      neverSeen?: never;
-      sharesPeriod?: never;
-      shareAmountOperator?: never;
-      shareAmountValue?: never;
+      role?: undefined;
+      customFields?: undefined;
+      leaderboard?: undefined;
+      lastSeen?: undefined;
+      notSeen?: undefined;
+      neverSeen?: undefined;
+      sharesPeriod?: undefined;
+      shareAmountOperator?: undefined;
+      shareAmountValue?: undefined;
     }
   | ({
       /**
@@ -208,40 +210,40 @@ export type AdvocateListAllParams = {
        * A board role id, or several to match any of them. The built-in roles are `champion`,
        * `contributor` and `advocate`; a custom role goes by its id, not its name.
        */
-      role?: string | string[];
+      role?: string | readonly string[] | undefined;
       /**
        * Option ids keyed by custom field id (`0CF…`). A field matches its option, any of several,
        * or `none` for advocates without an answer; every field sent must match.
        */
-      customFields?: Record<string, string | string[]>;
+      customFields?: Record<string, string | readonly string[]> | undefined;
       /**
        * A leaderboard id, several to match any of them, or `none` for advocates on no leaderboard.
        */
-      leaderboard?: string | string[];
+      leaderboard?: string | readonly string[] | undefined;
       /** 1 to 365; defaults to 30. The days each advocate's `Shares` counts. */
-      sharesPeriod?: number;
+      sharesPeriod?: number | undefined;
       /** Keeps the advocates whose `Shares` compares so with `shareAmountValue`. */
-      shareAmountOperator?: AdvocateShareAmountOperator;
+      shareAmountOperator?: AdvocateShareAmountOperator | undefined;
       /** Defaults to 0. Read only with `shareAmountOperator`. */
-      shareAmountValue?: number;
+      shareAmountValue?: number | undefined;
     } & (
       | {
           /** 1 to 365. Advocates seen within the last N days. */
-          lastSeen?: number;
+          lastSeen?: number | undefined;
           notSeen?: undefined;
-          neverSeen?: false;
+          neverSeen?: false | 0 | undefined;
         }
       | {
           lastSeen?: undefined;
           /** 1 to 365. Advocates not seen within the last N days, including those never seen. */
-          notSeen?: number;
-          neverSeen?: false;
+          notSeen?: number | undefined;
+          neverSeen?: false | 0 | undefined;
         }
       | {
           lastSeen?: undefined;
           notSeen?: undefined;
           /** Advocates who have never logged in to the board. */
-          neverSeen?: boolean;
+          neverSeen?: Flag | undefined;
         }
     ))
 );
@@ -249,11 +251,11 @@ export type AdvocateListAllParams = {
 export type AdvocateListParams = AdvocateListAllParams &
   Omit<PaginationParams, '_count' | '_order'> & {
     /** 1 to 100; defaults to 25. */
-    _count?: number;
+    _count?: number | undefined;
   };
 
 export interface AdvocateGetParams {
-  boardId?: string;
+  boardId?: string | undefined;
 }
 
 export interface InviteAdvocateBase {
@@ -262,9 +264,9 @@ export interface InviteAdvocateBase {
    * The id or the name of one of the board's roles; defaults to `contributor`. Ignored with
    * `userId`.
    */
-  role?: string;
+  role?: string | undefined;
   /** A note added to the invitation email. Up to 1024 bytes. */
-  message?: string;
+  message?: string | undefined;
 }
 
 /** Invite a brand-new advocate by email. */
@@ -275,17 +277,17 @@ export interface NewInviteAdvocateParams extends InviteAdvocateBase {
   /** Up to 32 bytes. */
   lastName: string;
   /** Option ids by custom field id (`0CF…`), both from `listCustomFields()`. */
-  customFields?: Record<string, string>;
-  userId?: never;
+  customFields?: Record<string, string> | undefined;
+  userId?: undefined;
 }
 
 /** Re-invite an existing board advocate by user ID. */
 export interface ReInviteAdvocateParams extends InviteAdvocateBase {
   userId: string;
-  email?: never;
-  firstName?: never;
-  lastName?: never;
-  customFields?: never;
+  email?: undefined;
+  firstName?: undefined;
+  lastName?: undefined;
+  customFields?: undefined;
 }
 
 export type InviteAdvocateParams = NewInviteAdvocateParams | ReInviteAdvocateParams;
@@ -306,20 +308,20 @@ export interface NewBulkInviteAdvocateEntry {
   firstName: string;
   lastName: string;
   /** The id or the name of one of the board's roles; defaults to the board's default role. */
-  role?: string;
+  role?: string | undefined;
   /** Option ids by custom field id (`0CF…`), both from `listCustomFields()`. */
-  customFields?: Record<string, string>;
-  userId?: never;
+  customFields?: Record<string, string> | undefined;
+  userId?: undefined;
 }
 
 /** Re-invite entry for a bulk request. Targets an existing board advocate. */
 export interface ReBulkInviteAdvocateEntry {
   userId: string;
-  email?: never;
-  firstName?: never;
-  lastName?: never;
-  role?: never;
-  customFields?: never;
+  email?: undefined;
+  firstName?: undefined;
+  lastName?: undefined;
+  role?: undefined;
+  customFields?: undefined;
 }
 
 export type BulkInviteAdvocateEntry = NewBulkInviteAdvocateEntry | ReBulkInviteAdvocateEntry;
@@ -327,9 +329,9 @@ export type BulkInviteAdvocateEntry = NewBulkInviteAdvocateEntry | ReBulkInviteA
 export interface BulkInviteAdvocatesParams {
   boardId: string;
   /** 1 to 100 entries. */
-  users: BulkInviteAdvocateEntry[];
+  users: readonly BulkInviteAdvocateEntry[];
   /** A note added to every invitation email. Up to 1024 bytes. */
-  message?: string;
+  message?: string | undefined;
 }
 
 export interface BulkInviteAdvocateError {
@@ -364,11 +366,11 @@ export type AdvocateChanges =
        * Option ids keyed by custom field id (`0CF…`); `''` empties an optional field. Fields left
        * out keep their answer. At least one field.
        */
-      customFields?: Record<string, string>;
+      customFields?: Record<string, string> | undefined;
     }
   | {
       /** A board role id, or a role name (any case). Not empty. */
-      role?: string;
+      role?: string | undefined;
       /**
        * Option ids keyed by custom field id (`0CF…`); `''` empties an optional field. Fields left
        * out keep their answer. At least one field.
@@ -390,7 +392,7 @@ export interface BulkUpdateAdvocatesParams {
   /** The board the advocates are on. */
   boardId: string;
   /** 1 to 100 entries. */
-  users: BulkUpdateAdvocateEntry[];
+  users: readonly BulkUpdateAdvocateEntry[];
 }
 
 /**
@@ -399,10 +401,7 @@ export interface BulkUpdateAdvocatesParams {
  * entry is not always untouched: one with "Role updated, but failed to update custom fields" has
  * its new role.
  */
-export interface BulkUpdateAdvocatesResponse {
-  Users: InvitedAdvocateUser[];
-  Errors: BulkInviteAdvocateError[];
-}
+export type BulkUpdateAdvocatesResponse = BulkInviteAdvocatesResponse;
 
 export interface BoardConfig {
   AdvocateLimit: number | null;
@@ -655,40 +654,42 @@ export interface StoryListItem extends Omit<
 }
 
 export interface StoryListParams {
-  boardId?: string;
+  boardId?: string | undefined;
   /** `scheduled`, `published` and `expired` match approved stories only. */
-  status?: 'draft' | 'scheduled' | 'published' | 'expired';
+  status?: 'draft' | 'scheduled' | 'published' | 'expired' | undefined;
   /**
    * `pending` and `rejected` match the story's `Status`; `approved` only the stories approved in a
    * workflow.
    */
-  approveStatus?: 'pending' | 'rejected' | 'approved';
+  approveStatus?: 'pending' | 'rejected' | 'approved' | undefined;
   /** Up to 100 user ids, as a list or separated by commas. An unknown id is a 400. */
-  createdBy?: string | string[];
+  createdBy?: string | readonly string[] | undefined;
   /** Up to 100 topic ids, as a list or separated by commas. An unknown id is a 400. */
-  topicIds?: string | string[];
+  topicIds?: string | readonly string[] | undefined;
   /** Tag ids separated by commas. An unknown id matches nothing. */
-  tagIds?: string;
+  tagIds?: string | undefined;
   /** `true` for featured stories only, `false` for the others. */
-  isFeatured?: boolean;
+  isFeatured?: Flag | undefined;
   /** `true` for repost stories only, `false` for the others. */
-  isRepost?: boolean;
+  isRepost?: Flag | undefined;
   /** Text in the title or description. */
-  q?: string;
-  _page?: number;
+  q?: string | undefined;
+  _page?: number | undefined;
   /** 1 to 100; defaults to 20. */
-  _count?: number;
+  _count?: number | undefined;
   /**
    * `created`, `publishDate`, `expirationDate`, `shareCount` or `isFeatured`, optionally followed
    * by `,0` (descending, the default) or `,1` (ascending). Without `_order` stories come newest
    * `publishDate` first.
    */
-  _order?: `${'created' | 'publishDate' | 'expirationDate' | 'shareCount' | 'isFeatured'}${'' | ',0' | ',1'}`;
+  _order?:
+    | `${'created' | 'publishDate' | 'expirationDate' | 'shareCount' | 'isFeatured'}${'' | ',0' | ',1'}`
+    | undefined;
 }
 
 export interface CreateNormalStoryParams {
   /** Defaults to the account's oldest active board. */
-  boardId?: string;
+  boardId?: string | undefined;
   /** Up to 1024 bytes. `''` with `link` takes the title of the page. */
   title: string;
   /** Up to 1024 bytes. `''` with `link` takes the description of the page. */
@@ -698,31 +699,31 @@ export interface CreateNormalStoryParams {
    * Media ids separated by commas. With `link` only the first counts: a still image, shown in place
    * of the image of the page.
    */
-  mediaIds?: string;
-  link?: string;
+  mediaIds?: string | undefined;
+  link?: string | undefined;
   /** Up to 15 message ids separated by commas, for the advocates to share. */
-  messageIds?: string;
+  messageIds?: string | undefined;
   /** Topic ids separated by commas. Required when the board has topics. */
-  topicIds?: string;
-  tagIds?: string;
+  topicIds?: string | undefined;
+  tagIds?: string | undefined;
   /**
    * Tag names; the API creates the ones it does not know when the caller may create tags. Up to 100
-   * names of up to 64 characters. Send either `tags` or `tagIds`: both non-empty is a 400. An empty
-   * list sends nothing, so use `tagIds: ''` to clear the tags.
+   * names of up to 64 characters. Send either `tags` or `tagIds`: both non-empty is a 400, and with
+   * `tags: []` the API ignores `tagIds`.
    */
-  tags?: string[];
+  tags?: readonly string[] | undefined;
   /** Unix time in seconds, not milliseconds. Defaults to now. */
-  publishDatetime?: number;
+  publishDatetime?: number | undefined;
   /**
    * Unix time in seconds, not milliseconds. Defaults to the board's own expiration period, counted
    * from `publishDatetime`.
    */
-  expirationDatetime?: number;
-  isDraft?: boolean;
-  isFeatured?: boolean;
-  workflowId?: string;
+  expirationDatetime?: number | undefined;
+  isDraft?: Flag | undefined;
+  isFeatured?: Flag | undefined;
+  workflowId?: string | undefined;
   /** Not allowed on a normal story. Provide `postlogId` to create a repost story instead. */
-  postlogId?: never;
+  postlogId?: undefined;
 }
 
 export interface CreateRepostStoryParams {
@@ -734,92 +735,96 @@ export interface CreateRepostStoryParams {
    */
   postlogId: string;
   /** Defaults to the account's oldest active board. */
-  boardId?: string;
-  title?: string;
-  description?: string;
-  campaignId?: string;
+  boardId?: string | undefined;
+  title?: string | undefined;
+  description?: string | undefined;
+  campaignId?: string | undefined;
   /** Topic ids separated by commas. Required when the board has topics. */
-  topicIds?: string;
-  tagIds?: string;
+  topicIds?: string | undefined;
+  tagIds?: string | undefined;
   /**
    * Tag names; the API creates the ones it does not know when the caller may create tags. Up to 100
-   * names of up to 64 characters. Send either `tags` or `tagIds`: both non-empty is a 400. An empty
-   * list sends nothing, so use `tagIds: ''` to clear the tags.
+   * names of up to 64 characters. Send either `tags` or `tagIds`: both non-empty is a 400, and with
+   * `tags: []` the API ignores `tagIds`.
    */
-  tags?: string[];
+  tags?: readonly string[] | undefined;
   /** Unix time in seconds, not milliseconds. Defaults to now. */
-  publishDatetime?: number;
+  publishDatetime?: number | undefined;
   /**
    * Unix time in seconds, not milliseconds. Defaults to the board's own expiration period, counted
    * from `publishDatetime`.
    */
-  expirationDatetime?: number;
-  isDraft?: boolean;
-  isFeatured?: boolean;
-  workflowId?: string;
+  expirationDatetime?: number | undefined;
+  isDraft?: Flag | undefined;
+  isFeatured?: Flag | undefined;
+  workflowId?: string | undefined;
   /**
    * Creates messages for the advocates in the background. Send `title` too: without one no messages
    * are created.
    */
-  generateMessages?: boolean;
+  generateMessages?: Flag | undefined;
 }
 
 export type CreateStoryParams = CreateNormalStoryParams | CreateRepostStoryParams;
 
+/**
+ * `''` leaves `title` or `description` as it was. It removes `link`, `mediaIds`, `messageIds`,
+ * `topicIds` or `tagIds` from the story.
+ */
 export interface UpdateStoryParams {
   /**
    * Leave it out: it does not move the story, and with it `topicIds` is required when that board
    * has topics.
    */
-  boardId?: string;
+  boardId?: string | undefined;
   /** Up to 1024 bytes. */
-  title?: string;
+  title?: string | undefined;
   /** Up to 1024 bytes. */
-  description?: string;
-  campaignId?: string;
+  description?: string | undefined;
+  campaignId?: string | undefined;
   /** Media ids separated by commas, replacing the story's media. */
-  mediaIds?: string;
+  mediaIds?: string | undefined;
   /** Send `title` and `description` with it, or the texts of the page replace them. */
-  link?: string;
+  link?: string | undefined;
   /** Up to 15 message ids separated by commas, replacing the story's messages. */
-  messageIds?: string;
+  messageIds?: string | undefined;
   /** Topic ids separated by commas, replacing the story's topics. */
-  topicIds?: string;
+  topicIds?: string | undefined;
   /** Tag ids separated by commas, replacing the story's tags; `''` removes them all. */
-  tagIds?: string;
+  tagIds?: string | undefined;
   /**
-   * Tag names; the API creates the ones it does not know when the caller may create tags. Up to 100
-   * names of up to 64 characters. Send either `tags` or `tagIds`: both non-empty is a 400. An empty
-   * list sends nothing, so use `tagIds: ''` to clear the tags.
+   * Tag names, replacing the story's tags; `[]` removes them all. The API creates the ones it does
+   * not know when the caller may create tags. Up to 100 names of up to 64 characters. Send either
+   * `tags` or `tagIds`: both non-empty is a 400, and with `tags: []` the API ignores `tagIds`.
    */
-  tags?: string[];
+  tags?: readonly string[] | undefined;
   /** Unix time in seconds, not milliseconds. */
-  publishDatetime?: number;
+  publishDatetime?: number | undefined;
   /** Unix time in seconds, not milliseconds. */
-  expirationDatetime?: number;
+  expirationDatetime?: number | undefined;
   /**
    * `true` turns the story into a draft, `false` publishes it. Leave it out to keep the status.
    */
-  isDraft?: boolean;
-  isFeatured?: boolean;
+  isDraft?: Flag | undefined;
+  isFeatured?: Flag | undefined;
   /** Send `isDraft: false` with it to send the story for approval. */
-  workflowId?: string;
+  workflowId?: string | undefined;
 }
 
 export interface CreateBoardMessageParams {
   boardId: string;
   messageId: string;
   /** `YYYY-MM-DD HH:MM:SS`, UTC; defaults to now. */
-  startDate?: string;
+  startDate?: string | undefined;
   /** `YYYY-MM-DD HH:MM:SS`, UTC; defaults to six months from now. */
-  expireDate?: string;
-  important?: 0 | 1;
+  expireDate?: string | undefined;
+  important?: Flag | undefined;
   /**
    * Up to 100 ids of this board's topics, separated by commas. They replace the topics the message
    * has on the board; without them it keeps those. After a 400 over the topics, send the call again
    * with valid ids, or call `delete()` to take the message off the board.
    */
-  topicIds?: string;
+  topicIds?: string | undefined;
 }
 
 export interface DeleteBoardMessageParams {
@@ -860,16 +865,18 @@ export interface BoardTopic {
 }
 
 export interface TopicListParams {
-  q?: string;
-  boardId?: string;
-  _page?: number;
+  q?: string | undefined;
+  boardId?: string | undefined;
+  _page?: number | undefined;
   /** 1 to 1000; defaults to 25. */
-  _count?: number;
+  _count?: number | undefined;
   /**
    * `id`, `name`, `used`, `subscribers`, `lastUsed` or `created`, optionally followed by `,0`
    * (descending, the default) or `,1` (ascending). Defaults to `created,0`, newest first.
    */
-  _order?: `${'id' | 'name' | 'used' | 'subscribers' | 'lastUsed' | 'created'}${'' | ',0' | ',1'}`;
+  _order?:
+    | `${'id' | 'name' | 'used' | 'subscribers' | 'lastUsed' | 'created'}${'' | ',0' | ',1'}`
+    | undefined;
 }
 
 export interface CreateTopicParams {

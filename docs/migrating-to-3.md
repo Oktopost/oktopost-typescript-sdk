@@ -26,6 +26,8 @@ These calls compile as before and behave differently.
 | The clients of one account wait for each other, and `timeout` does not count that wait                               | [The shared throttle](#the-shared-throttle)                         |
 | The constructor refuses options that 2.0.0 accepted, such as `timeout: 0` or a plain `http` `baseUrl`                | [Client options](#client-options)                                   |
 | An empty or `undefined` id, a `Date` or a `Map` as a parameter, and a path without `/` throw before anything is sent | [Values the SDK refuses to send](#values-the-sdk-refuses-to-send)   |
+| A boolean parameter is sent as `1` or `0`                                                                            | [Booleans in a request](#booleans-in-a-request)                     |
+| `tags: []` on a message or a story means no tags; only JavaScript code could send it before                          | [Method by method](#method-by-method)                               |
 | `getHttpClient().put()` and `delete()` send their parameters on the query string                                     | [Calls through `getHttpClient()`](#calls-through-gethttpclient)     |
 | `onRequest` gets no `Authorization` header; `onResponse` is called for every status, with its own copy of the body   | [Hooks](#hooks)                                                     |
 | A response without the key a method reads throws, instead of resolving to `undefined`, `[]` or `{}`                  | [A key missing from a response](#a-key-missing-from-a-response)     |
@@ -329,18 +331,20 @@ The types are `UserOrder`, `CampaignOrder`, `MessageOrder`, `PostOrder`, `TagOrd
 
 ### Method by method
 
-| Method                                    | What to change                                                                                                                                                                                                                                                                                                           |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `advocacy.advocates.list()`               | Add `boardId` when you pass `role`, `customFields`, `leaderboard`, `lastSeen`, `notSeen`, `neverSeen`, `sharesPeriod`, `shareAmountOperator` or `shareAmountValue`, and pass one of `lastSeen`, `notSeen` and `neverSeen`, not two. The API answers 400 otherwise. The params of `listAll()` are `AdvocateListAllParams` |
-| `approvals.workflowItems.list()`          | `page` is `_page` and `count` is `_count`. The API never read the old names, so every call returned the first 20 items                                                                                                                                                                                                   |
-| `events.webhooks.update()`                | Remove `isHidden`: the API ignores it on an update                                                                                                                                                                                                                                                                       |
-| `inbox.comments.list()`                   | Replace `postlogId` with `inbox.comments.listByPostlog(postlogId)`. The API ignored it and returned the comments of the whole account                                                                                                                                                                                    |
-| `inbox.conversationTags.list()`           | `_count` is 1 to 20 instead of 25, 50 or 100, which the API refuses                                                                                                                                                                                                                                                      |
-| `media.uploads.list()`, `listAll()`       | Pass `source` as the upload was created with it, and remove an `encodeURIComponent()` around it. The API decodes the URL once more, as its docs say; the SDK encodes it for that now                                                                                                                                     |
-| `publishing.messages.list()`, `listAll()` | Pass `campaignId`, `ids` or both: the API answers 400 without either. The params of `listAll()` are `MessageListAllParams`. Remove `network`, which the API never applied, and filter the result                                                                                                                         |
-| `publishing.posts.list()`, `listAll()`    | Remove `source: 'Embedded'` and `'Native'`, which the API refuses as a filter                                                                                                                                                                                                                                            |
-| `streams.streams.create()`                | See below                                                                                                                                                                                                                                                                                                                |
-| `streams.streams.list()`                  | Replace `position`, which the API never read as a filter, with `_order: 'position,1'`                                                                                                                                                                                                                                    |
+| Method                                                                              | What to change                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `advocacy.advocates.list()`                                                         | Add `boardId` when you pass `role`, `customFields`, `leaderboard`, `lastSeen`, `notSeen`, `neverSeen`, `sharesPeriod`, `shareAmountOperator` or `shareAmountValue`, and pass one of `lastSeen`, `notSeen` and `neverSeen`, not two. The API answers 400 otherwise. The params of `listAll()` are `AdvocateListAllParams`          |
+| `approvals.workflowItems.list()`                                                    | `page` is `_page` and `count` is `_count`. The API never read the old names, so every call returned the first 20 items                                                                                                                                                                                                            |
+| `events.webhooks.update()`                                                          | Remove `isHidden`: the API ignores it on an update                                                                                                                                                                                                                                                                                |
+| `inbox.comments.list()`                                                             | Replace `postlogId` with `inbox.comments.listByPostlog(postlogId)`. The API ignored it and returned the comments of the whole account                                                                                                                                                                                             |
+| `inbox.conversationTags.list()`                                                     | `_count` is 1 to 20 instead of 25, 50 or 100, which the API refuses                                                                                                                                                                                                                                                               |
+| `media.uploads.list()`, `listAll()`                                                 | Pass `source` as the upload was created with it, and remove an `encodeURIComponent()` around it. The API decodes the URL once more, as its docs say; the SDK encodes it for that now                                                                                                                                              |
+| `advocacy.stories.create()`, `update()`, `publishing.messages.create()`, `update()` | The new `tags` takes tag names. `tags: []` means no tags: an update removes them, and a new message does not take its campaign's. With `tags: []` the API ignores `tagIds`. 2.0.0 had no `tags` in its types, but passed on a list that JavaScript code gave and sent nothing for an empty one: leave `tags` out to keep the tags |
+| `publishing.calendar.customEvents.update()`                                         | Pass the id first, as in every other `update()`: `update({ id, title })` is `update(id, { title })`                                                                                                                                                                                                                               |
+| `publishing.messages.list()`, `listAll()`                                           | Pass `campaignId`, `ids` or both: the API answers 400 without either. The params of `listAll()` are `MessageListAllParams`. Remove `network`, which the API never applied, and filter the result                                                                                                                                  |
+| `publishing.posts.list()`, `listAll()`                                              | Remove `source: 'Embedded'` and `'Native'`, which the API refuses as a filter                                                                                                                                                                                                                                                     |
+| `streams.streams.create()`                                                          | See below                                                                                                                                                                                                                                                                                                                         |
+| `streams.streams.list()`                                                            | Replace `position`, which the API never read as a filter, with `_order: 'position,1'`                                                                                                                                                                                                                                             |
 
 `streams.streams.create()` failed on every call. It takes the profile as `credential`, and the API takes the network from the profile. A `keyword` stream needs `keyword`, a `feed` stream needs `user`, an X handle:
 
@@ -473,40 +477,42 @@ for (const entry of Items) {
 
 ### Fields with another type
 
-| Field                                     | 2.0.0                     | 3.0.0                                                                                               |
-| ----------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------- |
-| `Advocate.Topics`                         | topic ids                 | a list of `{ Id, Name }`                                                                            |
-| `AdvocateCustomField.Option`              | `Record<string, unknown>` | `{ ID, Value }`, or `{}` when the advocate left the field blank: check `Option.Value !== undefined` |
-| `BoardConfig.NotificationsTimeUTC`        | `string`                  | `number`                                                                                            |
-| `BoardConfig.SignUpDomains`               | `boolean`                 | `string`, the domains separated by commas                                                           |
-| `CalendarResponse.Media`                  | `unknown[]`               | a map of `CalendarMedia` keyed by id                                                                |
-| `DashboardListItem.LinkSharingVisibility` | `string`                  | `'none' \| 'anyone' \| 'anyone_with_password'`                                                      |
-| `DashboardReportData.Data`                | a list of rows            | the rows, or one object for a KPI widget                                                            |
-| `ExportDestination.Email`                 | `string`                  | `string \| string[]`                                                                                |
-| `FirstComment.ScheduledAt`                | `number`                  | a date string                                                                                       |
-| `MediaItem.VideoId`                       | `string`                  | `number`                                                                                            |
-| `Story.PreviewFrame`                      | `string \| null`          | `number \| null`                                                                                    |
-| `Topic.Used`, `Subscribers`               | `string`                  | `number`                                                                                            |
-| `TargetingPreset.Geography`               | `string[]`                | a list of `{ value, name }`                                                                         |
-| `User.HasBrowserExtension`                | `number`                  | `number`, or `''` on a user just created                                                            |
-| `UserListItem.Role`                       | `UserRole`                | `string`, since an account may have custom roles                                                    |
-| `VideoValidation.errors`                  | `string[]`                | an object keyed by the rule the video breaks, `{}` when it is valid                                 |
+| Field                                        | 2.0.0                     | 3.0.0                                                                                               |
+| -------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------- |
+| `Advocate.Topics`                            | topic ids                 | a list of `{ Id, Name }`                                                                            |
+| `AdvocateCustomField.Option`                 | `Record<string, unknown>` | `{ ID, Value }`, or `{}` when the advocate left the field blank: check `Option.Value !== undefined` |
+| `BoardConfig.NotificationsTimeUTC`           | `string`                  | `number`                                                                                            |
+| `BoardConfig.SignUpDomains`                  | `boolean`                 | `string`, the domains separated by commas                                                           |
+| `CalendarResponse.Media`                     | `unknown[]`               | a map of `CalendarMedia` keyed by id                                                                |
+| `DashboardListItem.LinkSharingVisibility`    | `string`                  | `'none' \| 'anyone' \| 'anyone_with_password'`                                                      |
+| `DashboardReportData.Data`                   | a list of rows            | the rows, or one object for a KPI widget                                                            |
+| `ExportDestination.Email`                    | `string`                  | `string \| string[]`                                                                                |
+| `FirstComment.ScheduledAt`                   | `number`                  | a date string                                                                                       |
+| `MediaItem.VideoId`                          | `string`                  | `number`                                                                                            |
+| `MessageListItem.Network`, `Message.Network` | `Network`                 | `SocialNetwork`, which has no `YouTube`: compare with `'Youtube'`, as the API writes it             |
+| `SocialProfile.Network`                      | `string`                  | `SocialNetwork`                                                                                     |
+| `Story.PreviewFrame`                         | `string \| null`          | `number \| null`                                                                                    |
+| `Topic.Used`, `Subscribers`                  | `string`                  | `number`                                                                                            |
+| `TargetingPreset.Geography`                  | `string[]`                | a list of `{ value, name }`                                                                         |
+| `User.HasBrowserExtension`                   | `number`                  | `number`, or `''` on a user just created                                                            |
+| `UserListItem.Role`                          | `UserRole`                | `string`, since an account may have custom roles                                                    |
+| `VideoValidation.errors`                     | `string[]`                | an object keyed by the rule the video breaks, `{}` when it is valid                                 |
 
 The calendar has another time zone than the other results: `CalendarPost.StartDateTime` is in the time zone of the API user, and the new `CalendarPost.StartDateTimeUTC` is the same moment in UTC.
 
 These types have new members, so an exhaustive `switch` over one of them needs the new cases:
 
-| Type                   | New members                                 |
-| ---------------------- | ------------------------------------------- |
-| `Network`              | `TikTok`, `Threads`, `Bluesky`, `WhatsApp`  |
-| `PostStatus`           | `running`, `deleted`                        |
-| `PostSource`           | `Native`                                    |
-| `MediaType`            | `Audio`                                     |
-| `SocialProfile.Status` | `deleted`                                   |
-| `Conversation.Status`  | `deleted`, `placeholder`                    |
-| `Postlog.Status`       | `deleted`, and `error` in place of `failed` |
-| `ExportDetail.Status`  | `hidden`                                    |
-| `WebhookEventType`     | `nativePostAdded`, `newClick`               |
+| Type                       | New members                                 |
+| -------------------------- | ------------------------------------------- |
+| `Network`, `SocialNetwork` | `TikTok`, `Threads`, `Bluesky`, `WhatsApp`  |
+| `PostStatus`               | `running`, `deleted`                        |
+| `PostSource`               | `Native`                                    |
+| `MediaType`                | `Audio`                                     |
+| `SocialProfile.Status`     | `deleted`                                   |
+| `Conversation.Status`      | `deleted`, `placeholder`                    |
+| `Postlog.Status`           | `deleted`, and `error` in place of `failed` |
+| `ExportDetail.Status`      | `hidden`                                    |
+| `WebhookEventType`         | `nativePostAdded`, `newClick`               |
 
 ### Fields that may be missing or `null`
 
@@ -739,6 +745,10 @@ await client.publishing.posts.create({
   startDateTime,
 });
 ```
+
+### Booleans in a request
+
+`true` is sent as `1` and `false` as `0`, on the query string and in the body, in calls through `getHttpClient()` too. 2.0.0 sent the words. Every endpoint reads the digits, so your calls need no change; a test that checks the URL or the body does. Every yes/no parameter now takes a boolean, `0` or `1`, whichever of them it took before: its type is `Flag`.
 
 ### Calls through `getHttpClient()`
 

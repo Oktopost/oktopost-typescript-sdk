@@ -14,14 +14,14 @@ export interface UpdateStreamTabParams {
 }
 
 export interface StreamTabListParams {
-  _page?: number;
+  _page?: number | undefined;
   /** 1 to 100; defaults to 25. */
-  _count?: number;
+  _count?: number | undefined;
   /**
    * `name` or `created`, optionally followed by `,0` (descending, the default) or `,1`
    * (ascending). Defaults to `created,0`, newest first.
    */
-  _order?: `${'name' | 'created'}${'' | ',0' | ',1'}`;
+  _order?: `${'name' | 'created'}${'' | ',0' | ',1'}` | undefined;
 }
 
 export interface Stream {
@@ -43,15 +43,15 @@ export interface Stream {
 
 /** The API lists the streams of the API user only. */
 export interface StreamListParams {
-  streamTabId?: string;
-  _page?: number;
+  streamTabId?: string | undefined;
+  _page?: number | undefined;
   /** 1 to 100; defaults to 25. */
-  _count?: number;
+  _count?: number | undefined;
   /**
    * `position` or `created`, optionally followed by `,0` (descending, the default) or `,1`
    * (ascending). Defaults to `created,0`, newest first.
    */
-  _order?: `${'position' | 'created'}${'' | ',0' | ',1'}`;
+  _order?: `${'position' | 'created'}${'' | ',0' | ',1'}` | undefined;
 }
 
 /**
@@ -69,7 +69,7 @@ export type CreateStreamParams = {
    * Defaults to `0`. The stream with the lowest position of its tab is first, and a position may be
    * negative. When another stream has this position, the streams from it on move one down.
    */
-  position?: number;
+  position?: number | undefined;
 } & (
   | { type: 'keyword'; keyword: string }
   | {

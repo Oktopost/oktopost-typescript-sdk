@@ -1,3 +1,5 @@
+import type { Flag } from './common.js';
+
 export interface LeadProfile {
   Network: string;
   Url: string | null;
@@ -36,12 +38,12 @@ export interface Lead {
 
 export interface LeadListParams {
   /** Text in the email when it contains `@` or is a host name, otherwise text in the name. */
-  search?: string;
-  _page?: number;
+  search?: string | undefined;
+  _page?: number | undefined;
   /** 1 to 100; defaults to 25. */
-  _count?: number;
+  _count?: number | undefined;
   /** `true` adds the leads without an email; the list has only those with one otherwise. */
-  all_leads?: boolean;
+  all_leads?: Flag | undefined;
 }
 
 export interface LeadActivity {
@@ -58,11 +60,11 @@ export interface LeadActivity {
 }
 
 export interface LeadActivityListParams {
-  leadId?: string;
+  leadId?: string | undefined;
   /** 1 to 100; the API defaults to 25. */
-  _count?: number;
+  _count?: number | undefined;
   /** The `Next` of the previous page. */
-  next?: string;
+  next?: string | undefined;
 }
 
 /** The API pages lead activities by the `Next` cursor and sends no `Total`. */

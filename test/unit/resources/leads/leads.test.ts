@@ -37,10 +37,8 @@ describe('leads.leads at the fetch boundary', () => {
   it.each([
     ['no filter', undefined, '/lead'],
     ['a search', { search: 'john' }, '/lead?search=john'],
-    // VariableValidation::getBoolean reads the text true as true and false as false
-    // (VariableValidation.php:107-123).
-    ['all_leads: true', { all_leads: true }, '/lead?all_leads=true'],
-    ['all_leads: false', { all_leads: false }, '/lead?all_leads=false'],
+    ['all_leads: true', { all_leads: true }, '/lead?all_leads=1'],
+    ['all_leads: false', { all_leads: false }, '/lead?all_leads=0'],
   ])('list with %s sends its query and resolves to the page', async (_, params, path) => {
     // LeadController.php:134-192.
     const api = createFakeApi([{ Result: true, Items: [lead(1)], Total: 1 }]);

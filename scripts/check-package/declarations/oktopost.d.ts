@@ -59,10 +59,10 @@ interface AdvocateAgent {
 type AdvocateChanges =
   | {
       role: string;
-      customFields?: Record<string, string>;
+      customFields?: Record<string, string> | undefined;
     }
   | {
-      role?: string;
+      role?: string | undefined;
       customFields: Record<string, string>;
     };
 interface AdvocateCustomField {
@@ -89,7 +89,7 @@ interface AdvocateCustomFieldAnswer {
   }>;
 }
 interface AdvocateGetParams {
-  boardId?: string;
+  boardId?: string | undefined;
 }
 interface AdvocateLeaderboardRank {
   Id: string;
@@ -100,45 +100,47 @@ interface AdvocateLeaderboardRank {
   TotalRanks: number;
 }
 type AdvocateListAllParams = {
-  _order?: `${'name' | 'email' | 'lastboardlogin' | 'lastseen' | 'shares' | 'role'}${'' | ',0' | ',1'}`;
-  q?: string;
-  email?: string;
+  _order?:
+    | `${'name' | 'email' | 'lastboardlogin' | 'lastseen' | 'shares' | 'role'}${'' | ',0' | ',1'}`
+    | undefined;
+  q?: string | undefined;
+  email?: string | undefined;
 } & (
   | {
       boardId?: undefined;
-      role?: never;
-      customFields?: never;
-      leaderboard?: never;
-      lastSeen?: never;
-      notSeen?: never;
-      neverSeen?: never;
-      sharesPeriod?: never;
-      shareAmountOperator?: never;
-      shareAmountValue?: never;
+      role?: undefined;
+      customFields?: undefined;
+      leaderboard?: undefined;
+      lastSeen?: undefined;
+      notSeen?: undefined;
+      neverSeen?: undefined;
+      sharesPeriod?: undefined;
+      shareAmountOperator?: undefined;
+      shareAmountValue?: undefined;
     }
   | ({
       boardId: string;
-      role?: string | string[];
-      customFields?: Record<string, string | string[]>;
-      leaderboard?: string | string[];
-      sharesPeriod?: number;
-      shareAmountOperator?: AdvocateShareAmountOperator;
-      shareAmountValue?: number;
+      role?: string | readonly string[] | undefined;
+      customFields?: Record<string, string | readonly string[]> | undefined;
+      leaderboard?: string | readonly string[] | undefined;
+      sharesPeriod?: number | undefined;
+      shareAmountOperator?: AdvocateShareAmountOperator | undefined;
+      shareAmountValue?: number | undefined;
     } & (
       | {
-          lastSeen?: number;
+          lastSeen?: number | undefined;
           notSeen?: undefined;
-          neverSeen?: false;
+          neverSeen?: false | 0 | undefined;
         }
       | {
           lastSeen?: undefined;
-          notSeen?: number;
-          neverSeen?: false;
+          notSeen?: number | undefined;
+          neverSeen?: false | 0 | undefined;
         }
       | {
           lastSeen?: undefined;
           notSeen?: undefined;
-          neverSeen?: boolean;
+          neverSeen?: Flag | undefined;
         }
     ))
 );
@@ -164,7 +166,7 @@ interface AdvocateListItem {
 }
 type AdvocateListParams = AdvocateListAllParams &
   Omit<PaginationParams, '_count' | '_order'> & {
-    _count?: number;
+    _count?: number | undefined;
   };
 interface AdvocateProfile {
   Id: string;
@@ -245,12 +247,12 @@ declare class ApprovalsNamespace {
   constructor(httpClient: BaseHttpClient);
 }
 interface ApproveRejectParams {
-  note?: string;
-  stepId?: string;
+  note?: string | undefined;
+  stepId?: string | undefined;
 }
 interface AssignConversationParams {
   assignee_id: string;
-  note?: string;
+  note?: string | undefined;
 }
 declare class BaseHttpClient {
   #private;
@@ -390,8 +392,8 @@ interface BulkInviteAdvocateError {
 }
 interface BulkInviteAdvocatesParams {
   boardId: string;
-  users: BulkInviteAdvocateEntry[];
-  message?: string;
+  users: readonly BulkInviteAdvocateEntry[];
+  message?: string | undefined;
 }
 interface BulkInviteAdvocatesResponse {
   Users: InvitedAdvocateUser[];
@@ -402,12 +404,9 @@ type BulkUpdateAdvocateEntry = AdvocateChanges & {
 };
 interface BulkUpdateAdvocatesParams {
   boardId: string;
-  users: BulkUpdateAdvocateEntry[];
+  users: readonly BulkUpdateAdvocateEntry[];
 }
-interface BulkUpdateAdvocatesResponse {
-  Users: InvitedAdvocateUser[];
-  Errors: BulkInviteAdvocateError[];
-}
+type BulkUpdateAdvocatesResponse = BulkInviteAdvocatesResponse;
 interface CalendarCampaign {
   Color: string;
   Id: string;
@@ -454,25 +453,26 @@ declare class CalendarCustomEventsResource extends BaseResource {
     options?: CallOptions,
   ): Promise<CustomCalendarEvent>;
   update(
+    id: string,
     params: UpdateCustomCalendarEventParams,
     options?: CallOptions,
   ): Promise<CustomCalendarEvent>;
   delete(id: string, options?: CallOptions): Promise<void>;
 }
 interface CalendarFilters {
-  campaigns?: string[];
-  campaignTags?: string[];
-  credentials?: string[];
-  messages?: string[];
-  messageTags?: string[];
-  networks?: string[];
-  postSources?: string[];
-  statuses?: string[];
-  teams?: string[];
-  users?: string[];
-  hasFirstComment?: boolean;
-  promotion?: Array<'promoted' | 'organic' | 'unknown'>;
-  showArchived?: boolean;
+  campaigns?: readonly string[] | undefined;
+  campaignTags?: readonly string[] | undefined;
+  credentials?: readonly string[] | undefined;
+  messages?: readonly string[] | undefined;
+  messageTags?: readonly string[] | undefined;
+  networks?: readonly string[] | undefined;
+  postSources?: readonly string[] | undefined;
+  statuses?: readonly string[] | undefined;
+  teams?: readonly string[] | undefined;
+  users?: readonly string[] | undefined;
+  hasFirstComment?: Flag | undefined;
+  promotion?: ReadonlyArray<'promoted' | 'organic' | 'unknown'> | undefined;
+  showArchived?: Flag | undefined;
 }
 interface CalendarFirstComment {
   Id: string;
@@ -521,7 +521,7 @@ interface CalendarMessage {
 interface CalendarParams {
   fromDate: string;
   toDate: string;
-  filters?: CalendarFilters;
+  filters?: CalendarFilters | undefined;
 }
 interface CalendarPost {
   CampaignId: string;
@@ -614,7 +614,7 @@ interface Campaign {
   Tags?: string[];
 }
 interface CampaignGetParams {
-  withTags?: 0 | 1;
+  withTags?: Flag | undefined;
 }
 interface CampaignListItem {
   Id: string;
@@ -636,15 +636,16 @@ interface CampaignListItem {
   Tags?: string[];
 }
 interface CampaignListParams extends Omit<PaginationParams, '_count' | '_order'> {
-  _count?: number;
-  _order?: CampaignOrder;
-  q?: string;
+  _count?: number | undefined;
+  _order?: CampaignOrder | undefined;
+  q?: string | undefined;
   status?:
     | CampaignStatus
     | `${CampaignStatus},${CampaignStatus}`
     | `${CampaignStatus},${CampaignStatus},${CampaignStatus}`
-    | `${CampaignStatus},${CampaignStatus},${CampaignStatus},${CampaignStatus}`;
-  withTags?: 0 | 1;
+    | `${CampaignStatus},${CampaignStatus},${CampaignStatus},${CampaignStatus}`
+    | undefined;
+  withTags?: Flag | undefined;
 }
 type CampaignOrder = SortOrder<
   'created' | 'clicks' | 'converts' | 'comments' | 'name' | 'status' | 'q'
@@ -680,9 +681,11 @@ interface CannedResponseAuthor {
   Email: string;
 }
 interface CannedResponseListParams extends Omit<PaginationParams, '_count' | '_order'> {
-  _count?: number;
-  _order?: `${'created' | 'updated' | 'createdBy' | 'name' | 'privacy'}${'' | ',0' | ',1'}`;
-  q?: string;
+  _count?: number | undefined;
+  _order?:
+    | `${'created' | 'updated' | 'createdBy' | 'name' | 'privacy'}${'' | ',0' | ',1'}`
+    | undefined;
+  q?: string | undefined;
 }
 type CannedResponseVisibility = 'shared' | 'private';
 declare class CannedResponsesResource extends BaseResource {
@@ -725,16 +728,16 @@ interface Click {
   GeoLatitude: number;
 }
 interface ClickListParams {
-  _page?: number;
-  _count?: 10 | 25 | 50 | 100 | 200;
-  _order?: ClickOrder;
-  convertsOnly?: 0 | 1;
-  messageId?: string;
-  leadId?: string;
-  campaignId?: string;
-  visitorId?: string;
-  before?: string;
-  after?: string;
+  _page?: number | undefined;
+  _count?: 10 | 25 | 50 | 100 | 200 | undefined;
+  _order?: ClickOrder | undefined;
+  convertsOnly?: Flag | undefined;
+  messageId?: string | undefined;
+  leadId?: string | undefined;
+  campaignId?: string | undefined;
+  visitorId?: string | undefined;
+  before?: string | undefined;
+  after?: string | undefined;
 }
 type ClickOrder = SortOrder<'created' | 'campaignName' | 'credentialName' | 'convertedDate'>;
 declare class ClicksResource extends BaseResource {
@@ -756,8 +759,8 @@ interface Cname {
   CertificateId?: string | null;
 }
 interface CnameListParams {
-  _page?: number;
-  _count?: number;
+  _page?: number | undefined;
+  _count?: number | undefined;
 }
 declare class CnamesResource extends BaseResource {
   list(params?: CnameListParams, options?: CallOptions): Promise<Page<Cname>>;
@@ -776,15 +779,15 @@ interface Comment {
   PostlogId: string;
 }
 type CommentListParams = {
-  network?: string;
+  network?: string | undefined;
 } & (
   | {
       beforeDate: string;
       beforeActivityId: string;
     }
   | {
-      beforeDate?: never;
-      beforeActivityId?: never;
+      beforeDate?: undefined;
+      beforeActivityId?: undefined;
     }
 );
 interface CommentsByPostlogParams {
@@ -838,14 +841,14 @@ interface ConversationAssignment {
 }
 type ConversationItemType = 'Conversation' | 'Post' | 'Mention' | 'Reply';
 interface ConversationListParams {
-  type?: string;
-  status?: string;
-  network?: string;
-  language?: string;
-  assignee_id?: string;
-  tag?: string;
-  q?: string;
-  _count?: number;
+  type?: string | undefined;
+  status?: string | undefined;
+  network?: string | undefined;
+  language?: string | undefined;
+  assignee_id?: string | undefined;
+  tag?: string | undefined;
+  q?: string | undefined;
+  _count?: number | undefined;
 }
 interface ConversationNote {
   Id: string;
@@ -881,10 +884,10 @@ interface ConversationTag {
   Value: string;
 }
 interface ConversationTagListParams {
-  q?: string;
-  _page?: number;
-  _count?: ConversationTagPageSize;
-  _order?: ConversationTagOrder;
+  q?: string | undefined;
+  _page?: number | undefined;
+  _count?: ConversationTagPageSize | undefined;
+  _order?: ConversationTagOrder | undefined;
 }
 type ConversationTagOrder = SortOrder<'created' | 'tag'>;
 type ConversationTagPageSize =
@@ -951,7 +954,7 @@ interface ConversationTimelineEvent {
   Data: Record<string, unknown> | null;
 }
 interface ConversationTimelineParams {
-  last_loaded_id?: string;
+  last_loaded_id?: string | undefined;
 }
 declare class ConversationsResource extends BaseResource {
   list(params?: ConversationListParams, options?: CallOptions): Promise<Page<Conversation>>;
@@ -968,7 +971,11 @@ declare class ConversationsResource extends BaseResource {
     options?: CallOptions,
   ): Promise<ConversationAssignment>;
   addNote(id: string, note: string, options?: CallOptions): Promise<ConversationNote>;
-  updateTags(id: string, tags: string[], options?: CallOptions): Promise<ConversationTagRef[]>;
+  updateTags(
+    id: string,
+    tags: readonly string[],
+    options?: CallOptions,
+  ): Promise<ConversationTagRef[]>;
   reply(id: string, params: ReplyConversationParams, options?: CallOptions): Promise<void>;
   createSalesforceCase(
     id: string,
@@ -984,9 +991,9 @@ interface ConversionTag {
   Conversions: number;
 }
 interface ConversionTagListParams {
-  _page?: number;
-  _count?: 20 | 25 | 50 | 100;
-  _order?: ConversionTagOrder;
+  _page?: number | undefined;
+  _count?: 20 | 25 | 50 | 100 | undefined;
+  _order?: ConversionTagOrder | undefined;
 }
 type ConversionTagOrder = SortOrder<'tag' | 'value' | 'status'>;
 declare class ConversionTagsResource extends BaseResource {
@@ -999,111 +1006,111 @@ declare class ConversionTagsResource extends BaseResource {
 interface CreateBoardMessageParams {
   boardId: string;
   messageId: string;
-  startDate?: string;
-  expireDate?: string;
-  important?: 0 | 1;
-  topicIds?: string;
+  startDate?: string | undefined;
+  expireDate?: string | undefined;
+  important?: Flag | undefined;
+  topicIds?: string | undefined;
 }
 interface CreateCampaignParams {
   name: string;
-  url?: string;
-  tagIds?: string;
+  url?: string | undefined;
+  tagIds?: string | undefined;
 }
 interface CreateCannedResponseParams {
   name: string;
   content: string;
-  visibility?: CannedResponseVisibility;
+  visibility?: CannedResponseVisibility | undefined;
 }
 interface CreateCnameParams {
   cname: string;
 }
 interface CreateCustomCalendarEventParams {
   title: string;
-  description?: string;
+  description?: string | undefined;
   startDate: number;
-  endDate?: number;
-  campaignIds?: string[];
+  endDate?: number | undefined;
+  campaignIds?: readonly string[] | undefined;
 }
 interface CreateFolderParams {
   name: string;
-  folderId?: string;
+  folderId?: string | undefined;
 }
 interface CreateIntegrationParams {
   type: IntegrationType;
   cnameId: string;
-  settings?: IntegrationSettings;
+  settings?: IntegrationSettings | undefined;
 }
 interface CreateMediaParams {
   resource: string;
-  folderId?: string;
+  folderId?: string | undefined;
 }
 interface CreateMessageParams {
   network: Network;
   campaignId: string;
   message: string;
-  linkUrl?: string;
-  linkTitle?: string;
-  description?: string;
-  imageUrl?: string;
-  tagIds?: string;
-  tags?: string[];
-  media?: string;
-  title?: string;
+  linkUrl?: string | undefined;
+  linkTitle?: string | undefined;
+  description?: string | undefined;
+  imageUrl?: string | undefined;
+  tagIds?: string | undefined;
+  tags?: readonly string[] | undefined;
+  media?: string | undefined;
+  title?: string | undefined;
 }
 interface CreateNormalStoryParams {
-  boardId?: string;
+  boardId?: string | undefined;
   title: string;
   description: string;
   campaignId: string;
-  mediaIds?: string;
-  link?: string;
-  messageIds?: string;
-  topicIds?: string;
-  tagIds?: string;
-  tags?: string[];
-  publishDatetime?: number;
-  expirationDatetime?: number;
-  isDraft?: boolean;
-  isFeatured?: boolean;
-  workflowId?: string;
-  postlogId?: never;
+  mediaIds?: string | undefined;
+  link?: string | undefined;
+  messageIds?: string | undefined;
+  topicIds?: string | undefined;
+  tagIds?: string | undefined;
+  tags?: readonly string[] | undefined;
+  publishDatetime?: number | undefined;
+  expirationDatetime?: number | undefined;
+  isDraft?: Flag | undefined;
+  isFeatured?: Flag | undefined;
+  workflowId?: string | undefined;
+  postlogId?: undefined;
 }
 interface CreatePostParams {
   messageId: string;
   credentialIds: string;
-  startDateTime?: number;
-  status?: 'pending' | 'inqueue' | 'draft' | 'inqueue-draft';
-  targetingPresetId?: string;
-  workflowId?: string;
-  firstComment?: FirstCommentInput;
+  startDateTime?: number | undefined;
+  status?: 'pending' | 'inqueue' | 'draft' | 'inqueue-draft' | undefined;
+  targetingPresetId?: string | undefined;
+  workflowId?: string | undefined;
+  firstComment?: FirstCommentInput | undefined;
 }
 interface CreateRepostStoryParams {
   postlogId: string;
-  boardId?: string;
-  title?: string;
-  description?: string;
-  campaignId?: string;
-  topicIds?: string;
-  tagIds?: string;
-  tags?: string[];
-  publishDatetime?: number;
-  expirationDatetime?: number;
-  isDraft?: boolean;
-  isFeatured?: boolean;
-  workflowId?: string;
-  generateMessages?: boolean;
+  boardId?: string | undefined;
+  title?: string | undefined;
+  description?: string | undefined;
+  campaignId?: string | undefined;
+  topicIds?: string | undefined;
+  tagIds?: string | undefined;
+  tags?: readonly string[] | undefined;
+  publishDatetime?: number | undefined;
+  expirationDatetime?: number | undefined;
+  isDraft?: Flag | undefined;
+  isFeatured?: Flag | undefined;
+  workflowId?: string | undefined;
+  generateMessages?: Flag | undefined;
 }
 interface CreateSalesforceCaseParams {
   integration_id: string;
-  case_owner?: string;
-  contact_id?: string;
-  case_description?: string;
+  case_owner?: string | undefined;
+  contact_id?: string | undefined;
+  case_description?: string | undefined;
 }
 type CreateStoryParams = CreateNormalStoryParams | CreateRepostStoryParams;
 type CreateStreamParams = {
   streamTabId: string;
   credential: string;
-  position?: number;
+  position?: number | undefined;
 } & (
   | {
       type: 'keyword';
@@ -1135,25 +1142,25 @@ interface CreateTopicParams {
 }
 interface CreateUploadParams {
   source: string;
-  name?: string;
-  mimeType?: string;
+  name?: string | undefined;
+  mimeType?: string | undefined;
 }
 interface CreateUserParams {
   firstName: string;
   lastName: string;
   email: string;
-  password?: string;
+  password?: string | undefined;
   role: UserRole | `020${string}`;
-  timezone?: string;
-  language?: UserLanguage;
+  timezone?: string | undefined;
+  language?: UserLanguage | undefined;
 }
 interface CreateWebhookConfigParams {
   event: string;
   name: string;
   url: string;
-  description?: string;
-  isEnabled?: 0 | 1;
-  isHidden?: 0 | 1;
+  description?: string | undefined;
+  isEnabled?: Flag | undefined;
+  isHidden?: Flag | undefined;
 }
 interface CreateWorkflowItemParams {
   entityId: string;
@@ -1212,11 +1219,11 @@ interface CustomCalendarEventCampaign {
   Status: string;
 }
 interface CustomCalendarEventListParams extends Omit<PaginationParams, '_order'> {
-  _order?: 'created' | 'modified' | 'startDateTime';
-  ids?: string[];
-  campaignIds?: string[];
-  after?: number;
-  before?: number;
+  _order?: 'created' | 'modified' | 'startDateTime' | undefined;
+  ids?: readonly string[] | undefined;
+  campaignIds?: readonly string[] | undefined;
+  after?: number | undefined;
+  before?: number | undefined;
 }
 interface Dashboard {
   Id: string;
@@ -1250,10 +1257,12 @@ interface DashboardListItem {
   LinkSharingVisibility?: 'none' | 'anyone' | 'anyone_with_password';
 }
 interface DashboardListParams extends Omit<PaginationParams, '_count' | '_order'> {
-  _count?: number;
-  _order?: `${'name' | 'description' | 'visibility' | 'createdBy' | 'creatorName' | 'createdOn' | 'linkSharingVisibility'}${'' | ',0' | ',1'}`;
-  search?: string;
-  visibility?: DashboardVisibility;
+  _count?: number | undefined;
+  _order?:
+    | `${'name' | 'description' | 'visibility' | 'createdBy' | 'creatorName' | 'createdOn' | 'linkSharingVisibility'}${'' | ',0' | ',1'}`
+    | undefined;
+  search?: string | undefined;
+  visibility?: DashboardVisibility | undefined;
 }
 interface DashboardListResponse extends Page<DashboardListItem> {
   TotalUnfiltered: number;
@@ -1265,7 +1274,7 @@ interface DashboardReportData {
 }
 interface DashboardReportParams {
   id: string;
-  filter?: Record<string, unknown>;
+  filter?: object | undefined;
 }
 interface DashboardReportWidget {
   Id: string;
@@ -1365,9 +1374,9 @@ interface ExportItem {
   Status: 'active' | 'inactive';
 }
 interface ExportListParams {
-  _page?: number;
-  _order?: ExportOrder;
-  status?: 'active' | 'inactive';
+  _page?: number | undefined;
+  _order?: ExportOrder | undefined;
+  status?: 'active' | 'inactive' | undefined;
 }
 type ExportOrder = SortOrder<'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'>;
 declare class ExportsResource extends BaseResource {
@@ -1387,9 +1396,10 @@ interface FirstComment {
   Media: unknown[];
 }
 interface FirstCommentInput {
-  text?: string;
-  media?: string;
+  text?: string | undefined;
+  media?: string | undefined;
 }
+type Flag = boolean | 0 | 1;
 interface Folder {
   Id: string;
   Name: string;
@@ -1402,12 +1412,12 @@ interface Folder {
   ModifiedBy?: string;
 }
 interface FolderListParams {
-  folderId?: string;
-  q?: string;
-  _page?: number;
-  _count?: number;
-  orderBy?: 'created' | 'name';
-  orderDir?: 'asc' | 'desc';
+  folderId?: string | undefined;
+  q?: string | undefined;
+  _page?: number | undefined;
+  _count?: number | undefined;
+  orderBy?: 'created' | 'name' | undefined;
+  orderDir?: 'asc' | 'desc' | undefined;
 }
 declare class FoldersResource extends BaseResource {
   list(params?: FolderListParams, options?: CallOptions): Promise<Page<Folder>>;
@@ -1426,8 +1436,8 @@ interface FollowerDataPoint {
   HistoryDate: string;
 }
 interface FollowersParams {
-  fromDate?: string;
-  toDate?: string;
+  fromDate?: string | undefined;
+  toDate?: string | undefined;
 }
 declare class FollowersResource extends BaseResource {
   get(
@@ -1465,6 +1475,9 @@ interface IntegrationAssets {
     Name: string;
   }>;
 }
+interface IntegrationGetParams {
+  withAssets?: Flag | undefined;
+}
 interface IntegrationListItem {
   Id: string;
   Created: string;
@@ -1479,15 +1492,12 @@ interface IntegrationListItem {
   AuthData?: Record<string, unknown>;
 }
 interface IntegrationListParams {
-  type?: IntegrationType;
-  _page?: number;
-  _count?: 25 | 50 | 100;
-  _order?: 'created' | 'created,0' | 'created,1';
+  type?: IntegrationType | undefined;
+  _page?: number | undefined;
+  _count?: 25 | 50 | 100 | undefined;
+  _order?: 'created' | 'created,0' | 'created,1' | undefined;
 }
-type IntegrationSettings = Record<
-  string,
-  string | number | string[] | Array<Record<string, string | number | string[]>>
->;
+type IntegrationSettings = object;
 type IntegrationState = 'enabled' | 'disabled';
 type IntegrationStatus = 'valid' | 'invalid' | 'not-verified' | 'deleted';
 type IntegrationType =
@@ -1505,27 +1515,21 @@ declare class IntegrationsResource extends BaseResource {
     params?: Omit<IntegrationListParams, '_page' | '_count'>,
     options?: CallOptions,
   ): AsyncGenerator<IntegrationListItem, void, undefined>;
-  get(
-    id: string,
-    params?: {
-      withAssets?: 0 | 1;
-    },
-    options?: CallOptions,
-  ): Promise<Integration>;
+  get(id: string, params?: IntegrationGetParams, options?: CallOptions): Promise<Integration>;
   create(params: CreateIntegrationParams, options?: CallOptions): Promise<Integration>;
   update(id: string, params: UpdateIntegrationParams, options?: CallOptions): Promise<Integration>;
   delete(id: string, options?: CallOptions): Promise<void>;
   executeAction(
     id: string,
     actionName: string,
-    payload?: Record<string, unknown>,
+    payload?: object,
     options?: CallOptions,
   ): Promise<IntegrationActionResult>;
 }
 interface InviteAdvocateBase {
   boardId: string;
-  role?: string;
-  message?: string;
+  role?: string | undefined;
+  message?: string | undefined;
 }
 type InviteAdvocateParams = NewInviteAdvocateParams | ReInviteAdvocateParams;
 interface InviteAdvocatesResponse {
@@ -1576,9 +1580,9 @@ interface LeadActivity {
   Data: Record<string, unknown>;
 }
 interface LeadActivityListParams {
-  leadId?: string;
-  _count?: number;
-  next?: string;
+  leadId?: string | undefined;
+  _count?: number | undefined;
+  next?: string | undefined;
 }
 interface LeadActivityListResponse {
   Items: LeadActivity[];
@@ -1588,10 +1592,10 @@ declare class LeadLinksResource extends BaseResource {
   replace(params: ReplaceLeadLinkParams, options?: CallOptions): Promise<void>;
 }
 interface LeadListParams {
-  search?: string;
-  _page?: number;
-  _count?: number;
-  all_leads?: boolean;
+  search?: string | undefined;
+  _page?: number | undefined;
+  _count?: number | undefined;
+  all_leads?: Flag | undefined;
 }
 interface LeadProfile {
   Network: string;
@@ -1630,10 +1634,10 @@ interface LinkListItem extends LinkRecord {
   CredentialId: string | null;
 }
 interface LinkListParams extends Omit<PaginationParams, '_order'> {
-  _order?: 'created' | 'created,0' | 'created,1';
-  hash?: string;
-  credentialIds?: string;
-  ids?: string;
+  _order?: 'created' | 'created,0' | 'created,1' | undefined;
+  hash?: string | undefined;
+  credentialIds?: string | undefined;
+  ids?: string | undefined;
 }
 interface LinkRecord {
   Id: string;
@@ -1704,10 +1708,10 @@ interface MediaItem {
 }
 type MediaListItem = MediaItem;
 interface MediaListParams extends Omit<PaginationParams, '_count' | '_order'> {
-  _count?: 10 | 12 | 25 | 30 | 50 | 100;
-  q?: string;
-  type?: MediaType;
-  folderId?: string;
+  _count?: 10 | 12 | 25 | 30 | 50 | 100 | undefined;
+  q?: string | undefined;
+  type?: MediaType | undefined;
+  folderId?: string | undefined;
 }
 declare class MediaNamespace {
   readonly media: MediaResource;
@@ -1732,19 +1736,19 @@ interface Message extends MessageListItem {
   Media: MessageMedia[];
 }
 interface MessageGetParams {
-  withTags?: 0 | 1;
+  withTags?: Flag | undefined;
 }
 type MessageListAllParams = MessageListFilter & {
-  withTags?: 0 | 1;
-  _order?: MessageOrder;
+  withTags?: Flag | undefined;
+  _order?: MessageOrder | undefined;
 };
 type MessageListFilter =
   | {
       campaignId: string;
-      ids?: string;
+      ids?: string | undefined;
     }
   | {
-      campaignId?: string;
+      campaignId?: string | undefined;
       ids: string;
     };
 interface MessageListItem {
@@ -1756,7 +1760,7 @@ interface MessageListItem {
   CreatedBy: string;
   ModifiedBy: string;
   CampaignId: string;
-  Network: Network;
+  Network: SocialNetwork;
   Subject: string;
   Message: string;
   Md5: string;
@@ -1791,8 +1795,8 @@ interface MessageListItem {
 }
 type MessageListParams = MessageListFilter &
   Omit<PaginationParams, '_order'> & {
-    withTags?: 0 | 1;
-    _order?: MessageOrder;
+    withTags?: Flag | undefined;
+    _order?: MessageOrder | undefined;
   };
 type MessageMedia = Omit<MediaItem, 'VideoPreview'>;
 type MessageOrder = SortOrder<'m.date' | 'm.network'>;
@@ -1807,33 +1811,21 @@ declare class MessagesResource extends BaseResource {
   update(id: string, params: UpdateMessageParams, options?: CallOptions): Promise<Message>;
   delete(id: string, options?: CallOptions): Promise<void>;
 }
-type Network =
-  | 'Twitter'
-  | 'LinkedIn'
-  | 'Facebook'
-  | 'Instagram'
-  | 'YouTube'
-  | 'Youtube'
-  | 'WeChat'
-  | 'Xing'
-  | 'TikTok'
-  | 'Threads'
-  | 'Bluesky'
-  | 'WhatsApp';
+type Network = SocialNetwork | 'YouTube';
 interface NewBulkInviteAdvocateEntry {
   email: string;
   firstName: string;
   lastName: string;
-  role?: string;
-  customFields?: Record<string, string>;
-  userId?: never;
+  role?: string | undefined;
+  customFields?: Record<string, string> | undefined;
+  userId?: undefined;
 }
 interface NewInviteAdvocateParams extends InviteAdvocateBase {
   email: string;
   firstName: string;
   lastName: string;
-  customFields?: Record<string, string>;
-  userId?: never;
+  customFields?: Record<string, string> | undefined;
+  userId?: undefined;
 }
 interface NotificationSettings {
   EmailDaily: boolean;
@@ -1994,9 +1986,9 @@ interface Page<T> {
   Total: number;
 }
 interface PaginationParams {
-  _page?: number;
-  _count?: 25 | 50 | 100;
-  _order?: string;
+  _page?: number | undefined;
+  _count?: 25 | 50 | 100 | undefined;
+  _order?: string | undefined;
 }
 interface Post {
   Id: string;
@@ -2054,23 +2046,23 @@ interface PostAnalyticsStats {
   ImpressionsAdded: number;
 }
 interface PostGetParams {
-  stats?: 0 | 1;
-  postlogs?: 0 | 1;
+  stats?: Flag | undefined;
+  postlogs?: Flag | undefined;
 }
 interface PostListParams extends Omit<PaginationParams, '_count' | '_order'> {
-  _count?: number;
-  _order?: PostOrder;
-  campaignId?: string;
-  messageId?: string;
-  status?: PostStatus;
-  createdBy?: string;
-  source?: Exclude<PostSource, 'Embedded' | 'Native'>;
-  before?: string;
-  after?: string;
-  withPostlogs?: boolean | 0 | 1;
-  withMessages?: boolean | 0 | 1;
-  withCampaigns?: boolean | 0 | 1;
-  withTags?: boolean | 0 | 1;
+  _count?: number | undefined;
+  _order?: PostOrder | undefined;
+  campaignId?: string | undefined;
+  messageId?: string | undefined;
+  status?: PostStatus | undefined;
+  createdBy?: string | undefined;
+  source?: Exclude<PostSource, 'Embedded' | 'Native'> | undefined;
+  before?: string | undefined;
+  after?: string | undefined;
+  withPostlogs?: Flag | undefined;
+  withMessages?: Flag | undefined;
+  withCampaigns?: Flag | undefined;
+  withTags?: Flag | undefined;
 }
 declare class PostLogResource extends BaseResource {
   listByPost(postId: string, options?: CallOptions): Promise<Postlog[]>;
@@ -2078,14 +2070,7 @@ declare class PostLogResource extends BaseResource {
 }
 type PostOrder = SortOrder<'created' | 'modified' | 'startDateTime'>;
 type PostSource = 'UI' | 'API' | 'Autoposter' | 'Bookmarklet' | 'Board' | 'Embedded' | 'Native';
-interface PostStats {
-  LinkClicks: number;
-  Conversions: number;
-  Comments: number;
-  Likes: number;
-  Shares: number;
-  ImpressionsAdded: number;
-}
+type PostStats = PostAnalyticsStats;
 type PostStatus =
   | 'pending'
   | 'inqueue'
@@ -2114,7 +2099,7 @@ interface Postlog {
   Stats?: PostlogStats;
 }
 interface PostlogGetParams {
-  stats?: 0 | 1;
+  stats?: Flag | undefined;
 }
 interface PostlogStats {
   ImpressionsAdded: number;
@@ -2167,18 +2152,18 @@ declare class PublishingNamespace {
 }
 interface ReBulkInviteAdvocateEntry {
   userId: string;
-  email?: never;
-  firstName?: never;
-  lastName?: never;
-  role?: never;
-  customFields?: never;
+  email?: undefined;
+  firstName?: undefined;
+  lastName?: undefined;
+  role?: undefined;
+  customFields?: undefined;
 }
 interface ReInviteAdvocateParams extends InviteAdvocateBase {
   userId: string;
-  email?: never;
-  firstName?: never;
-  lastName?: never;
-  customFields?: never;
+  email?: undefined;
+  firstName?: undefined;
+  lastName?: undefined;
+  customFields?: undefined;
 }
 interface ReplaceLeadLinkParams {
   integrationId: string;
@@ -2187,22 +2172,34 @@ interface ReplaceLeadLinkParams {
 }
 interface ReplyConversationParams {
   message: string;
-  credential_id?: string;
-  parent_comment_id?: string;
-  media?: unknown[];
+  credential_id?: string | undefined;
+  parent_comment_id?: string | undefined;
+  media?: readonly unknown[] | undefined;
 }
 interface RequestOptions extends CallOptions {
   query?: object | undefined;
   body?: object | undefined;
 }
 export declare const SDK_VERSION: string;
+type SocialNetwork =
+  | 'Twitter'
+  | 'LinkedIn'
+  | 'Facebook'
+  | 'Instagram'
+  | 'Youtube'
+  | 'WeChat'
+  | 'Xing'
+  | 'TikTok'
+  | 'Threads'
+  | 'Bluesky'
+  | 'WhatsApp';
 interface SocialProfile {
   Id: string;
   Created: string;
   Name: string;
   DisplayName: string;
   Status: 'valid' | 'invalid' | 'deleted';
-  Network: string;
+  Network: SocialNetwork;
   ImageLink: string;
   NetworkUsername: string;
   NativePostsEnabled: number;
@@ -2214,12 +2211,12 @@ interface SocialProfile {
   IsAdvocateAttached?: boolean;
 }
 interface SocialProfileListParams {
-  network?: string;
-  includeInvalid?: 0 | 1;
-  includeIsAdvocateAttached?: 0 | 1;
-  _page?: number;
-  _count?: 25 | 50 | 100;
-  _order?: 'created' | 'created,0' | 'created,1';
+  network?: string | undefined;
+  includeInvalid?: Flag | undefined;
+  includeIsAdvocateAttached?: Flag | undefined;
+  _page?: number | undefined;
+  _count?: 25 | 50 | 100 | undefined;
+  _order?: 'created' | 'created,0' | 'created,1' | undefined;
 }
 declare class SocialProfilesResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<SocialProfile>;
@@ -2327,18 +2324,20 @@ interface StoryListItem extends Omit<Story, 'Messages' | 'Media' | 'Topics' | 'T
   }>;
 }
 interface StoryListParams {
-  boardId?: string;
-  status?: 'draft' | 'scheduled' | 'published' | 'expired';
-  approveStatus?: 'pending' | 'rejected' | 'approved';
-  createdBy?: string | string[];
-  topicIds?: string | string[];
-  tagIds?: string;
-  isFeatured?: boolean;
-  isRepost?: boolean;
-  q?: string;
-  _page?: number;
-  _count?: number;
-  _order?: `${'created' | 'publishDate' | 'expirationDate' | 'shareCount' | 'isFeatured'}${'' | ',0' | ',1'}`;
+  boardId?: string | undefined;
+  status?: 'draft' | 'scheduled' | 'published' | 'expired' | undefined;
+  approveStatus?: 'pending' | 'rejected' | 'approved' | undefined;
+  createdBy?: string | readonly string[] | undefined;
+  topicIds?: string | readonly string[] | undefined;
+  tagIds?: string | undefined;
+  isFeatured?: Flag | undefined;
+  isRepost?: Flag | undefined;
+  q?: string | undefined;
+  _page?: number | undefined;
+  _count?: number | undefined;
+  _order?:
+    | `${'created' | 'publishDate' | 'expirationDate' | 'shareCount' | 'isFeatured'}${'' | ',0' | ',1'}`
+    | undefined;
 }
 interface StoryMessage {
   Id: string;
@@ -2413,10 +2412,10 @@ interface Stream {
   Position: number;
 }
 interface StreamListParams {
-  streamTabId?: string;
-  _page?: number;
-  _count?: number;
-  _order?: `${'position' | 'created'}${'' | ',0' | ',1'}`;
+  streamTabId?: string | undefined;
+  _page?: number | undefined;
+  _count?: number | undefined;
+  _order?: `${'position' | 'created'}${'' | ',0' | ',1'}` | undefined;
 }
 interface StreamTab {
   Id: string;
@@ -2425,9 +2424,9 @@ interface StreamTab {
   Created: string;
 }
 interface StreamTabListParams {
-  _page?: number;
-  _count?: number;
-  _order?: `${'name' | 'created'}${'' | ',0' | ',1'}`;
+  _page?: number | undefined;
+  _count?: number | undefined;
+  _order?: `${'name' | 'created'}${'' | ',0' | ',1'}` | undefined;
 }
 declare class StreamTabsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<StreamTab>;
@@ -2469,8 +2468,8 @@ interface Tag {
   LastUsedDate: string;
 }
 interface TagListParams extends Omit<PaginationParams, '_count' | '_order'> {
-  _count?: number;
-  _order?: TagOrder;
+  _count?: number | undefined;
+  _order?: TagOrder | undefined;
 }
 type TagOrder = SortOrder<'id' | 'tag' | 'created' | 'lastUsed'>;
 declare class TagsResource extends BaseResource {
@@ -2508,8 +2507,8 @@ interface TargetingPreset {
   }> | null;
 }
 interface TargetingPresetListParams {
-  _page?: number;
-  _count?: number;
+  _page?: number | undefined;
+  _count?: number | undefined;
 }
 interface Team {
   Id: string;
@@ -2547,11 +2546,13 @@ interface Topic {
   }>;
 }
 interface TopicListParams {
-  q?: string;
-  boardId?: string;
-  _page?: number;
-  _count?: number;
-  _order?: `${'id' | 'name' | 'used' | 'subscribers' | 'lastUsed' | 'created'}${'' | ',0' | ',1'}`;
+  q?: string | undefined;
+  boardId?: string | undefined;
+  _page?: number | undefined;
+  _count?: number | undefined;
+  _order?:
+    | `${'id' | 'name' | 'used' | 'subscribers' | 'lastUsed' | 'created'}${'' | ',0' | ',1'}`
+    | undefined;
 }
 declare class TopicsResource extends BaseResource {
   list(params?: TopicListParams, options?: CallOptions): Promise<Page<Topic>>;
@@ -2567,10 +2568,10 @@ type UpdateAdvocateParams = AdvocateChanges & {
   boardId: string;
 };
 interface UpdateCampaignParams {
-  name?: string;
-  url?: string;
-  status?: 'active' | 'paused' | 'archived';
-  tagIds?: string;
+  name?: string | undefined;
+  url?: string | undefined;
+  status?: 'active' | 'paused' | 'archived' | undefined;
+  tagIds?: string | undefined;
 }
 interface UpdateCnameParams {
   cname: string;
@@ -2579,87 +2580,86 @@ interface UpdateConversationTagParams {
   tag: string;
 }
 interface UpdateCustomCalendarEventParams {
-  id: string;
-  title?: string;
-  description?: string;
-  startDate?: number;
-  endDate?: number;
-  campaignIds?: string[];
+  title?: string | undefined;
+  description?: string | undefined;
+  startDate?: number | undefined;
+  endDate?: number | undefined;
+  campaignIds?: readonly string[] | undefined;
 }
 interface UpdateIntegrationParams {
-  cnameId?: string;
-  state?: IntegrationState;
-  settings?: IntegrationSettings;
+  cnameId?: string | undefined;
+  state?: IntegrationState | undefined;
+  settings?: IntegrationSettings | undefined;
 }
 interface UpdateLinkParams {
   longUrl: string;
 }
 interface UpdateMediaParams {
-  folderId?: string;
+  folderId?: string | undefined;
 }
 interface UpdateMessageParams {
-  message?: string;
-  linkUrl?: string;
-  linkTitle?: string;
-  description?: string;
-  imageUrl?: string;
-  media?: string;
-  title?: string;
-  tagIds?: string;
-  tags?: string[];
+  message?: string | undefined;
+  linkUrl?: string | undefined;
+  linkTitle?: string | undefined;
+  description?: string | undefined;
+  imageUrl?: string | undefined;
+  media?: string | undefined;
+  title?: string | undefined;
+  tagIds?: string | undefined;
+  tags?: readonly string[] | undefined;
 }
 interface UpdateNotificationParams {
-  EmailDaily?: 0 | 1;
-  EmailWeekly?: 0 | 1;
-  EmailCampaignComplete?: 0 | 1;
-  EmailPostFailed?: 0 | 1;
-  EmailFirstCommentPublishingFailed?: 0 | 1;
-  EmailNoteMention?: 0 | 1;
-  EmailSocialListeningWeekly?: 0 | 1;
-  EmailApprovalStepItemAdded?: 0 | 1;
-  EmailApprovalItemRejected?: 0 | 1;
-  EmailApprovalItemApproved?: 0 | 1;
-  EmailApprovalItemRemoved?: 0 | 1;
-  EmailApprovalItemDeleted?: 0 | 1;
-  EmailPostExpired?: 0 | 1;
-  EmailExpiredPostRemoved?: 0 | 1;
-  EmailPostExpirationReminder?: 0 | 1;
-  EmailStepApproversListChanged?: 0 | 1;
-  EmailOnNewAssignment?: 0 | 1;
-  EmailOnAssignmentUpdated?: 0 | 1;
-  EmailOnNoteAdded?: 0 | 1;
-  EmailOnNoteMention?: 0 | 1;
-  EmailOnStatusChange?: 0 | 1;
-  SendDailyEmailReport?: 0 | 1;
+  EmailDaily?: Flag | undefined;
+  EmailWeekly?: Flag | undefined;
+  EmailCampaignComplete?: Flag | undefined;
+  EmailPostFailed?: Flag | undefined;
+  EmailFirstCommentPublishingFailed?: Flag | undefined;
+  EmailNoteMention?: Flag | undefined;
+  EmailSocialListeningWeekly?: Flag | undefined;
+  EmailApprovalStepItemAdded?: Flag | undefined;
+  EmailApprovalItemRejected?: Flag | undefined;
+  EmailApprovalItemApproved?: Flag | undefined;
+  EmailApprovalItemRemoved?: Flag | undefined;
+  EmailApprovalItemDeleted?: Flag | undefined;
+  EmailPostExpired?: Flag | undefined;
+  EmailExpiredPostRemoved?: Flag | undefined;
+  EmailPostExpirationReminder?: Flag | undefined;
+  EmailStepApproversListChanged?: Flag | undefined;
+  EmailOnNewAssignment?: Flag | undefined;
+  EmailOnAssignmentUpdated?: Flag | undefined;
+  EmailOnNoteAdded?: Flag | undefined;
+  EmailOnNoteMention?: Flag | undefined;
+  EmailOnStatusChange?: Flag | undefined;
+  SendDailyEmailReport?: Flag | undefined;
 }
 interface UpdatePostParams {
-  messageId?: string;
-  credentialIds?: string;
-  startDateTime?: number;
-  status?: 'pending' | 'inqueue' | 'draft' | 'inqueue-draft';
-  targetingPresetId?: string;
-  firstComment?: FirstCommentInput | null;
+  messageId?: string | undefined;
+  credentialIds?: string | undefined;
+  startDateTime?: number | undefined;
+  status?: 'pending' | 'inqueue' | 'draft' | 'inqueue-draft' | undefined;
+  targetingPresetId?: string | undefined;
+  firstComment?: FirstCommentInput | null | undefined;
 }
 interface UpdateSocialProfileParams {
-  displayName?: string;
-  nativePostsEnabled?: 0 | 1;
+  displayName?: string | undefined;
+  nativePostsEnabled?: Flag | undefined;
 }
 interface UpdateStoryParams {
-  boardId?: string;
-  title?: string;
-  description?: string;
-  campaignId?: string;
-  mediaIds?: string;
-  link?: string;
-  messageIds?: string;
-  topicIds?: string;
-  tagIds?: string;
-  tags?: string[];
-  publishDatetime?: number;
-  expirationDatetime?: number;
-  isDraft?: boolean;
-  isFeatured?: boolean;
-  workflowId?: string;
+  boardId?: string | undefined;
+  title?: string | undefined;
+  description?: string | undefined;
+  campaignId?: string | undefined;
+  mediaIds?: string | undefined;
+  link?: string | undefined;
+  messageIds?: string | undefined;
+  topicIds?: string | undefined;
+  tagIds?: string | undefined;
+  tags?: readonly string[] | undefined;
+  publishDatetime?: number | undefined;
+  expirationDatetime?: number | undefined;
+  isDraft?: Flag | undefined;
+  isFeatured?: Flag | undefined;
+  workflowId?: string | undefined;
 }
 interface UpdateStreamPositionParams {
   position: number;
@@ -2677,19 +2677,19 @@ interface UpdateTopicParams {
   name: string;
 }
 interface UpdateUserParams {
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  password?: string;
-  timezone?: string;
-  language?: UserLanguage;
+  firstName?: string | undefined;
+  lastName?: string | undefined;
+  email?: string | undefined;
+  password?: string | undefined;
+  timezone?: string | undefined;
+  language?: UserLanguage | undefined;
 }
 interface UpdateWebhookConfigParams {
-  event?: string;
-  name?: string;
-  url?: string;
-  description?: string;
-  isEnabled?: 0 | 1;
+  event?: string | undefined;
+  name?: string | undefined;
+  url?: string | undefined;
+  description?: string | undefined;
+  isEnabled?: Flag | undefined;
 }
 interface Upload {
   Id: string;
@@ -2707,9 +2707,9 @@ interface Upload {
   MediaId: string | null;
 }
 interface UploadListParams extends Omit<PaginationParams, '_count' | '_order'> {
-  _count?: number;
-  status?: UploadStatus;
-  source?: string;
+  _count?: number | undefined;
+  status?: UploadStatus | undefined;
+  source?: string | undefined;
 }
 type UploadStatus = 'pending' | 'failed' | 'complete';
 declare class UploadsResource extends BaseResource {
@@ -2767,8 +2767,8 @@ interface UserListItem {
   Language: string;
 }
 interface UserListParams extends Omit<PaginationParams, '_order'> {
-  q?: string;
-  _order?: UserOrder;
+  q?: string | undefined;
+  _order?: UserOrder | undefined;
 }
 type UserOrder = SortOrder<'name' | 'email'>;
 type UserRole = 'admin' | 'publisher' | 'contributor' | 'read';
@@ -2815,12 +2815,12 @@ interface WebhookConfigListItem {
   Modified: string;
 }
 interface WebhookConfigListParams {
-  event?: string;
-  name?: string;
-  url?: string;
-  _order?: WebhookOrder;
-  _page?: number;
-  _count?: 20 | 25 | 50 | 100;
+  event?: string | undefined;
+  name?: string | undefined;
+  url?: string | undefined;
+  _order?: WebhookOrder | undefined;
+  _page?: number | undefined;
+  _count?: 20 | 25 | 50 | 100 | undefined;
 }
 declare class WebhookConfigsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<WebhookConfig>;
@@ -2859,9 +2859,9 @@ interface WebhookLogEntry {
   Payload: string;
 }
 interface WebhookLogListParams {
-  _page?: number;
-  _count?: 20 | 25 | 50 | 100;
-  _order?: WebhookLogOrder;
+  _page?: number | undefined;
+  _count?: 20 | 25 | 50 | 100 | undefined;
+  _order?: WebhookLogOrder | undefined;
 }
 type WebhookLogOrder = SortOrder<'id' | 'created' | 'responseCode' | 'executionTime'>;
 declare class WebhookLogResource extends BaseResource {
@@ -2902,7 +2902,7 @@ interface WorkflowDetail extends Omit<Workflow, 'Status'> {
   Status: 'active' | 'inactive' | 'deleted';
 }
 interface WorkflowGetParams {
-  withSteps?: 0 | 1;
+  withSteps?: Flag | undefined;
 }
 type WorkflowItem = {
   Id: string;
@@ -2937,13 +2937,13 @@ interface WorkflowItemAuthor {
   LastLogin: string;
 }
 interface WorkflowItemListParams {
-  _page?: number;
-  _count?: number;
-  stepId?: string;
-  workflowId?: string;
-  withHistory?: 0 | 1;
-  withAuthors?: 0 | 1;
-  withSteps?: 0 | 1;
+  _page?: number | undefined;
+  _count?: number | undefined;
+  stepId?: string | undefined;
+  workflowId?: string | undefined;
+  withHistory?: Flag | undefined;
+  withAuthors?: Flag | undefined;
+  withSteps?: Flag | undefined;
 }
 interface WorkflowItemListResponse extends Page<WorkflowItem> {
   Authors?: Record<string, WorkflowItemAuthor>;
@@ -2984,14 +2984,9 @@ declare class WorkflowItemsResource extends BaseResource {
   delete(id: string, options?: CallOptions): Promise<void>;
 }
 interface WorkflowListParams {
-  withSteps?: 0 | 1;
+  withSteps?: Flag | undefined;
 }
-interface WorkflowNoteAuthor {
-  Id: string;
-  Name: string;
-  Email: string;
-  LastLogin: string;
-}
+type WorkflowNoteAuthor = WorkflowItemAuthor;
 interface WorkflowStep {
   Id: string;
   Created: string;
@@ -3001,7 +2996,7 @@ interface WorkflowStep {
   Approvers: WorkflowApprover[];
 }
 interface WorkflowStepListParams {
-  workflowId?: string;
+  workflowId?: string | undefined;
 }
 declare class WorkflowStepsResource extends BaseResource {
   get(id: string, options?: CallOptions): Promise<WorkflowStep>;
@@ -3157,6 +3152,7 @@ export {
   type ExportsResource,
   type FirstComment,
   type FirstCommentInput,
+  type Flag,
   type Folder,
   type FolderListParams,
   type FoldersResource,
@@ -3168,6 +3164,7 @@ export {
   type Integration,
   type IntegrationActionResult,
   type IntegrationAssets,
+  type IntegrationGetParams,
   type IntegrationListItem,
   type IntegrationListParams,
   type IntegrationSettings,
@@ -3261,6 +3258,7 @@ export {
   type ReplaceLeadLinkParams,
   type ReplyConversationParams,
   type RequestOptions,
+  type SocialNetwork,
   type SocialProfile,
   type SocialProfileListParams,
   type SocialProfilesResource,

@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { toMap } from '../empty-values.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { OktopostApiError } from '../../http/errors.js';
 import { path } from '../../http/path.js';
@@ -88,7 +89,7 @@ export class UploadsResource extends BaseResource {
     return Object.fromEntries(
       Object.entries(validations).map(([network, validation]) => [
         network,
-        { ...validation, errors: Array.isArray(validation.errors) ? {} : validation.errors },
+        { ...validation, errors: toMap(validation.errors) },
       ]),
     );
   }

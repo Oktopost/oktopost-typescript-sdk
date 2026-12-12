@@ -1,4 +1,4 @@
-import type { Page, PaginationParams, SortOrder } from './common.js';
+import type { Flag, Page, PaginationParams, SortOrder } from './common.js';
 
 /**
  * Totals since the post went out. A metric the network does not report is `0`, and so is every
@@ -32,9 +32,9 @@ export interface FollowersParams {
    * `YYYY-MM-DD`, included. Defaults to 30 days before today: send it together with an earlier
    * `toDate`.
    */
-  fromDate?: string;
+  fromDate?: string | undefined;
   /** `YYYY-MM-DD`, included. Defaults to today. */
-  toDate?: string;
+  toDate?: string | undefined;
 }
 
 export interface Click {
@@ -76,25 +76,25 @@ export interface Click {
 export type ClickOrder = SortOrder<'created' | 'campaignName' | 'credentialName' | 'convertedDate'>;
 
 export interface ClickListParams {
-  _page?: number;
+  _page?: number | undefined;
   /** Defaults to 25. */
-  _count?: 10 | 25 | 50 | 100 | 200;
-  _order?: ClickOrder;
-  convertsOnly?: 0 | 1;
-  messageId?: string;
-  leadId?: string;
-  campaignId?: string;
-  visitorId?: string;
+  _count?: 10 | 25 | 50 | 100 | 200 | undefined;
+  _order?: ClickOrder | undefined;
+  convertsOnly?: Flag | undefined;
+  messageId?: string | undefined;
+  leadId?: string | undefined;
+  campaignId?: string | undefined;
+  visitorId?: string | undefined;
   /**
    * Clicks made before this moment, itself left out: `YYYY-MM-DD HH:MM:SS` in UTC. With `_order`,
    * always send the direction too (`campaignName,1`).
    */
-  before?: string;
+  before?: string | undefined;
   /**
    * Clicks made at this moment or later, in the same form as `before`. With `_order`, always send
    * the direction too.
    */
-  after?: string;
+  after?: string | undefined;
 }
 
 export interface ExportDestination {
@@ -161,9 +161,10 @@ export interface ExportDetail extends Omit<ExportItem, 'Status'> {
 export type ExportOrder = SortOrder<'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'>;
 
 export interface ExportListParams {
-  _page?: number;
-  _order?: ExportOrder;
-  status?: 'active' | 'inactive';
+  /** Zero-based. A page holds 20 exports; the size cannot be changed. */
+  _page?: number | undefined;
+  _order?: ExportOrder | undefined;
+  status?: 'active' | 'inactive' | undefined;
 }
 
 export type DashboardVisibility = 'shared' | 'private';
@@ -255,15 +256,17 @@ export interface Dashboard {
 
 export interface DashboardListParams extends Omit<PaginationParams, '_count' | '_order'> {
   /** Any positive integer; defaults to 25. */
-  _count?: number;
+  _count?: number | undefined;
   /**
    * One of `name`, `description`, `visibility`, `createdBy`, `creatorName`, `createdOn` and
    * `linkSharingVisibility`, optionally followed by `,0` (descending, the default) or `,1`
    * (ascending). Without it, or with another key, favourites come first, then the newest.
    */
-  _order?: `${'name' | 'description' | 'visibility' | 'createdBy' | 'creatorName' | 'createdOn' | 'linkSharingVisibility'}${'' | ',0' | ',1'}`;
-  search?: string;
-  visibility?: DashboardVisibility;
+  _order?:
+    | `${'name' | 'description' | 'visibility' | 'createdBy' | 'creatorName' | 'createdOn' | 'linkSharingVisibility'}${'' | ',0' | ',1'}`
+    | undefined;
+  search?: string | undefined;
+  visibility?: DashboardVisibility | undefined;
 }
 
 export interface DashboardListResponse extends Page<DashboardListItem> {
@@ -287,7 +290,7 @@ export interface DashboardReportParams {
    * `{ column, datePeriod: { from, to } }`. Write them in lower camel case, also when you copy a
    * filter of a widget.
    */
-  filter?: Record<string, unknown>;
+  filter?: object | undefined;
 }
 
 export interface DashboardReportData {

@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { toMap } from '../empty-values.js';
 import { encodeJson, type CallOptions } from '../../http/base-client.js';
 import { path, requireId } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
@@ -6,10 +7,17 @@ import type {
   CreateIntegrationParams,
   Integration,
   IntegrationActionResult,
+  IntegrationGetParams,
   IntegrationListItem,
   IntegrationListParams,
   UpdateIntegrationParams,
 } from '../../types/account.js';
+
+type SentIntegration = Omit<Integration, 'AuthData'> & { AuthData?: Integration['AuthData'] | [] };
+
+function toIntegration({ AuthData, ...integration }: SentIntegration): Integration {
+  return { ...integration, ...(AuthData !== undefined && { AuthData: toMap(AuthData) }) };
+}
 
 /** The integrations of the account, such as its CRM, and the actions they run. */
 export class IntegrationsResource extends BaseResource {
@@ -35,15 +43,17 @@ export class IntegrationsResource extends BaseResource {
 
   async get(
     id: string,
-    params?: { withAssets?: 0 | 1 },
+    params?: IntegrationGetParams,
     options?: CallOptions,
   ): Promise<Integration> {
-    return this.field<{ Integration: Integration }>(
-      'GET',
-      path`/integration/${id}`,
-      'Integration',
-      { query: params },
-      options,
+    return toIntegration(
+      await this.field<{ Integration: SentIntegration }>(
+        'GET',
+        path`/integration/${id}`,
+        'Integration',
+        { query: params },
+        options,
+      ),
     );
   }
 
@@ -54,12 +64,14 @@ export class IntegrationsResource extends BaseResource {
    */
   async create(params: CreateIntegrationParams, options?: CallOptions): Promise<Integration> {
     const { settings, ...fields } = params;
-    return this.field<{ Integration: Integration }>(
-      'POST',
-      path`/integration`,
-      'Integration',
-      { body: { ...settings, ...fields } },
-      options,
+    return toIntegration(
+      await this.field<{ Integration: SentIntegration }>(
+        'POST',
+        path`/integration`,
+        'Integration',
+        { body: { ...settings, ...fields } },
+        options,
+      ),
     );
   }
 
@@ -69,12 +81,14 @@ export class IntegrationsResource extends BaseResource {
     options?: CallOptions,
   ): Promise<Integration> {
     const { settings, ...fields } = params;
-    return this.field<{ Integration: Integration }>(
-      'POST',
-      path`/integration/${id}`,
-      'Integration',
-      { body: { ...settings, ...fields } },
-      options,
+    return toIntegration(
+      await this.field<{ Integration: SentIntegration }>(
+        'POST',
+        path`/integration/${id}`,
+        'Integration',
+        { body: { ...settings, ...fields } },
+        options,
+      ),
     );
   }
 
@@ -99,7 +113,7 @@ export class IntegrationsResource extends BaseResource {
   async executeAction(
     id: string,
     actionName: string,
-    payload: Record<string, unknown> = {},
+    payload: object = {},
     options?: CallOptions,
   ): Promise<IntegrationActionResult> {
     return this.field<{ IntegrationAction: IntegrationActionResult }>(

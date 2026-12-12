@@ -17,20 +17,20 @@ export interface Folder {
 
 export interface FolderListParams {
   /** Lists the folders directly inside this one, not deeper. */
-  folderId?: string;
-  q?: string;
+  folderId?: string | undefined;
+  q?: string | undefined;
   /** 0 to 100000. */
-  _page?: number;
+  _page?: number | undefined;
   /** 1 to 100; defaults to 12. */
-  _count?: number;
+  _count?: number | undefined;
   /** Defaults to `created`. */
-  orderBy?: 'created' | 'name';
+  orderBy?: 'created' | 'name' | undefined;
   /** Defaults to `desc`. */
-  orderDir?: 'asc' | 'desc';
+  orderDir?: 'asc' | 'desc' | undefined;
 }
 
 export interface CreateFolderParams {
   /** Up to 64 bytes. */
   name: string;
-  folderId?: string;
+  folderId?: string | undefined;
 }

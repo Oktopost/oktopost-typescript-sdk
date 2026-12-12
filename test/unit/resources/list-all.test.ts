@@ -192,7 +192,7 @@ const LISTS: PagedList[] = [
     // LeadController.php:134-192 (1 to 100 a page).
     name: 'leads.leads.listAll',
     listAll: (c) => c.leads.leads.listAll({ search: 'ada', all_leads: true }),
-    url: '/lead?search=ada&all_leads=true&',
+    url: '/lead?search=ada&all_leads=1&',
     row: lead,
   },
   {

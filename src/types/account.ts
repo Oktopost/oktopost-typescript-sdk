@@ -1,4 +1,11 @@
-import type { IntegrationType, PaginationParams, SortOrder, UserRole } from './common.js';
+import type {
+  Flag,
+  IntegrationType,
+  PaginationParams,
+  SocialNetwork,
+  SortOrder,
+  UserRole,
+} from './common.js';
 
 export interface User {
   Id: string;
@@ -58,8 +65,8 @@ export type UserOrder = SortOrder<'name' | 'email'>;
 
 export interface UserListParams extends Omit<PaginationParams, '_order'> {
   /** Text in the user's name; the email is not searched. */
-  q?: string;
-  _order?: UserOrder;
+  q?: string | undefined;
+  _order?: UserOrder | undefined;
 }
 
 export type UserLanguage = 'de' | 'en' | 'es' | 'fr' | 'ja' | 'nl' | 'pt';
@@ -71,31 +78,32 @@ export interface CreateUserParams {
   lastName: string;
   email: string;
   /** Up to 31 bytes. Without it the API sets a random one. */
-  password?: string;
+  password?: string | undefined;
   /** A built-in role, or the id of a custom role (`020…`). `owner` and `approver` are refused. */
   role: UserRole | `020${string}`;
   /**
    * A current IANA time zone name, such as `America/New_York`: the API answers 400 for an old one,
    * such as the `Asia/Calcutta` that Node's `Intl` returns for India.
    */
-  timezone?: string;
-  language?: UserLanguage;
+  timezone?: string | undefined;
+  language?: UserLanguage | undefined;
 }
 
+/** `''` leaves a field as it was. */
 export interface UpdateUserParams {
   /** Up to 32 bytes. */
-  firstName?: string;
+  firstName?: string | undefined;
   /** Up to 32 bytes. */
-  lastName?: string;
-  email?: string;
+  lastName?: string | undefined;
+  email?: string | undefined;
   /** Up to 31 bytes. */
-  password?: string;
+  password?: string | undefined;
   /**
    * A current IANA time zone name, such as `America/New_York`: the API answers 400 for an old one,
    * such as the `Asia/Calcutta` that Node's `Intl` returns for India.
    */
-  timezone?: string;
-  language?: UserLanguage;
+  timezone?: string | undefined;
+  language?: UserLanguage | undefined;
 }
 
 export interface Team {
@@ -131,7 +139,7 @@ export interface SocialProfile {
   DisplayName: string;
   /** `list()` returns `valid` ones, and `invalid` ones with `includeInvalid: 1`. */
   Status: 'valid' | 'invalid' | 'deleted';
-  Network: string;
+  Network: SocialNetwork;
   ImageLink: string;
   NetworkUsername: string;
   NativePostsEnabled: number;
@@ -151,21 +159,22 @@ export interface SocialProfile {
 
 export interface SocialProfileListParams {
   /** One network, such as `LinkedIn`. */
-  network?: string;
-  includeInvalid?: 0 | 1;
+  network?: string | undefined;
+  includeInvalid?: Flag | undefined;
   /** Adds `IsAdvocateAttached` to each profile. Not in the API docs. */
-  includeIsAdvocateAttached?: 0 | 1;
-  _page?: number;
+  includeIsAdvocateAttached?: Flag | undefined;
+  _page?: number | undefined;
   /** Defaults to 25. */
-  _count?: 25 | 50 | 100;
+  _count?: 25 | 50 | 100 | undefined;
   /** By creation date, newest first by default (`created,0`); `created,1` is oldest first. */
-  _order?: 'created' | 'created,0' | 'created,1';
+  _order?: 'created' | 'created,0' | 'created,1' | undefined;
 }
 
 export interface UpdateSocialProfileParams {
-  displayName?: string;
+  /** `''` leaves it as it was. */
+  displayName?: string | undefined;
   /** `1` also loads the posts published on the network itself, as posts with `Source: 'Native'`. */
-  nativePostsEnabled?: 0 | 1;
+  nativePostsEnabled?: Flag | undefined;
 }
 
 export interface TargetingPreset {
@@ -192,9 +201,9 @@ export interface TargetingPreset {
 
 export interface TargetingPresetListParams {
   /** 0 to 100000. */
-  _page?: number;
+  _page?: number | undefined;
   /** Results per page. Any integer from 1 to 100; defaults to 25. */
-  _count?: number;
+  _count?: number | undefined;
 }
 
 export interface Cname {
@@ -226,9 +235,9 @@ export interface UpdateCnameParams {
 }
 
 export interface CnameListParams {
-  _page?: number;
+  _page?: number | undefined;
   /** Any positive integer; defaults to 10. */
-  _count?: number;
+  _count?: number | undefined;
 }
 
 export interface ConversionTag {
@@ -248,10 +257,10 @@ export interface ConversionTag {
 export type ConversionTagOrder = SortOrder<'tag' | 'value' | 'status'>;
 
 export interface ConversionTagListParams {
-  _page?: number;
+  _page?: number | undefined;
   /** Defaults to 20. */
-  _count?: 20 | 25 | 50 | 100;
-  _order?: ConversionTagOrder;
+  _count?: 20 | 25 | 50 | 100 | undefined;
+  _order?: ConversionTagOrder | undefined;
 }
 
 /**
@@ -306,16 +315,21 @@ export interface IntegrationAssets {
   Boards: Array<{ Id: string; Name: string }>;
 }
 
+export interface IntegrationGetParams {
+  /** Adds `Assets` on an account that limits integrations to chosen profiles and boards. */
+  withAssets?: Flag | undefined;
+}
+
 export interface IntegrationListParams {
-  type?: IntegrationType;
-  _page?: number;
+  type?: IntegrationType | undefined;
+  _page?: number | undefined;
   /** Defaults to 25. */
-  _count?: 25 | 50 | 100;
+  _count?: 25 | 50 | 100 | undefined;
   /**
    * By creation date, newest first unless `,1` is added. Without `_order` they come in no set
    * order.
    */
-  _order?: 'created' | 'created,0' | 'created,1';
+  _order?: 'created' | 'created,0' | 'created,1' | undefined;
 }
 
 /**
@@ -323,21 +337,17 @@ export interface IntegrationListParams {
  * integration's type under its name with a lowercase first letter, such as `accountKey` for the
  * ClickDimensions setting `AccountKey`, and ignores other names.
  *
- * Send a yes/no setting as `1` or `0`, not as a boolean: the API casts the text it receives to a
- * boolean, and the text `false` counts as yes. A list setting, such as the Salesforce
+ * A setting is a string, a number or a boolean. A list setting, such as the Salesforce
  * `SocialSignalBannedEmails` or `LeadSyncFields`, takes a list of strings or of objects. An empty
  * list sends nothing and leaves the setting as it was.
  */
-export type IntegrationSettings = Record<
-  string,
-  string | number | string[] | Array<Record<string, string | number | string[]>>
->;
+export type IntegrationSettings = object;
 
 export interface CreateIntegrationParams {
   type: IntegrationType;
   /** The CNAME to connect the integration to; the API requires one. */
   cnameId: string;
-  settings?: IntegrationSettings;
+  settings?: IntegrationSettings | undefined;
 }
 
 export interface UpdateIntegrationParams {
@@ -345,9 +355,9 @@ export interface UpdateIntegrationParams {
    * Defaults to the CNAME the integration is connected to. Required for an integration without one
    * (`CnameId` is `null`): without it the API answers 400.
    */
-  cnameId?: string;
-  state?: IntegrationState;
-  settings?: IntegrationSettings;
+  cnameId?: string | undefined;
+  state?: IntegrationState | undefined;
+  settings?: IntegrationSettings | undefined;
 }
 
 /**
@@ -396,26 +406,26 @@ export interface NotificationSettings {
  * account without Inbox; turning one off is saved.
  */
 export interface UpdateNotificationParams {
-  EmailDaily?: 0 | 1;
-  EmailWeekly?: 0 | 1;
-  EmailCampaignComplete?: 0 | 1;
-  EmailPostFailed?: 0 | 1;
-  EmailFirstCommentPublishingFailed?: 0 | 1;
-  EmailNoteMention?: 0 | 1;
-  EmailSocialListeningWeekly?: 0 | 1;
-  EmailApprovalStepItemAdded?: 0 | 1;
-  EmailApprovalItemRejected?: 0 | 1;
-  EmailApprovalItemApproved?: 0 | 1;
-  EmailApprovalItemRemoved?: 0 | 1;
-  EmailApprovalItemDeleted?: 0 | 1;
-  EmailPostExpired?: 0 | 1;
-  EmailExpiredPostRemoved?: 0 | 1;
-  EmailPostExpirationReminder?: 0 | 1;
-  EmailStepApproversListChanged?: 0 | 1;
-  EmailOnNewAssignment?: 0 | 1;
-  EmailOnAssignmentUpdated?: 0 | 1;
-  EmailOnNoteAdded?: 0 | 1;
-  EmailOnNoteMention?: 0 | 1;
-  EmailOnStatusChange?: 0 | 1;
-  SendDailyEmailReport?: 0 | 1;
+  EmailDaily?: Flag | undefined;
+  EmailWeekly?: Flag | undefined;
+  EmailCampaignComplete?: Flag | undefined;
+  EmailPostFailed?: Flag | undefined;
+  EmailFirstCommentPublishingFailed?: Flag | undefined;
+  EmailNoteMention?: Flag | undefined;
+  EmailSocialListeningWeekly?: Flag | undefined;
+  EmailApprovalStepItemAdded?: Flag | undefined;
+  EmailApprovalItemRejected?: Flag | undefined;
+  EmailApprovalItemApproved?: Flag | undefined;
+  EmailApprovalItemRemoved?: Flag | undefined;
+  EmailApprovalItemDeleted?: Flag | undefined;
+  EmailPostExpired?: Flag | undefined;
+  EmailExpiredPostRemoved?: Flag | undefined;
+  EmailPostExpirationReminder?: Flag | undefined;
+  EmailStepApproversListChanged?: Flag | undefined;
+  EmailOnNewAssignment?: Flag | undefined;
+  EmailOnAssignmentUpdated?: Flag | undefined;
+  EmailOnNoteAdded?: Flag | undefined;
+  EmailOnNoteMention?: Flag | undefined;
+  EmailOnStatusChange?: Flag | undefined;
+  SendDailyEmailReport?: Flag | undefined;
 }

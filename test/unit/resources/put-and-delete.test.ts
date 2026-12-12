@@ -81,14 +81,13 @@ const cases: Case[] = [
   {
     name: 'publishing.calendar.customEvents.update',
     call: (c) =>
-      c.publishing.calendar.customEvents.update({
-        id: '0ce000000000001',
+      c.publishing.calendar.customEvents.update('0ce000000000001', {
         title: 'Launch week',
         description: 'Press release, webinar & customer story',
       }),
     method: 'PUT',
     url: `${API}/calendar/custom-events`,
-    body: 'id=0ce000000000001&title=Launch+week&description=Press+release%2C+webinar+%26+customer+story',
+    body: 'title=Launch+week&description=Press+release%2C+webinar+%26+customer+story&id=0ce000000000001',
     reply: { Result: true, Item: customEvent },
     returns: customEvent,
   },

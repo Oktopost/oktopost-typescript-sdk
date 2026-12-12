@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { toMap } from '../empty-values.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path, requireId } from '../../http/path.js';
 import type { WorkflowItemNote, WorkflowItemNoteListResponse } from '../../types/approvals.js';
@@ -21,7 +22,7 @@ export class WorkflowItemNotesResource extends BaseResource {
       { query: { id: requireId(itemId, 'send itemId of GET /workflow-item-note') } },
       options,
     );
-    return { ...notes, Authors: Array.isArray(Authors) ? {} : Authors };
+    return { ...notes, Authors: toMap(Authors) };
   }
 
   /** `note` is 1 to 999 bytes. */

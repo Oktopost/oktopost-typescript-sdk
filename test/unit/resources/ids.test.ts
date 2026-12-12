@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Oktopost } from '../../../src/client.js';
 import { OktopostArgumentError } from '../../../src/http/errors.js';
 import { createFakeApi } from '../../helpers/fake-api.js';
-import { callByName, publicMethodNames } from '../../helpers/public-methods.js';
+import { callByName, parameterNames, publicMethodNames } from '../../helpers/public-methods.js';
 
 const API = 'https://api.oktopost.com/v2';
 
@@ -409,6 +409,18 @@ const ID_IN_QUERY: Array<[method: string, call: IdCall, request: string, argumen
     'GET /advocate/custom-fields?boardId=',
     'boardId',
   ],
+  [
+    'advocacy.advocates.delete',
+    (c, id) => c.advocacy.advocates.delete('00A000000000001', id),
+    'DELETE /advocate/00A000000000001?boardId=',
+    'boardId',
+  ],
+  [
+    'leads.activities.delete',
+    (c, id) => c.leads.activities.delete('0LA000000000001', id),
+    'DELETE /lead-activity/0LA000000000001?leadId=',
+    'leadId',
+  ],
 ];
 
 const ID_RULE = 'pass a non-empty string, a finite number or a bigint';
@@ -642,5 +654,24 @@ describe('ids in the query', () => {
       });
       expect(requests, method).toEqual([]);
     }
+  });
+
+  it('every method that sends an argument in the query is in the table', async () => {
+    const inQuery: string[] = [];
+
+    for (const name of publicMethodNames(createFakeApi([]).client)) {
+      const { client, requests } = createFakeApi([ANSWER]);
+      const args = parameterNames(client, name).map((parameter) =>
+        parameter === 'params' || parameter === 'options' ? undefined : ID,
+      );
+
+      await settle(() => callByName(client, name, args));
+
+      if (requests.some(({ url }) => [...new URL(url).searchParams.values()].includes(ID))) {
+        inQuery.push(name);
+      }
+    }
+
+    expect(inQuery.sort()).toEqual(ID_IN_QUERY.map(([method]) => method).sort());
   });
 });

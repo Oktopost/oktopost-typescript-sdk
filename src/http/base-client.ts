@@ -413,8 +413,8 @@ function encodeForm(body: object, request: string): string {
 
 /**
  * Appends `params` in the API's bracket notation (`ids[]=a`, `users[0][email]=b`), skipping `null`
- * and `undefined`. Throws an `OktopostArgumentError` naming the parameter for a value it cannot
- * send.
+ * and `undefined`. Sends `true` as `1` and `false` as `0`, the form that every endpoint reads.
+ * Throws an `OktopostArgumentError` naming the parameter for a value it cannot send.
  */
 function appendParams(target: URLSearchParams, params: object, request: string): void {
   if (!isPlainObject(params)) {
@@ -442,7 +442,7 @@ function appendParams(target: URLSearchParams, params: object, request: string):
     if (!isSendableScalar(value)) {
       throw unsendableError(path, request, value);
     }
-    target.append(key, String(value));
+    target.append(key, String(typeof value === 'boolean' ? Number(value) : value));
   };
   const appendChildren = (key: string, value: object, path: string): void => {
     if (Array.isArray(value)) {

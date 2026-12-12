@@ -264,7 +264,10 @@ const messageMedia: MessageMedia = {
 
   expectTypeOf<MessageMedia>().not.toHaveProperty('VideoPreview');
   expectTypeOf<MessageListItem>().not.toHaveProperty('IsNative');
-  void [message, created];
+  // @ts-expect-error - the API writes it as Youtube
+  const misspelled: MessageListItem['Network'] = 'YouTube';
+
+  void [message, created, misspelled];
 }
 
 // A message can go to every network Network.php:13-24 lists, and an update replaces its media and
@@ -282,6 +285,8 @@ const messageMedia: MessageMedia = {
     tags: ['Video'],
   };
   const cleared: UpdateMessageParams = { media: '', tagIds: '' };
+  const names = ['Launch', 'Video'] as const;
+  const fromConstant: UpdateMessageParams = { tags: names };
   // @ts-expect-error - the update reads neither the network nor the campaign
   const moved: UpdateMessageParams = { campaignId: '002000000000002' };
   // Every network but Reddit, which the SDK does not support (Network.php:13-24).
@@ -299,7 +304,7 @@ const messageMedia: MessageMedia = {
     'Bluesky',
   ];
 
-  void [tiktok, replaced, cleared, moved, networks];
+  void [tiktok, replaced, cleared, fromConstant, moved, networks];
 }
 
 // Media

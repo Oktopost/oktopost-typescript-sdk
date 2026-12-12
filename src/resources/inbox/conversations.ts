@@ -91,7 +91,7 @@ export class ConversationsResource extends BaseResource {
    */
   async updateTags(
     id: string,
-    tags: string[],
+    tags: readonly string[],
     options?: CallOptions,
   ): Promise<ConversationTagRef[]> {
     return this.field<{ Tags: ConversationTagRef[] }>(

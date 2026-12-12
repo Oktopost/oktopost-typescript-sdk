@@ -122,7 +122,7 @@ describe('bracket-notation encoding', () => {
     const { client, fetch } = createClientWithFetch();
     const events = new CalendarCustomEventsResource(client);
 
-    await events.update({ id: '0ce000000000001', campaignIds: ['x1', 'x2'] });
+    await events.update('0ce000000000001', { campaignIds: ['x1', 'x2'] });
 
     const body = requestBody(fetch);
     expect(body.getAll('campaignIds[]')).toEqual(['x1', 'x2']);
@@ -378,6 +378,38 @@ describe('a value the encoder cannot send', () => {
     expect(requestBody(fetch).toString()).toBe(
       'big=10&bare%5Bk%5D=v&otherRealm%5Bk%5D=w&otherRealm%5Blist%5D%5B%5D=1&otherRealm%5Blist%5D%5B%5D=2',
     );
+  });
+});
+
+describe('a boolean parameter', () => {
+  it('is 1 or 0 in the query and in the body, nested ones too', async () => {
+    const { client, fetch } = createClientWithFetch();
+
+    await client.request('POST', '/raw', {
+      query: { on: true, off: false },
+      body: { on: true, off: false, nested: { off: false }, list: [true, false] },
+    });
+
+    expect(new URL(fetch.mock.calls[0][0] as string).search).toBe('?on=1&off=0');
+    expect([...requestBody(fetch)]).toEqual([
+      ['on', '1'],
+      ['off', '0'],
+      ['nested[off]', '0'],
+      ['list[]', '1'],
+      ['list[]', '0'],
+    ]);
+  });
+
+  it('stays a JSON boolean in a parameter the SDK sends as JSON text', async () => {
+    const { client, fetch } = createClientWithFetch();
+
+    await new CalendarResource(client).get({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+      filters: { showArchived: false, hasFirstComment: true },
+    });
+
+    expect(requestBody(fetch).get('filters')).toBe('{"showArchived":false,"hasFirstComment":true}');
   });
 });
 

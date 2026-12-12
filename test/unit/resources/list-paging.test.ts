@@ -1,5 +1,5 @@
 import type { Oktopost } from '../../../src/client.js';
-import type { CreateIntegrationParams, IntegrationSettings } from '../../../src/types/account.js';
+import type { CreateIntegrationParams } from '../../../src/types/account.js';
 import type { FolderListParams } from '../../../src/types/media.js';
 import type {
   CustomCalendarEventListParams,
@@ -210,10 +210,8 @@ describe('list sends the paging parameters its controller reads', () => {
     const mediaPageSize: MediaListParams = { _count: 20 };
     // @ts-expect-error - IntegrationValidator.php:25-34 refuses a type ApiIntegrationType.php:13-20 lacks
     const proofpoint: CreateIntegrationParams = { type: 'proofpoint', cnameId: '0CN000000000001' };
-    // @ts-expect-error - a BOOL setting is cast with (bool), which reads the text "false" as true
-    const booleanSetting: IntegrationSettings = { trackSocialClicks: false };
 
     void [noArguments, noFilter, byNetwork, listAllNoFilter, eventOrder, folderOrder];
-    void [streamPosition, mediaPageSize, proofpoint, booleanSetting];
+    void [streamPosition, mediaPageSize, proofpoint];
   });
 });
