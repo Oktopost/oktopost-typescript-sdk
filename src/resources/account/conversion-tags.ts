@@ -1,9 +1,21 @@
 import { BaseResource } from '../base-resource.js';
-import type { PaginatedApiResponse } from '../../types/common.js';
-import type { ConversionTag } from '../../types/account.js';
+import type { CallOptions } from '../../http/base-client.js';
+import { path } from '../../http/path.js';
+import type { Page } from '../../types/common.js';
+import type { ConversionTag, ConversionTagListParams } from '../../types/account.js';
 
 export class ConversionTagsResource extends BaseResource {
-  async list(): Promise<PaginatedApiResponse<ConversionTag>> {
-    return this.httpClient.get<PaginatedApiResponse<ConversionTag>>('/conversion-tag');
+  async list(
+    params?: ConversionTagListParams,
+    options?: CallOptions,
+  ): Promise<Page<ConversionTag>> {
+    return this.page<Page<ConversionTag>>('GET', path`/conversion-tag`, { query: params }, options);
+  }
+
+  async *listAll(
+    params?: Omit<ConversionTagListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<ConversionTag, void, undefined> {
+    yield* this.autoPaginate<ConversionTag>(path`/conversion-tag`, params, options);
   }
 }

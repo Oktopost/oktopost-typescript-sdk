@@ -1,67 +1,58 @@
 import { describe, it, expect } from 'vitest';
-import { LeadsResource } from '../../../../src/resources/leads/leads.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { lead } from '../../../fixtures/leads/rows.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('LeadsResource', () => {
-  it('get calls GET /lead/{id}', async () => {
-    const http = createMockHttpClient();
-    const leads = new LeadsResource(http);
-    const mockLead = { Id: 'l1', Name: 'John Doe' };
-    (http.get as any).mockResolvedValue({ Result: true, Lead: mockLead });
+const API = 'https://api.oktopost.com/v2';
+const ID = '0ld000000000001';
 
-    const result = await leads.get('l1');
+const SUCCESS = { Result: true };
 
-    expect(http.get).toHaveBeenCalledWith('/lead/l1');
-    expect(result).toEqual(mockLead);
+describe('leads.leads at the fetch boundary', () => {
+  it('get sends GET /lead/:id and resolves to the Lead with its linked records', async () => {
+    const linked = {
+      ...lead(1),
+      Status: 'linked',
+      RemoteLeads: [
+        {
+          IntegrationID: '014000000000001',
+          RemoteIdentifier: 'ada@example.com',
+          LinkedLeadId: '00Q000000000001AAA',
+          IntegrationType: 'salesforce',
+        },
+      ],
+    };
+    const api = createFakeApi([{ Result: true, Lead: linked }]);
+
+    const result = await api.client.leads.leads.get(ID);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/lead/${ID}`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(linked);
   });
 
-  it('list calls GET /lead with params', async () => {
-    const http = createMockHttpClient();
-    const leads = new LeadsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'l1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it.each([
+    ['no filter', undefined, '/lead'],
+    ['a search', { search: 'john' }, '/lead?search=john'],
+    ['all_leads: true', { all_leads: true }, '/lead?all_leads=1'],
+    ['all_leads: false', { all_leads: false }, '/lead?all_leads=0'],
+  ])('list with %s sends its query and resolves to the page', async (_, params, path) => {
+    const api = createFakeApi([{ Result: true, Items: [lead(1)], Total: 1 }]);
 
-    const result = await leads.list({ search: 'john' });
+    const result = await api.client.leads.leads.list(params);
 
-    expect(http.get).toHaveBeenCalledWith('/lead', { search: 'john' });
-    expect(result).toEqual(mockResponse);
+    expect(api.requests).toMatchObject([{ method: 'GET', url: `${API}${path}`, body: undefined }]);
+    expect(result).toStrictEqual({ Items: [lead(1)], Total: 1 });
   });
 
-  it('list forwards all_leads param', async () => {
-    const http = createMockHttpClient();
-    const leads = new LeadsResource(http);
-    (http.get as any).mockResolvedValue({ Result: true, Items: [], Total: 0 });
+  it('delete sends DELETE /lead/:id and resolves to undefined', async () => {
+    const api = createFakeApi([SUCCESS]);
 
-    await leads.list({ all_leads: true });
+    const result = await api.client.leads.leads.delete(ID);
 
-    expect(http.get).toHaveBeenCalledWith('/lead', { all_leads: true });
-  });
-
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const leads = new LeadsResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: 'l1' }, { Id: 'l2' }],
-      Total: 2,
-    });
-
-    const items = [];
-    for await (const item of leads.listAll()) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(2);
-  });
-
-  it('delete calls DELETE /lead/{id}', async () => {
-    const http = createMockHttpClient();
-    const leads = new LeadsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await leads.delete('l1');
-
-    expect(http.delete).toHaveBeenCalledWith('/lead/l1');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      { method: 'DELETE', url: `${API}/lead/${ID}`, body: undefined },
+    ]);
+    expect(result).toBeUndefined();
   });
 });

@@ -1,17 +1,20 @@
 import { BaseResource } from '../base-resource.js';
-import type { BaseApiResponse } from '../../types/common.js';
+import type { CallOptions } from '../../http/base-client.js';
+import { path } from '../../http/path.js';
 import type { WorkflowStep, WorkflowStepListParams } from '../../types/approvals.js';
 
 export class WorkflowStepsResource extends BaseResource {
-  async get(id: string): Promise<WorkflowStep> {
-    return this.httpClient.get<WorkflowStep>(`/workflow-step/${id}`);
+  async get(id: string, options?: CallOptions): Promise<WorkflowStep> {
+    return this.fields<WorkflowStep>('GET', path`/workflow-step/${id}`, undefined, options);
   }
 
-  async list(params?: WorkflowStepListParams): Promise<WorkflowStep[]> {
-    const response = await this.httpClient.get<BaseApiResponse & { Items: WorkflowStep[] }>(
-      '/workflow-step',
-      params,
+  async list(params?: WorkflowStepListParams, options?: CallOptions): Promise<WorkflowStep[]> {
+    return this.field<{ Items: WorkflowStep[] }>(
+      'GET',
+      path`/workflow-step`,
+      'Items',
+      { query: params },
+      options,
     );
-    return response.Items;
   }
 }

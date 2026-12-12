@@ -1,20 +1,20 @@
 import { BaseResource } from '../base-resource.js';
-import type { PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import type { CallOptions } from '../../http/base-client.js';
+import { path } from '../../http/path.js';
+import type { Page } from '../../types/common.js';
 import type { Board } from '../../types/advocacy.js';
 
 export class BoardsResource extends BaseResource {
-  async get(id: string): Promise<Board> {
-    const response = await this.httpClient.get<SingleApiResponse<'Board', Board>>(
-      `/board/${id}`,
-    );
-    return response.Board;
+  async get(id: string, options?: CallOptions): Promise<Board> {
+    return this.field<{ Board: Board }>('GET', path`/board/${id}`, 'Board', undefined, options);
   }
 
-  async list(): Promise<PaginatedApiResponse<Board>> {
-    return this.httpClient.get<PaginatedApiResponse<Board>>('/board');
+  /** The active boards the API user can see, at most 100. */
+  async list(options?: CallOptions): Promise<Page<Board>> {
+    return this.page<Page<Board>>('GET', path`/board`, undefined, options);
   }
 
-  async *listAll(): AsyncGenerator<Board, void, undefined> {
-    yield* this.autoPaginate<Board>('/board');
+  async *listAll(options?: CallOptions): AsyncGenerator<Board, void, undefined> {
+    yield* this.autoPaginate<Board>(path`/board`, undefined, options);
   }
 }

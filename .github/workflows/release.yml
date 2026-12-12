@@ -5,50 +5,103 @@ on:
     tags:
       - '*'
 
-permissions:
-  contents: read
-  id-token: write
+permissions: {}
 
 jobs:
-  publish-npm:
+  build:
+    name: Build and check the tarball
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # Required for OIDC https://docs.npmjs.com/trusted-publishers#github-actions-configuration
-      id-token: write
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      dist-tag: ${{ steps.tag.outputs.dist-tag }}
+      node-version: ${{ steps.node.outputs.node-version }}
+
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24
-          registry-url: 'https://registry.npmjs.org'
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Update npm
-        # Ensure npm 11.5.1 or later is installed for OIDC support
-        run: npm install -g npm@latest
-
-
-      - name: Dependencies
-        run: npm ci
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Test with coverage
-        run: npm run test:coverage
-
-      - name: Build
-        run: npm run build
-
-      - name: Set version from tag
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Refuse a tag whose commit was never the tip of main
         run: |
-          TAG_VERSION=${GITHUB_REF#refs/tags/}
-          npm version "$TAG_VERSION" --no-git-tag-version
+          tagged=$(git rev-parse HEAD)
+          main_history=$(git rev-list --first-parent origin/main)
+          if ! grep -qxF "$tagged" <<< "$main_history"; then
+            echo "::error::Tag $GITHUB_REF_NAME points at $tagged, which is not on the first-parent history of main."
+            exit 1
+          fi
 
-      - run: npm publish
-        if: startsWith(github.ref, 'refs/tags/')
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Record the Node.js version for the publish job
+        id: node
+        run: echo "node-version=$(node -p process.versions.node)" >> "$GITHUB_OUTPUT"
+
+      - name: Validate the tag and pick the npm dist-tag
+        id: tag
+        run: node scripts/release-tag.mjs "$GITHUB_REF_NAME"
+
+      - name: Set the version from the tag
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+
+      - run: npm ci
+
+      - name: Check, keeping the checked tarball
+        env:
+          CHECK_PACKAGE_OUT: ${{ runner.temp }}/package
+        run: npm run check
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: release
+      url: https://www.npmjs.com/package/oktopost/v/${{ needs.build.outputs.version }}
+    permissions:
+      id-token: write
+
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.build.outputs.node-version }}
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: package
+
+      - name: Publish the checked tarball
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          DIST_TAG: ${{ needs.build.outputs.dist-tag }}
+        # Keep the "./": npm reads "package/oktopost-1.2.3.tgz" as the GitHub repository package/oktopost-1.2.3.tgz.
+        # A stable version gets no --tag: only then does npm refuse it when a higher one is published. The build job
+        # compares the versions too, but another release can go out while this one waits for approval. npm compares and
+        # publishes in two requests, so it does not stop two jobs that run at the same time: when two releases wait,
+        # approve the lower version first and let its job finish before you approve the next.
+        run: |
+          tarball="./package/oktopost-$VERSION.tgz"
+          test -f "$tarball"
+          npm --version
+          tag_option=()
+          if [[ "$DIST_TAG" != latest ]]; then
+            tag_option=(--tag "$DIST_TAG")
+          fi
+          npm publish "$tarball" "${tag_option[@]}" --ignore-scripts

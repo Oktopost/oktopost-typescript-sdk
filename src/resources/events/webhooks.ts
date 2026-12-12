@@ -1,53 +1,72 @@
 import { BaseResource } from '../base-resource.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import type { CallOptions } from '../../http/base-client.js';
+import { path } from '../../http/path.js';
+import type { Page } from '../../types/common.js';
 import type {
   WebhookConfig,
+  WebhookConfigListItem,
   WebhookConfigListParams,
   CreateWebhookConfigParams,
   UpdateWebhookConfigParams,
 } from '../../types/events.js';
 
 export class WebhookConfigsResource extends BaseResource {
-  async get(id: string): Promise<WebhookConfig> {
-    const response = await this.httpClient.get<SingleApiResponse<'Webhook', WebhookConfig>>(
-      `/webhook/${id}`,
+  async get(id: string, options?: CallOptions): Promise<WebhookConfig> {
+    return this.field<{ Webhook: WebhookConfig }>(
+      'GET',
+      path`/webhook/${id}`,
+      'Webhook',
+      undefined,
+      options,
     );
-    return response.Webhook;
   }
 
-  async list(params?: WebhookConfigListParams): Promise<PaginatedApiResponse<WebhookConfig>> {
-    return this.httpClient.get<PaginatedApiResponse<WebhookConfig>>(
-      '/webhook',
-      params,
+  async list(
+    params?: WebhookConfigListParams,
+    options?: CallOptions,
+  ): Promise<Page<WebhookConfigListItem>> {
+    return this.page<Page<WebhookConfigListItem>>(
+      'GET',
+      path`/webhook`,
+      { query: params },
+      options,
     );
   }
 
   async *listAll(
     params?: Omit<WebhookConfigListParams, '_page' | '_count'>,
-  ): AsyncGenerator<WebhookConfig, void, undefined> {
-    yield* this.autoPaginate<WebhookConfig>(
-      '/webhook',
-      params,
+    options?: CallOptions,
+  ): AsyncGenerator<WebhookConfigListItem, void, undefined> {
+    yield* this.autoPaginate<WebhookConfigListItem>(path`/webhook`, params, options);
+  }
+
+  async create(params: CreateWebhookConfigParams, options?: CallOptions): Promise<WebhookConfig> {
+    return this.field<{ Webhook: WebhookConfig }>(
+      'POST',
+      path`/webhook`,
+      'Webhook',
+      { body: params },
+      options,
     );
   }
 
-  async create(params: CreateWebhookConfigParams): Promise<WebhookConfig> {
-    const response = await this.httpClient.post<SingleApiResponse<'Webhook', WebhookConfig>>(
-      '/webhook',
-      params,
+  /** An unknown id is a 500 with the code `Webhook.NotExists`, where `get()` gives a 404. */
+  async update(
+    id: string,
+    params: UpdateWebhookConfigParams,
+    options?: CallOptions,
+  ): Promise<WebhookConfig> {
+    return this.field<{ Webhook: WebhookConfig }>(
+      'POST',
+      path`/webhook/${id}`,
+      'Webhook',
+      { body: params },
+      options,
     );
-    return response.Webhook;
   }
 
-  async update(id: string, params: UpdateWebhookConfigParams): Promise<WebhookConfig> {
-    const response = await this.httpClient.post<SingleApiResponse<'Webhook', WebhookConfig>>(
-      `/webhook/${id}`,
-      params,
-    );
-    return response.Webhook;
-  }
-
-  async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/webhook/${id}`);
+  /** An unknown id is a 500 with the code `Webhook.NotExists`, where `get()` gives a 404. */
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/webhook/${id}`, undefined, options);
   }
 }

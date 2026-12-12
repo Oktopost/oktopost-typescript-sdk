@@ -8,17 +8,15 @@ const client = new Oktopost({
 async function main() {
   const message = await client.publishing.messages.create({
     campaignId: '002abc',
-    networks: 'Twitter',
-    text: 'Check out our latest blog post! #oktopost',
-    credentialIds: 'cred123',
+    network: 'Twitter',
+    message: 'Check out our latest blog post! #oktopost',
   });
   console.log('Created message:', message.Id);
 
   const post = await client.publishing.posts.create({
     messageId: message.Id,
-    credentialId: 'cred123',
-    network: 'Twitter',
-    scheduledTime: Math.floor(Date.now() / 1000) + 3600,
+    credentialIds: 'cred123',
+    startDateTime: Math.floor(Date.now() / 1000) + 3600,
   });
   console.log('Scheduled post:', post.Id, 'for 1 hour from now');
 }

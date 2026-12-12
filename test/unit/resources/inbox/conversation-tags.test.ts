@@ -1,73 +1,76 @@
 import { describe, it, expect } from 'vitest';
-import { ConversationTagsResource } from '../../../../src/resources/inbox/conversation-tags.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import type { ConversationTagListParams } from '../../../../src/types/inbox.js';
+import { conversationTag } from '../../../fixtures/inbox/rows.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('ConversationTagsResource', () => {
-  it('list calls GET /conversation-tag and returns the paginated response', async () => {
-    const http = createMockHttpClient();
-    const tags = new ConversationTagsResource(http);
-    const response = {
-      Result: true,
-      Items: [{ Id: 'etg1', Value: 'Support' }],
-      Total: 1,
-    };
-    (http.get as any).mockResolvedValue(response);
+const API = 'https://api.oktopost.com/v2/conversation-tag';
 
-    const result = await tags.list({ q: 'Sup' });
+function tags(from: number, count: number) {
+  return Array.from({ length: count }, (_, i) => conversationTag(from + i));
+}
 
-    expect(http.get).toHaveBeenCalledWith('/conversation-tag', { q: 'Sup' });
-    expect(result).toEqual(response);
+describe('conversationTags at the fetch boundary', () => {
+  it('list sends a page size of 20 when none is given, since the API default of 25 fails', async () => {
+    const body = { Result: true, Items: tags(1, 2), Total: 2 };
+    const api = createFakeApi([body]);
+
+    const result = await api.client.inbox.conversationTags.list();
+
+    expect(api.requests[0]).toMatchObject({ method: 'GET', url: `${API}?_count=20` });
+    expect(result).toEqual({ Items: tags(1, 2), Total: 2 });
   });
 
-  it('listAll paginates through /conversation-tag', async () => {
-    const http = createMockHttpClient();
-    const tags = new ConversationTagsResource(http);
-    (http.get as any).mockResolvedValue({
-      Result: true,
-      Items: [{ Id: 'etg1', Value: 'Support' }],
-      Total: 1,
+  it('list sends the search, page, page size and order it is given', async () => {
+    const body = { Result: true, Items: tags(6, 5), Total: 12 };
+    const api = createFakeApi([body]);
+
+    const result = await api.client.inbox.conversationTags.list({
+      q: 'Sup',
+      _page: 1,
+      _count: 5,
+      _order: 'created,0|tag,1',
     });
 
-    const collected = [];
-    for await (const tag of tags.listAll()) {
-      collected.push(tag);
-    }
-
-    expect(http.get).toHaveBeenCalledWith('/conversation-tag', { _page: 0, _count: 100 });
-    expect(collected).toEqual([{ Id: 'etg1', Value: 'Support' }]);
+    expect(api.requests[0]).toMatchObject({
+      method: 'GET',
+      url: `${API}?q=Sup&_page=1&_count=5&_order=created%2C0%7Ctag%2C1`,
+    });
+    expect(result).toEqual({ Items: tags(6, 5), Total: 12 });
   });
 
-  it('get calls GET /conversation-tag/:id and returns Tag', async () => {
-    const http = createMockHttpClient();
-    const tags = new ConversationTagsResource(http);
-    const tag = { Id: 'etg1', Value: 'Support' };
-    (http.get as any).mockResolvedValue({ Result: true, Tag: tag });
+  it('get resolves to the Tag with its inbox', async () => {
+    const tag = { ...conversationTag(1), InboxId: 'ein000000000001' };
+    const api = createFakeApi([{ Result: true, Tag: tag }]);
 
-    const result = await tags.get('etg1');
+    const result = await api.client.inbox.conversationTags.get(tag.Id);
 
-    expect(http.get).toHaveBeenCalledWith('/conversation-tag/etg1');
-    expect(result).toEqual(tag);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/etg000000000001`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(tag);
   });
 
-  it('update calls POST /conversation-tag/:id and returns BaseApiResponse', async () => {
-    const http = createMockHttpClient();
-    const tags = new ConversationTagsResource(http);
-    (http.post as any).mockResolvedValue({ Result: true });
+  it('update posts the new text to the tag and resolves to undefined', async () => {
+    const api = createFakeApi([{ Result: true }]);
 
-    const result = await tags.update('etg1', { tag: 'Customer Support' });
+    const result = await api.client.inbox.conversationTags.update('etg000000000001', {
+      tag: 'Customer support',
+    });
 
-    expect(http.post).toHaveBeenCalledWith('/conversation-tag/etg1', { tag: 'Customer Support' });
-    expect(result).toEqual({ Result: true });
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/etg000000000001`, body: 'tag=Customer+support' },
+    ]);
+    expect(result).toBeUndefined();
   });
 
-  it('delete calls DELETE /conversation-tag/:id', async () => {
-    const http = createMockHttpClient();
-    const tags = new ConversationTagsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
+  it('rejects the page sizes and order keys the API refuses', () => {
+    // @ts-expect-error - the API caps the page size at 20
+    const tooLarge: ConversationTagListParams = { _count: 25 };
+    // @ts-expect-error - the API orders only by created and tag
+    const byName: ConversationTagListParams = { _order: 'name,1' };
+    // @ts-expect-error - every key joined by | is checked the same way
+    const thenByName: ConversationTagListParams = { _order: 'created,0|name,1' };
 
-    const result = await tags.delete('etg1');
-
-    expect(http.delete).toHaveBeenCalledWith('/conversation-tag/etg1');
-    expect(result).toEqual({ Result: true });
+    void [tooLarge, byName, thenByName];
   });
 });

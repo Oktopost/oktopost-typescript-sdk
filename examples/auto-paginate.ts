@@ -1,4 +1,4 @@
-import { Oktopost, collectAll } from 'oktopost';
+import { Oktopost } from 'oktopost';
 
 const client = new Oktopost({
   accountId: process.env.OKTOPOST_ACCOUNT_ID!,
@@ -15,8 +15,11 @@ async function main() {
   console.log(`Total: ${count} posts\n`);
 
   console.log('Collecting all tags into an array:');
-  const allTags = await collectAll(client.publishing.tags.listAll());
-  console.log(`Got ${allTags.length} tags:`, allTags.map(t => t.Name));
+  const allTags = await Array.fromAsync(client.publishing.tags.listAll());
+  console.log(
+    `Got ${allTags.length} tags:`,
+    allTags.map((t) => t.Tag),
+  );
 }
 
 main().catch(console.error);

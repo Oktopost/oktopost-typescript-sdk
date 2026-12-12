@@ -1,0 +1,67 @@
+// Type-level checks: `npm run typecheck` (`tsc --noEmit` over `test/`) compiles this file and
+// vitest does not run it, so each check is a typed fixture, an `expectTypeOf` or an expected
+// type error.
+// Each fixture is what the API sends, assigned to the SDK type: a field the type lacks, a required
+// field the API leaves out, or a value outside a union fails the typecheck.
+import { expectTypeOf } from 'vitest';
+import type { Lead, LeadActivity, LeadRemoteLink } from '../../src/types/leads.js';
+
+// Leads
+// A lead without a name or a linked record
+{
+  const anonymous: Lead = {
+    Id: '0ld000000000001',
+    ParentId: null,
+    AccountId: '001000000000001',
+    Type: 'person',
+    Email: '',
+    Name: null,
+    FirstName: null,
+    LastName: null,
+    Photo: null,
+    Phone: null,
+    IsTracked: true,
+    IsOptOut: false,
+    Company: null,
+    Location: null,
+    Website: null,
+    Status: 'new',
+    // A profile can come without a URL.
+    Profiles: [{ Network: 'LinkedIn', Url: null }],
+  };
+  // A linked record can come without an identifier.
+  const linked: Lead = {
+    ...anonymous,
+    Status: 'linked',
+    RemoteLeads: [
+      {
+        IntegrationID: '014000000000001',
+        RemoteIdentifier: null,
+        LinkedLeadId: '00Q000000000001',
+        IntegrationType: 'salesforce',
+      },
+    ],
+  };
+
+  expectTypeOf<LeadRemoteLink['IntegrationID']>().toEqualTypeOf<string>();
+  void [anonymous, linked];
+}
+
+// Lead activities
+// An activity names the lead ContactId, and its profile may be null
+{
+  const activity: LeadActivity = {
+    Id: 'act000000000001',
+    ActivityDate: '2026-12-01 09:00:00',
+    AccountId: '001000000000001',
+    ContactId: '0ld000000000001',
+    Type: 'click',
+    Network: 'LinkedIn',
+    ProfileId: null,
+    PostlogId: null,
+    Data: {},
+  };
+
+  expectTypeOf<LeadActivity>().not.toHaveProperty('LeadId');
+  void activity;
+}

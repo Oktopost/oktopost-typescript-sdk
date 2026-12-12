@@ -1,69 +1,77 @@
 import { describe, it, expect } from 'vitest';
-import { TopicsResource } from '../../../../src/resources/advocacy/topics.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+import { BOARD, topicRow } from '../../../fixtures/advocacy/rows.js';
 
-describe('TopicsResource', () => {
-  it('list calls GET /board-topic', async () => {
-    const http = createMockHttpClient();
-    const topics = new TopicsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 't1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await topics.list({ boardId: 'b1' });
+const boardTopic = {
+  Id: 'TPC000000000001',
+  Created: '2026-11-02 08:15:00',
+  Modified: '2026-11-02 08:15:00',
+  AccountId: '001000000000001',
+  BoardId: BOARD,
+  CreatedBy: '00A000000000001',
+  Name: 'Product news',
+  Color: '008fd4',
+  Texture: '',
+  Position: 3,
+  LastUsedDate: '2026-11-02 08:15:00',
+};
 
-    expect(http.get).toHaveBeenCalledWith('/board-topic', { boardId: 'b1' });
-    expect(result).toEqual(mockResponse);
+describe('advocacy.topics', () => {
+  it('list sends the board and the search, and resolves to the page of topics', async () => {
+    const topics = [topicRow(1), { ...topicRow(2), CustomFields: [] }];
+    const api = createFakeApi([{ Result: true, Items: topics, Total: 2 }]);
+
+    const page = await api.client.advocacy.topics.list({ boardId: BOARD, q: 'Product' });
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/board-topic?boardId=${BOARD}&q=Product`, body: undefined },
+    ]);
+    expect(page).toEqual({ Items: topics, Total: 2 });
   });
 
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const topics = new TopicsResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: 't1' }, { Id: 't2' }],
-      Total: 2,
+  it('create posts the board and name and returns the BoardTopic', async () => {
+    const api = createFakeApi([{ Result: true, BoardTopic: boardTopic }]);
+
+    const topic = await api.client.advocacy.topics.create({ boardId: BOARD, name: 'Product news' });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/board-topic`,
+        body: `boardId=${BOARD}&name=Product+news`,
+      },
+    ]);
+    expect(topic).toEqual(boardTopic);
+  });
+
+  it('create returns null when the API adds no topic', async () => {
+    // The API adds none when the API user may not create topics.
+    const api = createFakeApi([{ Result: true, BoardTopic: null }]);
+
+    const topic = await api.client.advocacy.topics.create({ boardId: BOARD, name: 'Product news' });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/board-topic`,
+        body: `boardId=${BOARD}&name=Product+news`,
+      },
+    ]);
+    expect(topic).toBeNull();
+  });
+
+  it('update returns the topic the API answers with, under its new name', async () => {
+    const api = createFakeApi([{ Result: true, BoardTopic: boardTopic }]);
+
+    const topic = await api.client.advocacy.topics.update('TPC000000000001', {
+      name: 'Launches',
     });
 
-    const items = [];
-    for await (const item of topics.listAll()) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(2);
-  });
-
-  it('create calls POST /board-topic and returns Topic', async () => {
-    const http = createMockHttpClient();
-    const topics = new TopicsResource(http);
-    const mockTopic = { Id: 't1', Name: 'New Topic' };
-    (http.post as any).mockResolvedValue({ Result: true, Topic: mockTopic });
-
-    const result = await topics.create({ boardId: 'b1', name: 'New Topic' });
-
-    expect(http.post).toHaveBeenCalledWith('/board-topic', { boardId: 'b1', name: 'New Topic' });
-    expect(result).toEqual(mockTopic);
-  });
-
-  it('update calls POST /board-topic/{id}', async () => {
-    const http = createMockHttpClient();
-    const topics = new TopicsResource(http);
-    const mockTopic = { Id: 't1', Name: 'Updated' };
-    (http.post as any).mockResolvedValue({ Result: true, Topic: mockTopic });
-
-    const result = await topics.update('t1', { name: 'Updated' });
-
-    expect(http.post).toHaveBeenCalledWith('/board-topic/t1', { name: 'Updated' });
-    expect(result).toEqual(mockTopic);
-  });
-
-  it('delete calls DELETE /board-topic/{id}', async () => {
-    const http = createMockHttpClient();
-    const topics = new TopicsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await topics.delete('t1');
-
-    expect(http.delete).toHaveBeenCalledWith('/board-topic/t1');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/board-topic/TPC000000000001`, body: 'name=Launches' },
+    ]);
+    expect(topic).toEqual({ ...boardTopic, Name: 'Launches' });
   });
 });

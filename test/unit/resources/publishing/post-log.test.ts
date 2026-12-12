@@ -1,43 +1,86 @@
 import { describe, it, expect } from 'vitest';
-import { PostLogResource } from '../../../../src/resources/publishing/post-log.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+import { failedPostlog, postlog } from '../../../fixtures/publishing/postlogs.js';
 
-describe('PostLogResource', () => {
-  it('listByPost calls GET /postlog with postId and returns Postlogs', async () => {
-    const http = createMockHttpClient();
-    const postLog = new PostLogResource(http);
-    const mockPostlogs = [{ Id: 'pl1', PostId: '004001', Status: 'success' }];
-    (http.get as any).mockResolvedValue({ Result: true, Postlogs: mockPostlogs });
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await postLog.listByPost('004001');
+describe('publishing.postLog', () => {
+  it('listByPost reads the sends of the post it names', async () => {
+    const api = createFakeApi([{ Result: true, Postlogs: [postlog, failedPostlog] }]);
 
-    expect(http.get).toHaveBeenCalledWith('/postlog', { postId: '004001' });
-    expect(result).toEqual(mockPostlogs);
+    const sends = await api.client.publishing.postLog.listByPost('004000000000001');
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/postlog?postId=004000000000001`, body: undefined },
+    ]);
+    expect(sends).toEqual([postlog, failedPostlog]);
   });
 
-  it('get calls GET /postlog/{id} and returns Postlog', async () => {
-    const http = createMockHttpClient();
-    const postLog = new PostLogResource(http);
-    const mockPostlog = { Id: 'pl1', Status: 'success' };
-    (http.get as any).mockResolvedValue({ Result: true, Postlog: mockPostlog });
+  it('get reads the send at its path, and has no stats unless asked', async () => {
+    const api = createFakeApi([{ Result: true, Postlog: failedPostlog }]);
 
-    const result = await postLog.get('pl1');
+    const result = await api.client.publishing.postLog.get(failedPostlog.Id);
 
-    expect(http.get).toHaveBeenCalledWith('/postlog/pl1', undefined);
-    expect(result).toEqual(mockPostlog);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/postlog/007000000000002`, body: undefined },
+    ]);
+    expect(result).toEqual(failedPostlog);
+    expect(result).not.toHaveProperty('Stats');
+  });
+});
+
+describe('publishing.postLog.get with stats', () => {
+  // X has no network-specific metrics, and the API sends that empty group as [].
+  const tweet = {
+    ...postlog,
+    Network: 'Twitter',
+    RemoteId: '1866000000000000001',
+    RemoteUrl: 'https://x.com/oktopost/status/1866000000000000001',
+  };
+  const stats = {
+    ImpressionsAdded: 1200,
+    PlaysAdded: 0,
+    Reach: 900,
+    Engagement: 41,
+    Replies: 3,
+    Conversions: 1,
+    VideoViews: 0,
+    VideoViewers: 0,
+    VideoAverageWatchtime: 0,
+    LinkClicks: 17,
+    EngagementsCommon: { LikesAdded: 15, SharesAdded: 4, CommentsAdded: 2 },
+  };
+
+  it('turns the empty network-specific group of an X send into an empty object', async () => {
+    const api = createFakeApi([
+      { Result: true, Postlog: tweet, Stats: { ...stats, EngagementsNetworkSpecific: [] } },
+    ]);
+
+    const result = await api.client.publishing.postLog.get(tweet.Id, { stats: 1 });
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/postlog/007000000000001?stats=1`, body: undefined },
+    ]);
+    expect(result).toEqual({ ...tweet, Stats: { ...stats, EngagementsNetworkSpecific: {} } });
   });
 
-  it('get merges Stats into Postlog when stats=1', async () => {
-    const http = createMockHttpClient();
-    const postLog = new PostLogResource(http);
-    const mockPostlog = { Id: 'pl1', Status: 'success' };
-    const mockStats = { LinkClicks: 5, Conversions: 1, Comments: 2, Likes: 10, Shares: 3, ImpressionsAdded: 50, MediaClicksAdded: 1, DetailExpandsAdded: 0, UserFollowsAdded: 2 };
-    (http.get as any).mockResolvedValue({ Result: true, Postlog: mockPostlog, Stats: mockStats });
+  it('keeps the network-specific metrics of a LinkedIn send', async () => {
+    const linkedIn = {
+      ...stats,
+      EngagementsNetworkSpecific: {
+        PostClicksAdded: 9,
+        CommentClicks: 1,
+        SavedAdded: 2,
+        SendsAdded: 0,
+      },
+      FollowersGainedFromPostAdded: 1,
+      ProfileViewsFromPostAdded: 4,
+      PremiumLinkClicksFromPostAdded: 0,
+    };
+    const api = createFakeApi([{ Result: true, Postlog: postlog, Stats: linkedIn }]);
 
-    const result = await postLog.get('pl1', { stats: 1 });
+    const result = await api.client.publishing.postLog.get(postlog.Id, { stats: 1 });
 
-    expect(http.get).toHaveBeenCalledWith('/postlog/pl1', { stats: 1 });
-    expect(result.Stats).toEqual(mockStats);
-    expect(result.Id).toBe('pl1');
+    expect(result).toEqual({ ...postlog, Stats: linkedIn });
   });
 });

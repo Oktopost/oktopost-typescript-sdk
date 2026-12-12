@@ -1,101 +1,132 @@
 import { describe, it, expect } from 'vitest';
-import { SocialProfilesResource } from '../../../../src/resources/account/social-profiles.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import type { Oktopost } from '../../../../src/client.js';
+import { targetingPreset } from '../../../fixtures/account/rows.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('SocialProfilesResource', () => {
-  it('get calls GET /credential/{id}', async () => {
-    const http = createMockHttpClient();
-    const profiles = new SocialProfilesResource(http);
-    const mockProfile = { Id: 'cred1', Name: 'My LinkedIn' };
-    (http.get as any).mockResolvedValue({ Result: true, Credential: mockProfile });
+const API = 'https://api.oktopost.com/v2';
+const ID = '003000000000001';
 
-    const result = await profiles.get('cred1');
+const row = {
+  Id: ID,
+  Created: '2026-11-01 09:00:00',
+  Name: 'Oktopost',
+  DisplayName: 'Oktopost',
+  Status: 'valid',
+  Network: 'LinkedIn',
+  ImageLink: 'https://media.example.com/logo.png',
+  NetworkUsername: 'oktopost',
+  NativePostsEnabled: 0,
+};
 
-    expect(http.get).toHaveBeenCalledWith('/credential/cred1');
-    expect(result).toEqual(mockProfile);
+const credential = {
+  ...row,
+  NetworkAccountId: '2414183',
+  Teams: [{ Id: '025000000000001', Name: 'EMEA' }],
+};
+
+describe('account.socialProfiles at the fetch boundary', () => {
+  it('get sends GET /credential/:id and resolves to the Credential', async () => {
+    const api = createFakeApi([{ Result: true, Credential: credential }]);
+
+    const result = await api.client.account.socialProfiles.get(ID);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/credential/${ID}`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(credential);
   });
 
-  it('list calls GET /credential with params', async () => {
-    const http = createMockHttpClient();
-    const profiles = new SocialProfilesResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'cred1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it.each([
+    ['no filter', undefined, '/credential'],
+    [
+      'a network, invalid profiles included',
+      { network: 'LinkedIn', includeInvalid: 1 as const },
+      '/credential?network=LinkedIn&includeInvalid=1',
+    ],
+  ])('list with %s sends its query and resolves to the page', async (_, params, path) => {
+    const api = createFakeApi([{ Result: true, Items: [row], Total: 1 }]);
 
-    const params = { network: 'LinkedIn', includeInvalid: 1 as const };
-    const result = await profiles.list(params);
+    const page = await api.client.account.socialProfiles.list(params);
 
-    expect(http.get).toHaveBeenCalledWith('/credential', params);
-    expect(result).toEqual(mockResponse);
+    expect(api.requests).toMatchObject([{ method: 'GET', url: `${API}${path}`, body: undefined }]);
+    expect(page).toStrictEqual({ Items: [row], Total: 1 });
   });
 
-  it('list calls GET /credential without params', async () => {
-    const http = createMockHttpClient();
-    const profiles = new SocialProfilesResource(http);
-    const mockResponse = { Result: true, Items: [], Total: 0 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it('list asks for IsAdvocateAttached and returns it on each profile', async () => {
+    const items = [
+      { ...row, IsAdvocateAttached: true },
+      { ...row, Id: '003000000000002', IsAdvocateAttached: false },
+    ];
+    const api = createFakeApi([{ Result: true, Items: items, Total: 2 }]);
 
-    const result = await profiles.list();
+    const page = await api.client.account.socialProfiles.list({ includeIsAdvocateAttached: 1 });
 
-    expect(http.get).toHaveBeenCalledWith('/credential', undefined);
-    expect(result).toEqual(mockResponse);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/credential?includeIsAdvocateAttached=1` },
+    ]);
+    expect(page.Items.map((profile) => profile.IsAdvocateAttached)).toEqual([true, false]);
+    expect(page).toStrictEqual({ Items: items, Total: 2 });
   });
 
-  it('update calls PUT /credential/{id}', async () => {
-    const http = createMockHttpClient();
-    const profiles = new SocialProfilesResource(http);
-    const mockProfile = { Id: 'cred1', DisplayName: 'Updated' };
-    (http.put as any).mockResolvedValue({ Result: true, Credential: mockProfile });
+  it('update posts the display name to /credential/:id and resolves to the Credential', async () => {
+    const updated = { ...credential, DisplayName: 'Oktopost EMEA', NativePostsEnabled: 1 };
+    const api = createFakeApi([{ Result: true, Credential: updated }]);
 
-    const result = await profiles.update('cred1', { displayName: 'Updated' });
+    const result = await api.client.account.socialProfiles.update(ID, {
+      displayName: 'Oktopost EMEA',
+      nativePostsEnabled: 1,
+    });
 
-    expect(http.put).toHaveBeenCalledWith('/credential/cred1', { displayName: 'Updated' });
-    expect(result).toEqual(mockProfile);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/credential/${ID}`,
+        body: 'displayName=Oktopost+EMEA&nativePostsEnabled=1',
+      },
+    ]);
+    expect(result).toStrictEqual(updated);
   });
 
-  it('delete calls DELETE /credential/{id}', async () => {
-    const http = createMockHttpClient();
-    const profiles = new SocialProfilesResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
+  it('delete sends DELETE /credential/:id and resolves to the Credential as the API left it', async () => {
+    const deleted = { ...credential, Status: 'deleted', NativePostsEnabled: 0 };
+    const api = createFakeApi([{ Result: true, Credential: deleted }]);
 
-    const result = await profiles.delete('cred1');
+    const result = await api.client.account.socialProfiles.delete(ID);
 
-    expect(http.delete).toHaveBeenCalledWith('/credential/cred1');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      { method: 'DELETE', url: `${API}/credential/${ID}`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(deleted);
   });
 
-  it('listTargetingPresets calls GET /credential/{id}/targeting-presets without params', async () => {
-    const http = createMockHttpClient();
-    const profiles = new SocialProfilesResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: '0tp000000000001' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it.each([
+    ['no paging', (c: Oktopost) => c.account.socialProfiles.listTargetingPresets(ID), ''],
+    [
+      'a page and a page size',
+      (c: Oktopost) => c.account.socialProfiles.listTargetingPresets(ID, { _page: 0, _count: 50 }),
+      '?_page=0&_count=50',
+    ],
+    [
+      // The API takes any _count from 1 to 100 here.
+      'a page size outside the usual 25, 50 and 100',
+      (c: Oktopost) => c.account.socialProfiles.listTargetingPresets(ID, { _count: 10 }),
+      '?_count=10',
+    ],
+  ])(
+    'listTargetingPresets with %s sends GET /credential/:id/targeting-presets and resolves to the page',
+    async (_, call, query) => {
+      const api = createFakeApi([{ Result: true, Items: [targetingPreset(1)], Total: 1 }]);
 
-    const result = await profiles.listTargetingPresets('cred1');
+      const page = await call(api.client);
 
-    expect(http.get).toHaveBeenCalledWith('/credential/cred1/targeting-presets', undefined);
-    expect(result).toEqual(mockResponse);
-  });
-
-  it('listTargetingPresets calls GET /credential/{id}/targeting-presets with params', async () => {
-    const http = createMockHttpClient();
-    const profiles = new SocialProfilesResource(http);
-    const mockResponse = { Result: true, Items: [], Total: 0 };
-    (http.get as any).mockResolvedValue(mockResponse);
-
-    const params = { _page: 0, _count: 50 };
-    const result = await profiles.listTargetingPresets('cred1', params);
-
-    expect(http.get).toHaveBeenCalledWith('/credential/cred1/targeting-presets', params);
-    expect(result).toEqual(mockResponse);
-  });
-
-  it('listTargetingPresets accepts an arbitrary _count in the 1-100 range', async () => {
-    const http = createMockHttpClient();
-    const profiles = new SocialProfilesResource(http);
-    (http.get as any).mockResolvedValue({ Result: true, Items: [], Total: 0 });
-
-    const params = { _count: 10 };
-    await profiles.listTargetingPresets('cred1', params);
-
-    expect(http.get).toHaveBeenCalledWith('/credential/cred1/targeting-presets', params);
-  });
+      expect(api.requests).toMatchObject([
+        {
+          method: 'GET',
+          url: `${API}/credential/${ID}/targeting-presets${query}`,
+          body: undefined,
+        },
+      ]);
+      expect(page).toStrictEqual({ Items: [targetingPreset(1)], Total: 1 });
+    },
+  );
 });

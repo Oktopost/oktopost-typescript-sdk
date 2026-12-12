@@ -1,38 +1,33 @@
 import { BaseResource } from '../base-resource.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import type { CallOptions } from '../../http/base-client.js';
+import { path } from '../../http/path.js';
+import { unwrapList } from '../../http/unwrap.js';
+import type { Page } from '../../types/common.js';
 import type { Team, CreateTeamParams, UpdateTeamParams } from '../../types/account.js';
 
 export class TeamsResource extends BaseResource {
-  async get(id: string): Promise<Team> {
-    const response = await this.httpClient.get<SingleApiResponse<'Team', Team>>(`/team/${id}`);
-    return response.Team;
+  async get(id: string, options?: CallOptions): Promise<Team> {
+    return this.field<{ Team: Team }>('GET', path`/team/${id}`, 'Team', undefined, options);
   }
 
-  async list(): Promise<PaginatedApiResponse<Team>> {
-    return this.httpClient.get<PaginatedApiResponse<Team>>('/team');
+  /** Every team the API user can see, in one response: the API does not page this list. */
+  async list(options?: CallOptions): Promise<Page<Team>> {
+    return this.page<Page<Team>>('GET', path`/team`, undefined, options);
   }
 
-  async *listAll(): AsyncGenerator<Team, void, undefined> {
-    yield* this.autoPaginate<Team>('/team');
+  async *listAll(options?: CallOptions): AsyncGenerator<Team, void, undefined> {
+    yield* unwrapList(await this.send<Page<Team>>('GET', path`/team`, undefined, options), 'Items');
   }
 
-  async create(params: CreateTeamParams): Promise<Team> {
-    const response = await this.httpClient.post<SingleApiResponse<'Team', Team>>(
-      '/team',
-      params,
-    );
-    return response.Team;
+  async create(params: CreateTeamParams, options?: CallOptions): Promise<Team> {
+    return this.field<{ Team: Team }>('POST', path`/team`, 'Team', { body: params }, options);
   }
 
-  async update(id: string, params: UpdateTeamParams): Promise<Team> {
-    const response = await this.httpClient.post<SingleApiResponse<'Team', Team>>(
-      `/team/${id}`,
-      params,
-    );
-    return response.Team;
+  async update(id: string, params: UpdateTeamParams, options?: CallOptions): Promise<Team> {
+    return this.field<{ Team: Team }>('POST', path`/team/${id}`, 'Team', { body: params }, options);
   }
 
-  async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/team/${id}`);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/team/${id}`, undefined, options);
   }
 }

@@ -1,30 +1,55 @@
-export type OktopostApiErrors = Record<string, Record<string, string>>;
+/**
+ * The `Errors` of a failed response, as the API sent it. Most failures send groups of messages
+ * keyed by type, `{ Post: { License: '…' } }`. Some endpoints send one message per key,
+ * `{ Error: '…' }`, a list, `['…']`, or a list under a key, `{ Errors: ['…'] }`.
+ */
+export type OktopostApiErrors =
+  | Record<string, string | string[] | Record<string, string>>
+  | string[];
 
-export interface BaseApiResponse {
-  Result: boolean;
-  Errors?: OktopostApiErrors;
-}
+/**
+ * The `Codes` of a failed response: the numeric code of each message in `Errors`, keyed the same
+ * way. Most codes are -1; some name a case, such as 30004 for `Post.License`.
+ */
+export type OktopostApiCodes = Record<string, Record<string, number>>;
 
-export type SingleApiResponse<K extends string, T> = BaseApiResponse & {
-  [P in K]: T;
-};
-
-export interface PaginatedApiResponse<T> extends BaseApiResponse {
+/**
+ * One page of a list, as the API sends it: `Items`, the page's items, and `Total`, how many the
+ * whole list holds. Some lists add their own fields, such as `TotalUnfiltered` on dashboards.
+ */
+export interface Page<T> {
   Items: T[];
   Total: number;
 }
 
 export interface PaginationParams {
-  _page?: number;
-  _count?: 25 | 50 | 100;
-  _order?: string;
+  /** Zero-based: `0` is the first page. */
+  _page?: number | undefined;
+  _count?: 25 | 50 | 100 | undefined;
+  /**
+   * A key the list sorts by, optionally followed by `,0` (descending, the default) or `,1`
+   * (ascending).
+   */
+  _order?: string | undefined;
 }
 
-export interface MeResponse extends BaseApiResponse {
+/**
+ * `_order` of a list that can sort by several keys: one of the list's `Key`s, optionally followed
+ * by `,0` (descending, the default) or `,1` (ascending), or up to three of them joined by `|`,
+ * which sort by each in turn, such as `name,1|email,1`. The API answers 400 for a key the list
+ * does not sort by, and takes any number of keys; a fourth needs a cast.
+ */
+export type SortOrder<Key extends string> =
+  | `${Key}${'' | ',0' | ',1'}`
+  | `${Key}${'' | ',0' | ',1'}|${Key}${'' | ',0' | ',1'}`
+  | `${Key}${'' | ',0' | ',1'}|${Key}${'' | ',0' | ',1'}|${Key}${'' | ',0' | ',1'}`;
+
+export interface MeResponse {
   User: {
     Id: string;
     Name: string;
     Email: string;
+    /** `0000-00-00 00:00:00` for never. */
     LastLogin: string;
   };
   Account: {
@@ -33,18 +58,36 @@ export interface MeResponse extends BaseApiResponse {
   };
 }
 
-export type Network =
+/**
+ * A yes/no parameter. In a query string or a form body the client sends `true` as `1` and `false`
+ * as `0`.
+ */
+export type Flag = boolean | 0 | 1;
+
+/** A network as the API writes it, such as `Youtube`. */
+export type SocialNetwork =
   | 'Twitter'
   | 'LinkedIn'
   | 'Facebook'
   | 'Instagram'
-  | 'YouTube'
   | 'Youtube'
   | 'WeChat'
-  | 'Xing';
+  | 'Xing'
+  | 'TikTok'
+  | 'Threads'
+  | 'Bluesky'
+  | 'WhatsApp';
+
+/** A network to send to the API, which also takes `YouTube`. */
+export type Network = SocialNetwork | 'YouTube';
 
 export type CampaignStatus = 'active' | 'paused' | 'archived' | 'complete';
 
+/**
+ * `inqueue` waits for a slot of its queue. `draft` and `inqueue-draft` are not sent; an approval
+ * turns them into `pending` and `inqueue`. `incomplete`: some of its profiles failed. `error`: all
+ * of them did, or the post was not approved in time.
+ */
 export type PostStatus =
   | 'pending'
   | 'inqueue'
@@ -52,28 +95,32 @@ export type PostStatus =
   | 'draft'
   | 'complete'
   | 'incomplete'
-  | 'error';
+  | 'error'
+  | 'running'
+  | 'deleted';
 
-export type PostSource = 'UI' | 'API' | 'Autoposter' | 'Bookmarklet' | 'Board' | 'Embedded';
+export type PostSource =
+  | 'UI'
+  | 'API'
+  | 'Autoposter'
+  | 'Bookmarklet'
+  | 'Board'
+  | 'Embedded'
+  | 'Native';
 
 export type UserRole = 'admin' | 'publisher' | 'contributor' | 'read';
 
-export type MediaType = 'Image' | 'Video' | 'ImageUrl' | 'PDF';
+export type MediaType = 'Image' | 'Video' | 'ImageUrl' | 'PDF' | 'Audio';
 
 export type UploadStatus = 'pending' | 'failed' | 'complete';
 
-export type IntegrationType = 'cd' | 'ga' | 'pardot' | 'netresults' | 'mautic' | 'facebook';
-
-export interface OktopostRequestInfo {
-  method: string;
-  url: string;
-  headers: Record<string, string>;
-  body?: string;
-}
-
-export interface OktopostResponseInfo {
-  status: number;
-  headers: Record<string, string>;
-  body: unknown;
-  durationMs: number;
-}
+/** `cd` is ClickDimensions and `ga` is Google Analytics. */
+export type IntegrationType =
+  | 'cd'
+  | 'pardot'
+  | 'hubspot'
+  | 'ga'
+  | 'facebook'
+  | 'linkedinAds'
+  | 'salesforce'
+  | 'marketo';

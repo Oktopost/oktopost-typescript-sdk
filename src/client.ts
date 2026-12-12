@@ -1,4 +1,5 @@
-import { BaseHttpClient } from './http/base-client.js';
+import { BaseHttpClient, type CallOptions } from './http/base-client.js';
+import { resolveClientConfig, type OktopostConfig } from './http/config.js';
 import { AccountNamespace } from './resources/account/index.js';
 import { PublishingNamespace } from './resources/publishing/index.js';
 import { AnalyticsNamespace } from './resources/analytics/index.js';
@@ -9,29 +10,14 @@ import { ApprovalsNamespace } from './resources/approvals/index.js';
 import { StreamsNamespace } from './resources/streams/index.js';
 import { LeadsNamespace } from './resources/leads/index.js';
 import { EventsNamespace } from './resources/events/index.js';
-import type { MeResponse, OktopostRequestInfo, OktopostResponseInfo } from './types/common.js';
+import { path } from './http/path.js';
+import { withoutResult } from './http/unwrap.js';
+import type { MeResponse } from './types/common.js';
 
-export interface OktopostConfig {
-  accountId: string;
-  apiKey: string;
-  region?: 'us' | 'eu';
-  baseUrl?: string;
-  timeout?: number;
-  maxRetries?: number;
-  maxRateLimitWaitMs?: number;
-  /** The implementation must honor the supplied AbortSignal through the response body read. */
-  fetch?: typeof globalThis.fetch;
-  onRequest?: (info: OktopostRequestInfo) => void;
-  onResponse?: (info: OktopostResponseInfo) => void;
-}
-
-const BASE_URLS: Record<string, string> = {
-  us: 'https://api.oktopost.com/v2',
-  eu: 'https://eu-api.oktopost.com/v2',
-};
+export type { OktopostConfig };
 
 export class Oktopost {
-  private readonly httpClient: BaseHttpClient;
+  readonly #httpClient: BaseHttpClient;
   readonly account: AccountNamespace;
   readonly publishing: PublishingNamespace;
   readonly analytics: AnalyticsNamespace;
@@ -44,47 +30,34 @@ export class Oktopost {
   readonly events: EventsNamespace;
 
   constructor(config: OktopostConfig) {
-    if (!config.accountId) {
-      throw new Error('accountId is required');
-    }
-    if (!config.apiKey) {
-      throw new Error('apiKey is required');
-    }
+    const httpClient = new BaseHttpClient(resolveClientConfig(config));
+    this.#httpClient = httpClient;
 
-    const baseUrl = config.baseUrl ?? BASE_URLS[config.region ?? 'us'];
-
-    this.httpClient = new BaseHttpClient({
-      baseUrl,
-      accountId: config.accountId,
-      apiKey: config.apiKey,
-      timeout: config.timeout ?? 30_000,
-      maxRetries: config.maxRetries ?? 3,
-      maxRateLimitWaitMs: config.maxRateLimitWaitMs,
-      fetch: config.fetch,
-      onRequest: config.onRequest,
-      onResponse: config.onResponse,
-    });
-
-    this.account = new AccountNamespace(this.httpClient);
-    this.media = new MediaNamespace(this.httpClient);
-    this.publishing = new PublishingNamespace(this.httpClient, {
-      media: this.media.media,
-      uploads: this.media.uploads,
-    });
-    this.analytics = new AnalyticsNamespace(this.httpClient);
-    this.inbox = new InboxNamespace(this.httpClient);
-    this.advocacy = new AdvocacyNamespace(this.httpClient);
-    this.approvals = new ApprovalsNamespace(this.httpClient);
-    this.streams = new StreamsNamespace(this.httpClient);
-    this.leads = new LeadsNamespace(this.httpClient);
-    this.events = new EventsNamespace(this.httpClient);
+    this.account = new AccountNamespace(httpClient);
+    this.media = new MediaNamespace(httpClient);
+    this.publishing = new PublishingNamespace(httpClient);
+    this.analytics = new AnalyticsNamespace(httpClient);
+    this.inbox = new InboxNamespace(httpClient);
+    this.advocacy = new AdvocacyNamespace(httpClient);
+    this.approvals = new ApprovalsNamespace(httpClient);
+    this.streams = new StreamsNamespace(httpClient);
+    this.leads = new LeadsNamespace(httpClient);
+    this.events = new EventsNamespace(httpClient);
   }
 
-  async me(): Promise<MeResponse> {
-    return this.httpClient.get<MeResponse>('/me');
+  /**
+   * The user of the API key, and the account. Wrong credentials reject with `OktopostAuthError`.
+   */
+  async me(options?: CallOptions): Promise<MeResponse> {
+    return withoutResult(await this.#httpClient.get<MeResponse>(path`/me`, undefined, options));
   }
 
+  /**
+   * The client's raw requests, for an endpoint the SDK does not cover: `get`, `post`, `put`,
+   * `delete` and `request` send a path below `baseUrl` with this client's credentials, throttle,
+   * retries, timeout and hooks, take `CallOptions`, and resolve to the parsed JSON body.
+   */
   getHttpClient(): BaseHttpClient {
-    return this.httpClient;
+    return this.#httpClient;
   }
 }

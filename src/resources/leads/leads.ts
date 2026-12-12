@@ -1,29 +1,26 @@
 import { BaseResource } from '../base-resource.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import type { CallOptions } from '../../http/base-client.js';
+import { path } from '../../http/path.js';
+import type { Page } from '../../types/common.js';
 import type { Lead, LeadListParams } from '../../types/leads.js';
 
 export class LeadsResource extends BaseResource {
-  async get(id: string): Promise<Lead> {
-    const response = await this.httpClient.get<SingleApiResponse<'Lead', Lead>>(
-      `/lead/${id}`,
-    );
-    return response.Lead;
+  async get(id: string, options?: CallOptions): Promise<Lead> {
+    return this.field<{ Lead: Lead }>('GET', path`/lead/${id}`, 'Lead', undefined, options);
   }
 
-  async list(params?: LeadListParams): Promise<PaginatedApiResponse<Lead>> {
-    return this.httpClient.get<PaginatedApiResponse<Lead>>(
-      '/lead',
-      params,
-    );
+  async list(params?: LeadListParams, options?: CallOptions): Promise<Page<Lead>> {
+    return this.page<Page<Lead>>('GET', path`/lead`, { query: params }, options);
   }
 
   async *listAll(
     params?: Omit<LeadListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<Lead, void, undefined> {
-    yield* this.autoPaginate<Lead>('/lead', params);
+    yield* this.autoPaginate<Lead>(path`/lead`, params, options);
   }
 
-  async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/lead/${id}`);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/lead/${id}`, undefined, options);
   }
 }
