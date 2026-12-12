@@ -13,7 +13,7 @@ import type {
 
 type StoryMap = 'Messages' | 'Media' | 'Topics';
 
-/** PHP sends `[]` for an empty map, and for the post of a story that is not a repost. */
+/** The API sends `[]` for an empty map, and for the post of a story that is not a repost. */
 type SentStory = Omit<Story, StoryMap | 'Postlog'> & {
   [K in StoryMap | 'Postlog']: NonNullable<Story[K]> | [];
 };

@@ -111,19 +111,19 @@ export interface ExportDestination {
   Port?: number;
   Timeout?: number;
   Directory?: string;
-  /** `''`: the API blanks the FTP and SFTP user name. */
+  /** Of an FTP or SFTP destination. */
   Username?: string;
-  /** `''`: the API blanks the FTP and SFTP password. */
+  /** Of an FTP or SFTP destination. */
   Password?: string;
-  /** `''`: the API blanks the Azure and S3 key. */
+  /** Of an Azure or S3 destination. */
   Key?: string;
-  /** `''`: the API blanks the S3 secret. */
+  /** Of an S3 destination. */
   Secret?: string;
   BucketName?: string;
   Path?: string;
   /** The region of the S3 bucket. Absent on an older export. */
   Region?: string;
-  /** The webhook of the Slack channel, encrypted. */
+  /** Of a Slack destination. */
   IncomingWebhookURL?: string;
 }
 

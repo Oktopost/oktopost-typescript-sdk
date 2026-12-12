@@ -24,13 +24,16 @@ function isStillProcessing(error: unknown): boolean {
 
 // The API decodes `source` once more after the query string has been decoded, which changes only
 // `%xx` and `+`.
-const URLDECODE_ESCAPES: Record<string, string> = { '%': '%25', '+': '%2B' };
+const SECOND_DECODE_ESCAPES: Record<string, string> = { '%': '%25', '+': '%2B' };
 
 function toUploadQuery<P extends { source?: string }>(params: P | undefined): P | undefined {
   if (params?.source === undefined) {
     return params;
   }
-  return { ...params, source: params.source.replace(/[%+]/g, (char) => URLDECODE_ESCAPES[char]) };
+  return {
+    ...params,
+    source: params.source.replace(/[%+]/g, (char) => SECOND_DECODE_ESCAPES[char]),
+  };
 }
 
 export class UploadsResource extends BaseResource {

@@ -33,6 +33,8 @@ These calls compile as before and behave differently.
 | A response without the key a method reads throws, instead of resolving to `undefined`, `[]` or `{}`                  | [A key missing from a response](#a-key-missing-from-a-response)     |
 | `verifyWebhookSignature()` throws for an empty secret and returns `false` for an uppercase signature                 | [Webhook deliveries](#webhook-deliveries)                           |
 | Four methods whose calls failed or changed nothing now do what they say                                              | [Calls that had no effect](#calls-that-had-no-effect)               |
+| Folders with `orderDir: 'desc'`, `leads.activities.listAll()` and `account.teams.listAll()` list other items         | [Lists that return other items](#lists-that-return-other-items)     |
+| `Post.Credentials` is a list: `!post.Credentials` is never true, and `length` counts ids                             | [Post profiles are a list](#post-profiles-are-a-list)               |
 | `media.uploads.list({ source })` takes the URL as the upload was created with it                                     | [Parameters](#parameters)                                           |
 
 ## Coming from 1.x
@@ -336,7 +338,7 @@ The types are `UserOrder`, `CampaignOrder`, `MessageOrder`, `PostOrder`, `TagOrd
 | `advocacy.advocates.list()`                                                         | Add `boardId` when you pass `role`, `customFields`, `leaderboard`, `lastSeen`, `notSeen`, `neverSeen`, `sharesPeriod`, `shareAmountOperator` or `shareAmountValue`, and pass one of `lastSeen`, `notSeen` and `neverSeen`, not two. The API answers 400 otherwise. The params of `listAll()` are `AdvocateListAllParams`          |
 | `approvals.workflowItems.list()`                                                    | `page` is `_page` and `count` is `_count`. The API never read the old names, so every call returned the first 20 items                                                                                                                                                                                                            |
 | `events.webhooks.update()`                                                          | Remove `isHidden`: the API ignores it on an update                                                                                                                                                                                                                                                                                |
-| `inbox.comments.list()`                                                             | Replace `postlogId` with `inbox.comments.listByPostlog(postlogId)`. The API ignored it and returned the comments of the whole account                                                                                                                                                                                             |
+| `inbox.comments.list()`                                                             | Replace `postlogId` with `inbox.comments.listByPostlog(postlogId)`. The API ignored it and returned the comments of the whole account. For comments older than the 100 that a call returns, pass the new `beforeDate` and `beforeActivityId`                                                                                      |
 | `inbox.conversationTags.list()`                                                     | `_count` is 1 to 20 instead of 25, 50 or 100, which the API refuses                                                                                                                                                                                                                                                               |
 | `media.uploads.list()`, `listAll()`                                                 | Pass `source` as the upload was created with it, and remove an `encodeURIComponent()` around it. The API decodes the URL once more, as its docs say; the SDK encodes it for that now                                                                                                                                              |
 | `advocacy.stories.create()`, `update()`, `publishing.messages.create()`, `update()` | The new `tags` takes tag names. `tags: []` means no tags: an update removes them, and a new message does not take its campaign's. With `tags: []` the API ignores `tagIds`. 2.0.0 had no `tags` in its types, but passed on a list that JavaScript code gave and sent nothing for an empty one: leave `tags` out to keep the tags |
@@ -377,15 +379,25 @@ await client.streams.streams.create({
 - `account.socialProfiles.update()` reported success and changed nothing.
 - `account.teamEntities.remove()` and `advocacy.boardMessages.remove()`, now `delete()`, and `advocacy.advocates.delete()` failed with a 400 every time.
 
+The update is a POST to `/credential/:id` with a form body now, and the deletes send their parameters on the query string.
+
 Two calls that worked are sent another way, which matters only to a test that checks the request: `approvals.workflowItemNotes.create()` is a POST to `/workflow-item-note/:id` with the note in the body, instead of a PUT with both on the URL, and `publishing.calendar.customEvents.delete()` sends `id` on the query string instead of in the body.
+
+### Lists that return other items
+
+These calls compile as before. Remove code that made up for what 2.0.0 did, such as paging of your own.
+
+- `media.folders.list()` with `orderDir: 'desc'` lists the newest folders first. With 2.0.0 the oldest came first.
+- `leads.activities.listAll()` yields every activity. 2.0.0 stopped after the first 100. The requests carry the `Next` of the page before as `next`, and no `_page`.
+- `account.teams.listAll()` yields each team once, from one request without `_page` and `_count`. On an account with more than 100 teams, 2.0.0 yielded every team more than once.
 
 ## Fields
 
-The types follow what the API sends, checked against its source. A field that no longer compiles was `undefined` at runtime, or had another type than the one declared. The [changelog](../CHANGELOG.md#fixed-type-change) lists the fields that were added.
+The types follow what the API sends. A field that no longer compiles was `undefined` at runtime, or had another type than the one declared. The [changelog](../CHANGELOG.md#fixed-type-change) lists the fields that were added.
 
 ### Post profiles are a list
 
-`Post.Credentials` is a `string[]`. The API joins the ids with `,` in a list and with `|` everywhere else; the SDK splits both. JavaScript callers have to look for this one.
+`Post.Credentials` is a `string[]`. The API joins the ids with `,` in a list and with `|` everywhere else; the SDK splits both. The compiler finds a `split()`, but not these, so look for them: `!post.Credentials`, which was true for a post without profiles and never is now (check `length === 0`); `length`, which counted characters and now counts ids; and a template string, which joins the ids with `,`.
 
 ```ts before
 // Before
@@ -488,7 +500,7 @@ for (const entry of Items) {
 | `DashboardReportData.Data`                   | a list of rows            | the rows, or one object for a KPI widget                                                            |
 | `ExportDestination.Email`                    | `string`                  | `string \| string[]`                                                                                |
 | `FirstComment.ScheduledAt`                   | `number`                  | a date string                                                                                       |
-| `MediaItem.VideoId`                          | `string`                  | `number`                                                                                            |
+| `MediaListItem.VideoId`                      | `string \| null`          | `number \| null`                                                                                    |
 | `MessageListItem.Network`, `Message.Network` | `Network`                 | `SocialNetwork`, which has no `YouTube`: compare with `'Youtube'`, as the API writes it             |
 | `SocialProfile.Network`                      | `string`                  | `SocialNetwork`                                                                                     |
 | `Story.PreviewFrame`                         | `string \| null`          | `number \| null`                                                                                    |
@@ -881,7 +893,7 @@ In JavaScript, an old call with `errors` as the third argument runs and leaves `
 
 **Faked answers need the keys the API sends.** A `list()` throws without an `Items` list and a `Total`. A method that resolves to one thing throws without its key: `get()`, `create()` and `update()`, and `account.integrations.executeAction()`, whose key is `IntegrationAction`. `{ Result: true }` is enough for a method that resolves to `void`.
 
-**A faked `fetch` must resolve to a response.** An answer without a numeric `status` or without `text()`, such as the `undefined` of a mock that was given no answer, throws an `OktopostConfigError` at once. 2.0.0 accepted a stub without `text()` for a 401, 403 and 404. Return a real `Response`.
+**A faked `fetch` must resolve to a response.** An answer without a numeric `status` or without `text()`, such as the `undefined` of a mock that was given no answer, throws an `OktopostConfigError` at once. 2.0.0 accepted a stub without `text()` for a 401, 403, 404 and 429. Return a real `Response`.
 
 **A connection failure is an `OktopostConnectionError`.** A test that rejects its `fetch` with an `Error` gets that error as the `cause`.
 

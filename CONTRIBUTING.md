@@ -47,7 +47,7 @@ Changing the public API on purpose: run `npm run check:package -- --update-expor
 
 The version lives only in the git tag. `package.json` keeps `1.1.0` as a placeholder; do not bump it. The Release workflow sets the version from the tag before it builds.
 
-Before the first release tag, an admin must set up the `release` environment with a required reviewer, the tag ruleset and the npm trusted publisher (`docs/repository-settings.md`). GitHub creates the environment without protection the first time a job uses it, so a tag pushed earlier would publish without an approval.
+The Release workflow relies on the `release` environment with its required reviewer, the tag ruleset and the npm trusted publisher. `docs/repository-settings.md` lists these and the other repository and npm settings.
 
 1. Merge the release changes, including the `CHANGELOG.md` entry, into `main`. The kind of the changes decides the version ([docs/versioning.md](docs/versioning.md)).
 2. Tag the merge commit on `main` with the bare version and push the tag: `git tag -a 3.1.0 -m 3.1.0 && git push origin 3.1.0`. No `v` prefix.
@@ -58,5 +58,3 @@ Before the first release tag, an admin must set up the `release` environment wit
 4. npm dist-tags: a prerelease (`3.1.0-rc.1`) goes to `next`; anything else becomes `latest`. When two releases wait for approval, approve the lower version first: npm refuses a stable version below one that is already published. Releases from `main` only move forward: this workflow cannot release a fix for an older major (a backport), which needs its own release setup first.
 
 Do not publish from a laptop. `prepublishOnly` runs `npm run check` as a guard, but only the workflow publishes with provenance.
-
-Repository and npm settings the workflow relies on are listed in `docs/repository-settings.md`.

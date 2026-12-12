@@ -129,10 +129,10 @@ export class BaseHttpClient {
 
   /**
    * Sends a PUT with `query` on the URL and no body. The API reads parameters only from the query
-   * string and a POST form body (PHP fills `$_POST` for a POST only), so it never sees a PUT body.
-   * Most updates are a POST to `/resource/:id`, which the API routes to the same update action.
-   * `/calendar/custom-events` is the one endpoint that parses a PUT body: use
-   * `request('PUT', path, { body })` for it. The call's `options` come third, after `query`.
+   * string and a POST form body, so it never sees a PUT body. Most updates are a POST to
+   * `/resource/:id`, which the API treats as the same update. `/calendar/custom-events` is the one
+   * endpoint that reads a PUT body: use `request('PUT', path, { body })` for it. The call's
+   * `options` come third, after `query`.
    */
   async put<T>(path: string, query?: object, options?: CallOptions): Promise<T> {
     return (await this.send<T>('PUT', path, { query }, options)).body;
@@ -150,7 +150,7 @@ export class BaseHttpClient {
   /**
    * Sends `options.query` on the URL and `options.body` form-encoded. The API reads parameters
    * only from the query string and a POST form body; `/calendar/custom-events` is the one
-   * endpoint that also parses a PUT body, which is what `request('PUT', path, { body })` is for.
+   * endpoint that also reads a PUT body, which is what `request('PUT', path, { body })` is for.
    * `path` starts with `/`, as in `/post`. A GET with a body, or a path without the leading `/`, is
    * rejected with an `OktopostArgumentError` before anything is sent. `signal` and `timeout` apply
    * as in `CallOptions`.
@@ -364,10 +364,10 @@ function abortError(
 }
 
 /**
- * `value` as JSON text, for a parameter the API reads with `json_decode`. Throws an
+ * `value` as JSON text, for a parameter the API reads as JSON. Throws an
  * `OktopostArgumentError` naming the parameter, by the rule of the form encoder, for a string or
- * key with a lone surrogate (`JSON.stringify` writes it as `\udXXX`, which `json_decode` rejects, so
- * the API reads the whole parameter as `null`), a number that is not finite (written as `null`), a
+ * key with a lone surrogate (`JSON.stringify` writes it as `\udXXX`, which the API cannot read, so
+ * it takes the whole parameter as `null`), a number that is not finite (written as `null`), a
  * function or symbol (left out), and an object other than an array, a plain object or one with
  * `toJSON` (a `Map` or `Set` is written as `{}`); and for a value `JSON.stringify` cannot write.
  */

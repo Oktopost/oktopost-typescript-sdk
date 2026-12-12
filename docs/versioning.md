@@ -22,7 +22,7 @@ The text of an error message is not part of the contract: check the error's clas
 
 ## Type fixes
 
-There is one exception. The types describe what the API sends and reads, and some of that can only be learned from its answers. When a type was wrong about the API, the fix ships in a minor or patch version, also when it stops code from compiling: a field the API never sent is removed, a field it leaves out becomes optional, a parameter it never read goes away. No working code can depend on what never arrived, and waiting for a major would leave everyone with a wrong type until then. The same goes for a value the API has started to send, such as a new member of `Network`.
+There is one exception. The types describe what the API sends and reads, and some of that can only be learned from its answers. When a type was wrong about the API, the fix ships in a minor or patch version, also when it stops code from compiling: a field the API never sent is removed, a field it leaves out becomes optional, a parameter it never read goes away. No working code can depend on what never arrived, and waiting for a major would leave everyone with a wrong type until then. The same goes for a value the API has started to send, such as a new member of `SocialNetwork`.
 
 These changes are listed under their own heading in the changelog, **Fixed (type change)**. If a minor version stops your build, look there first.
 

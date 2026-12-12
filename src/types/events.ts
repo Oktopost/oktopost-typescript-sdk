@@ -2,7 +2,7 @@ import type { Flag, SortOrder } from './common.js';
 /** A webhook as `events.webhooks.get()`, `create()` and `update()` return it. */
 export interface WebhookConfig {
   Id: string;
-  /** HTML-escaped: the API stores `name` through `htmlentities()`, so `R&D` reads `R&amp;D`. */
+  /** HTML-escaped: `R&D` reads `R&amp;D`. */
   Name: string;
   /** HTML-escaped, as `Name` is. */
   Description: string;

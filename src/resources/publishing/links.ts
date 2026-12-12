@@ -11,7 +11,7 @@ import type {
   UpdateLinkParams,
 } from '../../types/publishing.js';
 
-/** PHP sends `[]` for a link without UTM parameters. */
+/** The API sends `[]` for a link without UTM parameters. */
 type SentLink = Omit<Link, 'Params'> & { Params: Link['Params'] | [] };
 
 export class LinksResource extends BaseResource {

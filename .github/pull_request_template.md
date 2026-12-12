@@ -4,7 +4,7 @@
 
 ## Risk and impact
 
-<!-- Who is affected (SDK users, Agent Builder), and how it could fail. -->
+<!-- Who is affected, and how it could fail. -->
 
 - [ ] Breaking change, listed under "Breaking" in `CHANGELOG.md`
 - [ ] Public API changed (export names or signatures), `scripts/check-package/exports.json` and `declarations/` updated with `npm run check:package -- --update-exports`
