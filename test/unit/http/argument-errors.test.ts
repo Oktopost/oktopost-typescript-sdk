@@ -1,7 +1,14 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import type { Oktopost } from '../../../src/client.js';
 import { OktopostArgumentError, OktopostError } from '../../../src/http/errors.js';
-import { createFakeApi } from '../../helpers/fake-api.js';
+import { createFakeApi, type RecordedRequest } from '../../helpers/fake-api.js';
+import {
+  callByName,
+  parameterNames,
+  publicMethodNames,
+  settle,
+} from '../../helpers/public-methods.js';
 
 const post = { messageId: '005000000000001', credentialIds: '003000000000001' };
 const december = { fromDate: '2026-12-01', toDate: '2026-12-31' };
@@ -61,5 +68,69 @@ describe('an argument the SDK refuses', () => {
     expect(error).toMatchObject({ name: 'OktopostArgumentError', statusCode: undefined });
     expect(onRequest).not.toHaveBeenCalled();
     expect(requests).toEqual([]);
+  });
+});
+
+class FieldsThatMethodsRewrite {
+  readonly source = 'https://cdn.example.com/a+b.mp4';
+  readonly tags = [];
+  readonly campaignIds = [];
+  readonly firstComment = null;
+}
+
+describe('the parameters of every resource method that takes some', () => {
+  const { client } = createFakeApi([]);
+  const isParams = (parameter: string) => /params$/i.test(parameter);
+  const names = publicMethodNames(client).filter((name) =>
+    parameterNames(client, name).some(isParams),
+  );
+
+  async function callWith(
+    name: string,
+    params: unknown,
+  ): Promise<{ error: unknown; requests: RecordedRequest[] }> {
+    const api = createFakeApi([{ Result: true, Items: [], Total: 0 }]);
+    const args = parameterNames(api.client, name)
+      .slice(0, -1)
+      .map((parameter) => (isParams(parameter) ? params : '0X0000000000001'));
+    const error = await settle(() => callByName(api.client, name, args));
+    return { error, requests: api.requests };
+  }
+
+  it.each([
+    ['a Promise', Promise.resolve({ name: 'Launch' }), 'an instance of Promise'],
+    ['a Map', new Map([['name', 'Launch']]), 'an instance of Map'],
+    ['a Date', new Date(0), 'a Date'],
+    ['a class instance', new FieldsThatMethodsRewrite(), 'an instance of FieldsThatMethodsRewrite'],
+    ['an array', ['Launch'], 'an array'],
+    ['false', false, 'false'],
+  ])('are refused when they are %s, and nothing is sent', async (_, params, shown) => {
+    expect(names.length).toBeGreaterThan(100);
+
+    for (const name of names) {
+      const { error, requests } = await callWith(name, params);
+
+      expect(error, name).toBeInstanceOf(OktopostArgumentError);
+      expect(error, name).toMatchObject({
+        message: expect.stringMatching(
+          `^Cannot send params of [A-Z]+ /\\S+, which is ${shown}: pass a plain object$`,
+        ),
+      });
+      expect(requests, name).toEqual([]);
+    }
+  });
+
+  it.each([
+    ['without a prototype', Object.assign(Object.create(null) as object, { note: 'Launch' })],
+    ['from another realm', runInNewContext('({ note: "Launch" })') as object],
+  ])('are sent when they are an object %s', async (_, params) => {
+    expect(names.length).toBeGreaterThan(100);
+
+    for (const name of names) {
+      const { requests } = await callWith(name, params);
+
+      expect(requests.length, name).toBeGreaterThan(0);
+      expect(requests, name).toEqual((await callWith(name, { note: 'Launch' })).requests);
+    }
   });
 });

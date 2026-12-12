@@ -140,6 +140,49 @@ describe('account.integrations at the fetch boundary', () => {
     expect(result).toEqual(disabled);
   });
 
+  it.each([
+    ['a Promise', Promise.resolve({ accountKey: 'ck-123' }), 'an instance of Promise'],
+    ['a Map', new Map([['accountKey', 'ck-123']]), 'an instance of Map'],
+    ['a list', ['ck-123'], 'an array'],
+    ['JSON text, which is not quoted', '{"accountKey":"ck-123"}', 'a string'],
+  ])('create and update refuse settings that are %s', async (_, value, shown) => {
+    const api = createFakeApi([]);
+    const { integrations } = api.client.account;
+    const settings = value as object;
+
+    const created = await integrations
+      .create({ type: 'cd', cnameId: '0CN000000000001', settings })
+      .catch((e: unknown) => e);
+    const updated = await integrations
+      .update(ID, { state: 'enabled', settings })
+      .catch((e: unknown) => e);
+
+    expect(created).toBeInstanceOf(OktopostArgumentError);
+    expect(created).toMatchObject({
+      message: `Cannot send params.settings of POST /integration, which is ${shown}: pass a plain object`,
+    });
+    expect(updated).toBeInstanceOf(OktopostArgumentError);
+    expect(updated).toMatchObject({
+      message: `Cannot send params.settings of POST /integration/${ID}, which is ${shown}: pass a plain object`,
+    });
+    expect(api.requests).toEqual([]);
+  });
+
+  it('update takes settings without a prototype, and null as none', async () => {
+    const answer = { Result: true, Integration: integration };
+    const api = createFakeApi([answer, answer]);
+    const { integrations } = api.client.account;
+    const bare = Object.assign(Object.create(null) as object, { accountKey: 'ck-123' });
+
+    await integrations.update(ID, { settings: bare });
+    await integrations.update(ID, { state: 'enabled', settings: null as never });
+
+    expect(api.requests.map(({ body }) => form(body))).toEqual([
+      { accountKey: 'ck-123' },
+      { state: 'enabled' },
+    ]);
+  });
+
   it('get, create and update return an empty AuthData as a map', async () => {
     // The API sends an empty map as a list.
     const answer = { Result: true, Integration: { ...integration, AuthData: [] } };

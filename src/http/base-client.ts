@@ -182,7 +182,7 @@ export class BaseHttpClient {
     const { signal, timeout } = resolveCallOptions(options, this.#config.timeout, request);
     const fetch = this.#fetch ?? globalFetch();
     const url = this.#buildUrl(path, query, request);
-    const encodedBody = body ? encodeForm(body, request) : undefined;
+    const encodedBody = body == null ? undefined : encodeForm(body, request);
     const { maxRetries, retryBaseDelayMs, maxRateLimitWaitMs, retryWritesOnServerError } =
       this.#config;
     const throwIfAborted = () => {
@@ -232,9 +232,13 @@ export class BaseHttpClient {
             throw attemptError(attempt, error);
           }
           if (!isResponse(response)) {
+            throw notAResponseError(request, describeValue(response));
+          }
+          if (response.redirected === true) {
+            discardBody(response).catch(() => undefined);
             throw new OktopostConfigError(
-              `The fetch that sent ${request} must resolve to a Response, with a numeric status ` +
-                `and a text() method, got ${describeValue(response)}`,
+              `The fetch that sent ${request} followed a redirect: it must pass ` +
+                "redirect: 'manual' on. Check baseUrl as well",
             );
           }
           return await this.#handleResponse<B>(response, attempt, Date.now() - startTime);
@@ -278,7 +282,7 @@ export class BaseHttpClient {
 
   #buildUrl(path: string, query: object | undefined, request: string): string {
     const url = new URL(`${this.#config.baseUrl}${path}`);
-    if (query) {
+    if (query != null) {
       appendParams(url.searchParams, query, request);
     }
     return url.toString();
@@ -323,19 +327,36 @@ function isResponse(value: unknown): value is Response {
   return typeof candidate?.status === 'number' && typeof candidate.text === 'function';
 }
 
+function notAResponseError(request: string, got: string): OktopostConfigError {
+  return new OktopostConfigError(
+    `The fetch that sent ${request} must resolve to a Response, with a numeric status and a ` +
+      `text() method, got ${got}`,
+  );
+}
+
+// undici holds the connection until an unread body is consumed or garbage-collected.
+async function discardBody(response: Response): Promise<void> {
+  await response.body?.cancel();
+}
+
 async function readBody(
   response: Response,
   attempt: Attempt,
   origin: ResponseOrigin,
 ): Promise<string | undefined> {
+  let text: unknown;
   try {
-    return await settleBeforeAbort(response.text(), attempt.timeoutOrCallerAbort);
+    text = await settleBeforeAbort(response.text(), attempt.timeoutOrCallerAbort);
   } catch (error) {
     if (attempt.callerSignal?.aborted || !isErrorWithoutBody(origin.statusCode)) {
       throw attemptError(attempt, error, origin);
     }
     return undefined;
   }
+  if (typeof text !== 'string') {
+    throw notAResponseError(attempt.request, `one whose text() resolves to ${describeValue(text)}`);
+  }
+  return text;
 }
 
 function attemptError(attempt: Attempt, cause: unknown, origin?: ResponseOrigin): OktopostError {
@@ -417,11 +438,7 @@ function encodeForm(body: object, request: string): string {
  * Throws an `OktopostArgumentError` naming the parameter for a value it cannot send.
  */
 function appendParams(target: URLSearchParams, params: object, request: string): void {
-  if (!isPlainObject(params)) {
-    throw new OktopostArgumentError(
-      `Cannot send params of ${request}, which is ${describeValue(params)}: pass a plain object`,
-    );
-  }
+  checkPlainObject(params, 'params', request);
   const holders = new Set<object>([params]);
   const append = (key: string, value: unknown, path: string): void => {
     if (value === undefined || value === null) {
@@ -473,9 +490,27 @@ function sendableKey(key: string, path: string, request: string): string {
   return key;
 }
 
-function isPlainObject(value: object): boolean {
+export function isPlainObject(value: object): boolean {
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === null || Object.getPrototypeOf(prototype as object) === null;
+}
+
+/**
+ * Throws an `OktopostArgumentError` naming `path` for anything but a plain object; `null` and
+ * `undefined` count as not given. The message does not quote a string, which can be the JSON text of
+ * settings that hold credentials.
+ */
+export function checkPlainObject(
+  value: object | null | undefined,
+  path: string,
+  request: string,
+): void {
+  if (value != null && !isPlainObject(value)) {
+    const shown = typeof value === 'string' ? 'a string' : describeValue(value);
+    throw new OktopostArgumentError(
+      `Cannot send ${path} of ${request}, which is ${shown}: pass a plain object`,
+    );
+  }
 }
 
 function isJsonSendable(value: unknown): boolean {

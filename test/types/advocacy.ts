@@ -12,6 +12,7 @@ import type {
   AdvocateListItem,
   AdvocateListParams,
   AdvocateShareAmountOperator,
+  BulkInviteAdvocatesParams,
   BulkUpdateAdvocateEntry,
   BulkUpdateAdvocatesParams,
   BulkUpdateAdvocatesResponse,
@@ -238,9 +239,29 @@ const advocate: Advocate = {
   const both: AdvocateListParams = { boardId: 'BRD000000000001', lastSeen: 7, notSeen: 30 };
   // @ts-expect-error - so do notSeen and neverSeen
   const never: AdvocateListAllParams = { boardId: 'BRD000000000001', notSeen: 30, neverSeen: true };
+  // @ts-expect-error - and lastSeen and neverSeen
+  const seen: AdvocateListAllParams = { boardId: 'BRD000000000001', lastSeen: 7, neverSeen: true };
 
   void [none, search, neverSeenOrOther, all, role, customFields, leaderboard, sharesPeriod];
-  void [shareAmount, lastSeen, both, never];
+  void [shareAmount, lastSeen, both, never, seen];
+}
+
+// A bulk invite takes new people with a role, and existing advocates by id alone
+{
+  const invite: BulkInviteAdvocatesParams = {
+    boardId: 'BRD000000000001',
+    users: [
+      { email: 'ann@example.com', firstName: 'Ann', lastName: 'Lee', role: 'champion' },
+      { userId: '00A000000000001' },
+    ],
+  };
+  const reinviteWithRole: BulkInviteAdvocatesParams = {
+    boardId: 'BRD000000000001',
+    // @ts-expect-error - a re-invite keeps the advocate's role
+    users: [{ userId: '00A000000000001', role: 'champion' }],
+  };
+
+  void [invite, reinviteWithRole];
 }
 
 // A bulk update resolves with the updated users and the refused entries.
@@ -267,7 +288,7 @@ const advocate: Advocate = {
   void [filters, pending];
 }
 
-// A normal story takes tag names.
+// A normal story takes tag names, and no postlog.
 {
   const tagged: CreateNormalStoryParams = {
     title: 'Launch',
@@ -275,8 +296,10 @@ const advocate: Advocate = {
     campaignId: '002000000000001',
     tags: ['Launch'],
   };
+  // @ts-expect-error - a postlogId makes the story a repost
+  const reposted: CreateNormalStoryParams = { ...tagged, postlogId: '007000000000001' };
 
-  void tagged;
+  void [tagged, reposted];
 }
 
 // Boards

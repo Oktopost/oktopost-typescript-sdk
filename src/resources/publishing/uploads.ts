@@ -1,5 +1,6 @@
 import { BaseResource } from '../base-resource.js';
 import { toMap } from '../empty-values.js';
+import { extendParams } from '../extend-params.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { OktopostApiError } from '../../http/errors.js';
 import { path } from '../../http/path.js';
@@ -30,10 +31,9 @@ function toUploadQuery<P extends { source?: string }>(params: P | undefined): P 
   if (params?.source === undefined) {
     return params;
   }
-  return {
-    ...params,
+  return extendParams(params, {
     source: params.source.replace(/[%+]/g, (char) => SECOND_DECODE_ESCAPES[char]),
-  };
+  });
 }
 
 export class UploadsResource extends BaseResource {

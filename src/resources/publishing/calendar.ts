@@ -1,5 +1,6 @@
 import { BaseResource } from '../base-resource.js';
 import { sendEmptyList } from '../empty-values.js';
+import { extendParams } from '../extend-params.js';
 import { path, requireId } from '../../http/path.js';
 import { unwrap, withoutResult } from '../../http/unwrap.js';
 import { encodeJson, type BaseHttpClient, type CallOptions } from '../../http/base-client.js';
@@ -14,7 +15,7 @@ import type {
   UpdateCustomCalendarEventParams,
 } from '../../types/publishing.js';
 
-const MAX_PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 100 as const;
 
 type SentCampaign = Omit<CustomCalendarEventCampaign, 'Url' | 'Color'> &
   Partial<Pick<CustomCalendarEventCampaign, 'Url' | 'Color'>>;
@@ -61,7 +62,7 @@ export class CalendarCustomEventsResource extends BaseResource {
     options?: CallOptions,
   ): AsyncGenerator<CustomCalendarEvent, void, undefined> {
     yield* this.offsetPages((page) =>
-      this.list({ ...params, _page: page, _count: MAX_PAGE_SIZE }, options),
+      this.list(extendParams(params, { _page: page, _count: MAX_PAGE_SIZE }), options),
     );
   }
 
@@ -105,7 +106,7 @@ export class CalendarCustomEventsResource extends BaseResource {
         'PUT',
         path`/calendar/custom-events`,
         'Item',
-        { body: { ...sendEmptyList(params, 'campaignIds'), id: eventId } },
+        { body: extendParams(sendEmptyList(params, 'campaignIds'), { id: eventId }) },
         options,
       ),
     );
@@ -134,10 +135,10 @@ export class CalendarResource extends BaseResource {
    * first. Posts shared from an advocacy board are left out.
    */
   async get(params: CalendarParams, options?: CallOptions): Promise<CalendarResponse> {
-    const { filters, ...rest } = params;
-    const body = filters
-      ? { ...rest, filters: encodeJson(filters, 'params.filters', 'POST /calendar') }
-      : rest;
+    const { filters } = params;
+    const body = extendParams(params, {
+      filters: filters ? encodeJson(filters, 'params.filters', 'POST /calendar') : undefined,
+    });
     return this.fields<CalendarResponse>('POST', path`/calendar`, { body }, options);
   }
 }

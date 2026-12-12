@@ -7,6 +7,7 @@ import type {
 } from '../http/base-client.js';
 import { toPage, unwrap, unwrapList, withoutResult } from '../http/unwrap.js';
 import type { Page } from '../types/common.js';
+import { extendParams } from './extend-params.js';
 
 export abstract class BaseResource {
   readonly #httpClient: BaseHttpClient;
@@ -80,7 +81,7 @@ export abstract class BaseResource {
       const response = await this.send<Page<T>>(
         'GET',
         path,
-        { query: { ...params, _page: page, _count: pageSize } },
+        { query: extendParams(params, { _page: page, _count: pageSize }) },
         options,
       );
       return { Items: unwrapList(response, 'Items'), Total: response.body.Total };

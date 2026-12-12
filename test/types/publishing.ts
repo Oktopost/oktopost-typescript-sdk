@@ -5,7 +5,14 @@
 // field the API leaves out, or a value outside a union fails the typecheck.
 import { expectTypeOf } from 'vitest';
 import type { Oktopost } from '../../src/client.js';
-import type { MediaType, Network, Page, PostSource, PostStatus } from '../../src/types/common.js';
+import type {
+  MediaType,
+  Network,
+  Page,
+  PostSource,
+  PostStatus,
+  SocialNetwork,
+} from '../../src/types/common.js';
 import type {
   CalendarFilters,
   CalendarResponse,
@@ -260,8 +267,10 @@ const messageMedia: MessageMedia = {
   expectTypeOf<MessageListItem>().not.toHaveProperty('IsNative');
   // @ts-expect-error - the API writes it as Youtube
   const misspelled: MessageListItem['Network'] = 'YouTube';
+  // @ts-expect-error - not a network of the API
+  const unknown: SocialNetwork = 'Reddit';
 
-  void [message, created, misspelled];
+  void [message, created, misspelled, unknown];
 }
 
 // A message can go to every network of the SDK, and an update replaces its media and tags
@@ -280,6 +289,7 @@ const messageMedia: MessageMedia = {
   const cleared: UpdateMessageParams = { media: '', tagIds: '' };
   const names = ['Launch', 'Video'] as const;
   const fromConstant: UpdateMessageParams = { tags: names };
+  const createdFromConstant: CreateMessageParams = { ...tiktok, tags: names };
   // @ts-expect-error - an update takes neither the network nor the campaign
   const moved: UpdateMessageParams = { campaignId: '002000000000002' };
   const networks: Network[] = [
@@ -296,7 +306,7 @@ const messageMedia: MessageMedia = {
     'Bluesky',
   ];
 
-  void [tiktok, replaced, cleared, fromConstant, moved, networks];
+  void [tiktok, replaced, cleared, fromConstant, createdFromConstant, moved, networks];
 }
 
 // Media

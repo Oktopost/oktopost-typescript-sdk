@@ -93,7 +93,9 @@ jobs:
           DIST_TAG: ${{ needs.build.outputs.dist-tag }}
         # Keep the "./": npm reads "package/oktopost-1.2.3.tgz" as the GitHub repository package/oktopost-1.2.3.tgz.
         # A stable version gets no --tag: only then does npm refuse it when a higher one is published. The build job
-        # compares the versions too, but another release can go out while this one waits for approval.
+        # compares the versions too, but another release can go out while this one waits for approval. npm compares and
+        # publishes in two requests, so it does not stop two jobs that run at the same time: when two releases wait,
+        # approve the lower version first and let its job finish before you approve the next.
         run: |
           tarball="./package/oktopost-$VERSION.tgz"
           test -f "$tarball"

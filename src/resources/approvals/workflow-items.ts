@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { extendParams } from '../extend-params.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type {
@@ -71,7 +72,7 @@ export class WorkflowItemsResource extends BaseResource {
     const response = await this.send<{ Data?: WorkflowItem }>(
       'POST',
       path`/workflow-item/${id}`,
-      { body: { ...params, isApprove: 1 } },
+      { body: extendParams(params, { isApprove: 1 }) },
       options,
     );
     return response.body.Data;
@@ -96,7 +97,7 @@ export class WorkflowItemsResource extends BaseResource {
     const response = await this.send<{ Data?: WorkflowItem }>(
       'POST',
       path`/workflow-item/${id}`,
-      { body: { ...params, isApprove: 0 } },
+      { body: extendParams(params, { isApprove: 0 }) },
       options,
     );
     return response.body.Data;

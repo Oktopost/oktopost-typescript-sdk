@@ -1,8 +1,8 @@
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import tseslint from 'typescript-eslint';
 
-// The types of method parameters; CONTRIBUTING.md has the same list of endings.
-const PARAMETER_TYPE = '[id.name=/(Params|Filters?|Input|Changes|AdvocateEntry|Base)$/]';
+// The types of parameters; CONTRIBUTING.md has the same list of endings.
+const PARAMETER_TYPE = '[id.name=/(Params|Options|Filters?|Input|Changes|AdvocateEntry|Base)$/]';
 
 export default tseslint.config(
   {
@@ -15,7 +15,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/types/**/*.ts'],
+    files: ['src/**/*.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -23,7 +23,7 @@ export default tseslint.config(
           selector:
             `:matches(TSInterfaceDeclaration, TSTypeAliasDeclaration)${PARAMETER_TYPE} ` +
             'TSPropertySignature[optional=true] > TSTypeAnnotation > ' +
-            ':not(TSUndefinedKeyword, TSUnionType:has(> TSUndefinedKeyword))',
+            ':not(TSUndefinedKeyword, TSUnknownKeyword, TSUnionType:has(> TSUndefinedKeyword))',
           message:
             'Add `| undefined`: without it a consumer with exactOptionalPropertyTypes cannot pass ' +
             'on a value that may be undefined.',

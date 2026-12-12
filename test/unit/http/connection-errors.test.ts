@@ -141,11 +141,21 @@ describe('a fetch that resolves to something other than a Response', () => {
     return { client, fetch };
   };
 
-  it.each([
+  it.each<[label: string, answer: unknown, got: string]>([
     ['undefined, as an unconfigured mock does', undefined, 'undefined'],
     ['null', null, 'null'],
     ['a stub without text()', { ok: true, status: 200, json: async () => ({}) }, 'an object'],
     ['a stub without a status', { ok: true, text: async () => '{}' }, 'an object'],
+    [
+      'a stub whose text() resolves to the parsed JSON',
+      { status: 200, text: async () => ({ Result: true }) },
+      'one whose text() resolves to an object',
+    ],
+    [
+      'a 404 stub whose text() resolves to undefined',
+      { status: 404, text: async () => undefined },
+      'one whose text() resolves to undefined',
+    ],
   ])('throws OktopostConfigError after one send for %s', async (_case, answer, got) => {
     const { client, fetch } = clientWith(answer);
 

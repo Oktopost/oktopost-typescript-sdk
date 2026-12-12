@@ -10,7 +10,7 @@ const BODY_EXCERPT_LENGTH = 200;
 export interface OktopostErrorOptions {
   cause?: unknown;
   /** The `X-Trace-ID` header of the response. */
-  requestId?: string;
+  requestId?: string | undefined;
 }
 
 /** The base class of every error the SDK throws. */
@@ -177,11 +177,11 @@ function rateLimitError(init: ResponseErrorInit, body: ErrorBody): OktopostRateL
 
 export interface OktopostApiErrorOptions extends OktopostErrorOptions {
   /** The response's `Errors`, as the API sent it. */
-  errors?: OktopostApiErrors;
+  errors?: OktopostApiErrors | undefined;
   /** The response's `Codes`. */
-  codes?: OktopostApiCodes;
+  codes?: OktopostApiCodes | undefined;
   /** Every message the response carried. Defaults to the messages in `errors`. */
-  messages?: string[];
+  messages?: string[] | undefined;
 }
 
 /**
@@ -191,6 +191,10 @@ export interface OktopostApiErrorOptions extends OktopostErrorOptions {
  * `messages` is empty and `message` is a default text, which can include up to 200 characters of a
  * body that is not JSON. The client follows no redirect, so a 3xx is this error as well, and its
  * `message` says so.
+ *
+ * A 4xx or 5xx whose body cannot be read is an `OktopostResponseBodyError` or an
+ * `OktopostTimeoutError` with that `statusCode` instead, except for a 401, 403, 404 or 429, which
+ * keeps its own class.
  */
 export class OktopostApiError extends OktopostError {
   /** The response's `Errors` as the API sent it; undefined when it sent none or an empty list. */
@@ -254,11 +258,11 @@ export class OktopostNotFoundError extends OktopostApiError {
 
 export interface OktopostRateLimitErrorOptions extends OktopostApiErrorOptions {
   /** Defaults to 429. */
-  statusCode?: number;
+  statusCode?: number | undefined;
   /** Defaults to `burst`. */
-  limit?: OktopostRateLimitKind;
+  limit?: OktopostRateLimitKind | undefined;
   /** Seconds. */
-  retryAfter?: number;
+  retryAfter?: number | undefined;
 }
 
 /**
@@ -337,9 +341,9 @@ export class OktopostAbortError extends OktopostError {
 }
 
 /**
- * The response headers arrived, but the connection failed while the client read the body. The API
- * has handled the call, so a POST, PUT or DELETE may have saved its write. `cause` is what the read
- * rejected with.
+ * The response headers arrived, but the connection failed while the client read the body (for a
+ * 3xx, 401, 403, 404 or 429 the error of that status is thrown instead). The API has handled the
+ * call, so a POST, PUT or DELETE may have saved its write. `cause` is what the read rejected with.
  */
 export class OktopostResponseBodyError extends OktopostError {
   constructor(message: string, statusCode: number, options?: OktopostErrorOptions) {
@@ -433,9 +437,9 @@ export class OktopostArgumentError extends OktopostError {
 /**
  * A client option is missing or invalid, thrown when the client is constructed; or an option of
  * one call (`CallOptions`) is invalid, thrown by that call before anything is sent. A call also
- * throws it when its `fetch` resolves to something that is not a `Response`. That is the one case
- * in which the request may have been sent already, so a POST, PUT or DELETE may have saved its
- * write; the call is not sent again.
+ * throws it when its `fetch` resolves to something that is not a `Response`, or to one that it got by
+ * following a redirect. Those are the cases in which the request may have been sent already, so a
+ * POST, PUT or DELETE may have saved its write; the call is not sent again.
  */
 export class OktopostConfigError extends OktopostError {
   constructor(message: string) {

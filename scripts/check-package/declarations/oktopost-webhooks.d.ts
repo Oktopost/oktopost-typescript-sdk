@@ -11,7 +11,7 @@ declare class OktopostError extends Error {
 }
 interface OktopostErrorOptions {
   cause?: unknown;
-  requestId?: string;
+  requestId?: string | undefined;
 }
 export declare class OktopostWebhookSignatureError extends OktopostError {
   constructor(message: string);

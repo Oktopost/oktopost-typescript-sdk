@@ -1,6 +1,11 @@
 import { OktopostAbortError, OktopostConfigError } from '../../../src/http/errors.js';
 import { createFakeApi } from '../../helpers/fake-api.js';
-import { callByName, parameterNames, publicMethodNames } from '../../helpers/public-methods.js';
+import {
+  callByName,
+  parameterNames,
+  publicMethodNames,
+  settle,
+} from '../../helpers/public-methods.js';
 
 const ANSWER = { Result: true };
 const ID = '0X0000000000001';
@@ -19,20 +24,6 @@ const UNPAGED_LIST_ALL = new Set(['account.teams.listAll']);
 
 function argumentFor(parameter: string): unknown {
   return /params$/i.test(parameter) ? {} : parameter === 'tags' ? [] : ID;
-}
-
-async function settle(call: () => unknown): Promise<unknown> {
-  try {
-    const result = call();
-    if (result !== null && typeof result === 'object' && Symbol.asyncIterator in result) {
-      await (result as AsyncIterable<unknown>)[Symbol.asyncIterator]().next();
-    } else {
-      await result;
-    }
-    return undefined;
-  } catch (error) {
-    return error;
-  }
 }
 
 const OPTIONS: Array<

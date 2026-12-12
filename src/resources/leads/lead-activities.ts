@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { extendParams } from '../extend-params.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { OktopostError } from '../../http/errors.js';
 import { path, requireId } from '../../http/path.js';
@@ -35,7 +36,7 @@ export class LeadActivitiesResource extends BaseResource {
       const page = await this.send<LeadActivityListResponse>(
         'GET',
         path`/lead-activity`,
-        { query: { ...params, _count: MAX_PAGE_SIZE, next } },
+        { query: extendParams(params, { _count: MAX_PAGE_SIZE, next }) },
         options,
       );
       const items = unwrapList(page, 'Items');

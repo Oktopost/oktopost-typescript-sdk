@@ -8,6 +8,7 @@ import type {
   Dashboard,
   DashboardListItem,
   DashboardReportData,
+  DashboardReportParams,
   DashboardReportWidget,
   DashboardTextWidget,
   ExportDetail,
@@ -152,6 +153,19 @@ const s3: ExportItem = {
   // @ts-expect-error - a text widget has no chart
   const textChart: DashboardTextWidget = { ...text, ChartType: 'bar' };
   void [dashboard, textChart];
+}
+
+// A report filter takes the caller's own interface
+{
+  interface CampaignFilter {
+    dimensions: Array<{ column: string; values: string[] }>;
+  }
+  const filter: CampaignFilter = {
+    dimensions: [{ column: 'CampaignID', values: ['002000000000001'] }],
+  };
+  const params: DashboardReportParams = { id: '0DW000000000001', filter };
+
+  void params;
 }
 
 // Report data is rows with entities, or one KPI row without them

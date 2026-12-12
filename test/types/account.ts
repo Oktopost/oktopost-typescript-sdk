@@ -19,6 +19,7 @@ import type {
   UserListItem,
 } from '../../src/types/account.js';
 import type { Flag } from '../../src/types/common.js';
+import type { Oktopost } from '../../src/client.js';
 
 // Users
 const created: User = {
@@ -228,7 +229,7 @@ const withoutInbox: NotificationSettings = {
   expectTypeOf<UpdateNotificationParams['EmailPostFailed']>().toEqualTypeOf<Flag | undefined>();
 }
 
-// Integration settings take the caller's own interface, and a boolean
+// Integration settings and an action's payload take the caller's own interface
 {
   interface TrackingSettings {
     accountKey: string;
@@ -240,6 +241,11 @@ const withoutInbox: NotificationSettings = {
     cnameId: '0CN000000000001',
     settings,
   };
+  interface LeadPayload {
+    data: { LastName: string };
+  }
+  const createLead = (client: Oktopost, payload: LeadPayload) =>
+    client.account.integrations.executeAction('014000000000001', 'lead.create', payload);
 
-  void integration;
+  void [integration, createLead];
 }

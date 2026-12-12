@@ -52,3 +52,18 @@ export function parameterNames(client: Oktopost, name: string): string[] {
     .map((parameter) => parameter.trim())
     .filter((parameter) => parameter !== '');
 }
+
+/** What `call` fails with, if it does; an iterator is asked for its first item. */
+export async function settle(call: () => unknown): Promise<unknown> {
+  try {
+    const result = call();
+    if (result !== null && typeof result === 'object' && Symbol.asyncIterator in result) {
+      await (result as AsyncIterable<unknown>)[Symbol.asyncIterator]().next();
+    } else {
+      await result;
+    }
+    return undefined;
+  } catch (error) {
+    return error;
+  }
+}

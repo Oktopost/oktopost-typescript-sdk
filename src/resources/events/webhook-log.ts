@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { extendParams } from '../extend-params.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
@@ -38,7 +39,7 @@ export class WebhookLogResource extends BaseResource {
   ): AsyncGenerator<WebhookLogEntry, void, undefined> {
     yield* this.autoPaginate<WebhookLogEntry>(
       path`/webhook-log/${webhookId}`,
-      { ...params, _order: withTieBreakers(params?._order) },
+      extendParams(params, { _order: withTieBreakers(params?._order) }),
       options,
     );
   }

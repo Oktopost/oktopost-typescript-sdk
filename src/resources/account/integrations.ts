@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
 import { toMap } from '../empty-values.js';
-import { encodeJson, type CallOptions } from '../../http/base-client.js';
+import { checkPlainObject, encodeJson, type CallOptions } from '../../http/base-client.js';
 import { path, requireId } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
 import type {
@@ -17,6 +17,16 @@ type SentIntegration = Omit<Integration, 'AuthData'> & { AuthData?: Integration[
 
 function toIntegration({ AuthData, ...integration }: SentIntegration): Integration {
   return { ...integration, ...(AuthData !== undefined && { AuthData: toMap(AuthData) }) };
+}
+
+function integrationBody(
+  params: CreateIntegrationParams | UpdateIntegrationParams,
+  request: string,
+): object {
+  checkPlainObject(params, 'params', request);
+  const { settings, ...fields } = params;
+  checkPlainObject(settings, 'params.settings', request);
+  return { ...settings, ...fields };
 }
 
 /** The integrations of the account, such as its CRM, and the actions they run. */
@@ -63,13 +73,12 @@ export class IntegrationsResource extends BaseResource {
    * integration of this type.
    */
   async create(params: CreateIntegrationParams, options?: CallOptions): Promise<Integration> {
-    const { settings, ...fields } = params;
     return toIntegration(
       await this.field<{ Integration: SentIntegration }>(
         'POST',
         path`/integration`,
         'Integration',
-        { body: { ...settings, ...fields } },
+        { body: integrationBody(params, 'POST /integration') },
         options,
       ),
     );
@@ -80,13 +89,13 @@ export class IntegrationsResource extends BaseResource {
     params: UpdateIntegrationParams,
     options?: CallOptions,
   ): Promise<Integration> {
-    const { settings, ...fields } = params;
+    const integrationPath = path`/integration/${id}`;
     return toIntegration(
       await this.field<{ Integration: SentIntegration }>(
         'POST',
-        path`/integration/${id}`,
+        integrationPath,
         'Integration',
-        { body: { ...settings, ...fields } },
+        { body: integrationBody(params, `POST ${integrationPath}`) },
         options,
       ),
     );

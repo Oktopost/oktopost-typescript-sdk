@@ -43,7 +43,7 @@ Everything in this section changed in 2.0.0 and holds in 3.0.0, except where it 
 
 **Node.js.** 1.x asked for Node.js 20 or later (18 or later in 1.0.0 and 1.0.1); 2.0.0 and later need 24.22.3 or later.
 
-**A faked `fetch` must return a body that `text()` reads.** 1.x read a response with `json()`. The client now reads it with `text()`, and reads `status` and `headers` (`get()`, and `entries()` when you set `onResponse`). A stub object without `text()` or without a numeric `status` fails with `OktopostConfigError`, "The fetch that sent GET /me must resolve to a Response …". Return a real `Response`, and a new one for each call, since a body can be read once:
+**A faked `fetch` must return a body that `text()` reads.** 1.x read a response with `json()`. The client now reads it with `text()`, and reads `status` and `headers` (`get()`, and `entries()` when you set `onResponse`). A stub object without a numeric `status`, or without a `text()` that resolves to a string, fails with `OktopostConfigError`, "The fetch that sent GET /me must resolve to a Response …". Return a real `Response`, and a new one for each call, since a body can be read once:
 
 ```ts before
 // Before
@@ -658,8 +658,10 @@ To read `errors` itself, rule out the list and check that the group is an object
 Look for branches on `OktopostApiError` that take it as a refusal by the API, and for checks of the plain `OktopostError` and its `statusCode`.
 
 - Every answer with a status outside 2xx is an `OktopostApiError`, or the subclass of its status, also when its body is not JSON. 2.0.0 threw a plain `OktopostError` for the HTML page that a proxy or load balancer sends with a 502 or 504. `err.message` is the same text as before. A 2xx whose body is not JSON is still a plain `OktopostError`.
+- A 4xx or 5xx whose body cannot be read, because the connection breaks or the body stalls, is still an `OktopostResponseBodyError` or an `OktopostTimeoutError` with that `statusCode`, and not an `OktopostApiError`. A 401, 403, 404 or 429 keeps its own class.
 - `messages` is empty when the answer carried no message from the API. That is always so for such a page, and can be so for an answer of the API itself. After a POST, PUT or DELETE, a 5xx does not say whether the write was saved, whoever sent it.
 - The client follows no redirect. 2.0.0 did, as `fetch` does by default: a POST answered with a 301, 302 or 303 went on as a GET without its parameters, so an update could resolve although nothing was updated. Now a 3xx throws, "POST /campaign/… was answered with a redirect (status 301), which the client does not follow: check baseUrl". If your `baseUrl` is an address that redirects, set it to the one it leads to.
+- A custom `fetch` must pass `redirect: 'manual'` on. When its response says that it followed a redirect (`redirected` is `true`), the call throws `OktopostConfigError`, whatever the status. A wrapper that picks the options it forwards needs `redirect` among them.
 
 ```ts before
 // Before
@@ -669,11 +671,13 @@ function hasNoApiMessage(err: unknown): boolean {
 ```
 
 ```ts
-import { OktopostApiError } from 'oktopost';
+import { OktopostApiError, OktopostError } from 'oktopost';
 
 function hasNoApiMessage(err: unknown): boolean {
   return (
-    err instanceof OktopostApiError && (err.statusCode ?? 0) >= 500 && err.messages.length === 0
+    err instanceof OktopostError &&
+    (err.statusCode ?? 0) >= 500 &&
+    !(err instanceof OktopostApiError && err.messages.length > 0)
   );
 }
 ```
@@ -738,8 +742,8 @@ const client = new Oktopost({
 Each of these throws an `OktopostArgumentError` before anything is sent, with a message that names the parameter or the path. 2.0.0 sent something else than you passed, or nothing:
 
 - **An id that is empty, `undefined`, `null`, `'.'`, `'..'`, or not a string or a number.** `publishing.campaigns.delete('')` sent `DELETE /v2/campaign/`, and `get(undefined)` asked for a campaign called "undefined". Check the id before the call. An id is also encoded as one path segment now, so one that holds `/` or `?` no longer reaches another endpoint: remove your own `encodeURIComponent()` around an id you pass to a method, which would encode it twice.
-- **A `Date`, `Map`, `Set`, `URL`, class instance, function, symbol, `NaN` or `Infinity` as a parameter**, at any depth. 2.0.0 left a `Date` out without a word. Pass the string or Unix time that the parameter's type names, and spread a class instance into a plain object (`{ ...params }`). In the `filters` of `publishing.calendar.get()`, which go out as JSON, a `Date` is still sent as its ISO text.
-- **An array in place of the parameters object**, which 2.0.0 sent under its indexes (`0=a`), **and an object or array that contains itself**, which ended in a `RangeError`.
+- **A `Date`, `Map`, `Set`, `URL`, Promise, class instance, function, symbol, `NaN` or `Infinity` as a parameter**, at any depth, or in place of the parameters object. 2.0.0 left a `Date` out without a word, and took a Promise, as a forgotten `await` gives, for no parameters. Pass the string or Unix time that the parameter's type names, and spread a class instance into a plain object (`{ ...params }`). In the `filters` of `publishing.calendar.get()`, which go out as JSON, a `Date` is still sent as its ISO text.
+- **An array in place of the parameters object**, which 2.0.0 sent under its indexes (`0=a`), **`false`, `0` or `''` there**, which it took for no parameters (write `undefined`, as in `condition ? { ... } : undefined`), **and an object or array that contains itself**, which ended in a `RangeError`.
 - **A string with half of a surrogate pair**, as left by cutting an emoji in two. Cut text by code points, or call `toWellFormed()` on it.
 
 Such a call did not run, so nothing has to be undone: correct the value and call again. Code that reports a failed write as "may have gone through" should not say so here. Check for it with `instanceof OktopostArgumentError`.
@@ -893,7 +897,7 @@ In JavaScript, an old call with `errors` as the third argument runs and leaves `
 
 **Faked answers need the keys the API sends.** A `list()` throws without an `Items` list and a `Total`. A method that resolves to one thing throws without its key: `get()`, `create()` and `update()`, and `account.integrations.executeAction()`, whose key is `IntegrationAction`. `{ Result: true }` is enough for a method that resolves to `void`.
 
-**A faked `fetch` must resolve to a response.** An answer without a numeric `status` or without `text()`, such as the `undefined` of a mock that was given no answer, throws an `OktopostConfigError` at once. 2.0.0 accepted a stub without `text()` for a 401, 403, 404 and 429. Return a real `Response`.
+**A faked `fetch` must resolve to a response.** An answer without a numeric `status`, or without a `text()` that resolves to a string, such as the `undefined` of a mock that was given no answer, throws an `OktopostConfigError` at once. 2.0.0 accepted a stub without `text()` for a 401, 403, 404 and 429. Return a real `Response`.
 
 **A connection failure is an `OktopostConnectionError`.** A test that rejects its `fetch` with an `Error` gets that error as the `cause`.
 

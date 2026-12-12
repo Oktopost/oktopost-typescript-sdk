@@ -1,9 +1,11 @@
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Readable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Oktopost } from '../../../src/client.js';
-import { OktopostApiError } from '../../../src/http/errors.js';
+import { OktopostApiError, OktopostConfigError } from '../../../src/http/errors.js';
+import { createFakeApi } from '../../helpers/fake-api.js';
 
 const CAMPAIGN = { Id: '002000000000001', Name: 'Before the update' };
 
@@ -68,5 +70,99 @@ describe('a request answered with a redirect', () => {
     expect(received).toEqual([`GET /v2/campaign/${CAMPAIGN.Id}`]);
     expect(error).toBeInstanceOf(OktopostApiError);
     expect(error).toMatchObject({ statusCode: 302 });
+  });
+
+  it('fails a write answered with status 0, which is how a browser hides a redirect', async () => {
+    const api = createFakeApi([Response.error()], { maxRetries: 1 });
+
+    const error = await api.client.publishing.tags
+      .delete('0AF000000000001')
+      .catch((e: unknown) => e);
+
+    expect(api.requests).toHaveLength(1);
+    expect(error).toBeInstanceOf(OktopostApiError);
+    expect(error).toMatchObject({ statusCode: 0, messages: [] });
+  });
+});
+
+describe('a fetch that follows the redirect itself', () => {
+  let server: Server;
+  let client: Oktopost;
+  let status: number;
+  let received: string[];
+  let answerClosed: Promise<unknown>;
+
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      received.push(`${req.method} ${req.url}`);
+      if (req.url?.startsWith('/v2/')) {
+        res.writeHead(302, { Location: '/moved?token=s3cret' }).end();
+        return;
+      }
+      answerClosed = once(res, 'close');
+      res.writeHead(status, { 'Retry-After': '0' });
+      res.write(JSON.stringify({ Result: true, Campaign: CAMPAIGN }));
+    });
+    await once(server.listen(0, '127.0.0.1'), 'listening');
+    client = new Oktopost({
+      accountId: '001000000000001',
+      apiKey: 'test-api-key',
+      baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v2`,
+      maxRetries: 1,
+      shareThrottle: false,
+      fetch: (input, init) => fetch(input, { ...init, redirect: 'follow' }),
+    });
+  });
+
+  beforeEach(() => {
+    received = [];
+  });
+
+  afterAll(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  it.each([200, 404, 429, 500])(
+    'throws OktopostConfigError after one send when the new address answers %i, and frees the connection',
+    async (answered) => {
+      status = answered;
+      const { campaigns } = client.publishing;
+
+      for (const [method, call] of [
+        ['POST', () => campaigns.update(CAMPAIGN.Id, { name: 'After the update' })],
+        ['GET', () => campaigns.get(CAMPAIGN.Id)],
+      ] as const) {
+        received = [];
+        const error = await call().catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(OktopostConfigError);
+        expect(error).toMatchObject({
+          message: `The fetch that sent ${method} /campaign/${CAMPAIGN.Id} followed a redirect: it must pass redirect: 'manual' on. Check baseUrl as well`,
+        });
+        expect(received).toEqual([
+          `${method} /v2/campaign/${CAMPAIGN.Id}`,
+          'GET /moved?token=s3cret',
+        ]);
+        await answerClosed;
+      }
+    },
+  );
+
+  it('throws it also when the body has no cancel(), as the Node.js stream of node-fetch', async () => {
+    const redirected = {
+      status: 200,
+      redirected: true,
+      body: Readable.from(['{}']),
+      text: async () => '{}',
+    };
+    const other = new Oktopost({
+      accountId: '001000000000001',
+      apiKey: 'test-api-key',
+      shareThrottle: false,
+      fetch: async () => redirected as unknown as Response,
+    });
+
+    await expect(other.me()).rejects.toBeInstanceOf(OktopostConfigError);
   });
 });

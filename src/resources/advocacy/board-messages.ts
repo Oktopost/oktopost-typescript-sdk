@@ -1,5 +1,5 @@
 import { BaseResource } from '../base-resource.js';
-import type { CallOptions } from '../../http/base-client.js';
+import { checkPlainObject, type CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { CreateBoardMessageParams, DeleteBoardMessageParams } from '../../types/advocacy.js';
 
@@ -11,6 +11,7 @@ export class BoardMessagesResource extends BaseResource {
 
   /** Unpins the message from this board; the message itself stays. */
   async delete(params: DeleteBoardMessageParams, options?: CallOptions): Promise<void> {
+    checkPlainObject(params, 'params', 'DELETE /board-message');
     await this.send(
       'DELETE',
       path`/board-message`,

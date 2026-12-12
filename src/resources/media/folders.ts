@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { extendParams } from '../extend-params.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
@@ -65,5 +66,5 @@ export class FoldersResource extends BaseResource {
 // descending without one.
 function folderQuery<P extends Pick<FolderListParams, 'orderDir'>>(params: P | undefined) {
   const descending = String(params?.orderDir).toLowerCase() === 'desc';
-  return params && { ...params, orderDir: descending ? undefined : params.orderDir };
+  return extendParams(params, { orderDir: descending ? undefined : params?.orderDir });
 }

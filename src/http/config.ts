@@ -105,10 +105,11 @@ export interface OktopostConfig {
    * `TimeoutError` included, is reported as `OktopostConnectionError`, or as `OktopostAbortError`
    * once the call's `signal` has aborted; only the attempt's timeout gives `OktopostTimeoutError`.
    *
-   * It must resolve to a `Response`, or an object with a numeric `status` and a `text()` method:
-   * the call throws `OktopostConfigError` for anything else, and is not sent again. It should also
-   * honor `redirect: 'manual'` and resolve to a redirect as it is: one that follows it can turn a
-   * write into a GET, or send it on to another address.
+   * It must resolve to a `Response`, or an object with a numeric `status` and a `text()` method that
+   * resolves to a string. It must also honor `redirect: 'manual'` and resolve to a redirect as it
+   * is: one that follows it can turn a write into a GET, or send it on to another address. The call
+   * throws `OktopostConfigError`, and is not sent again, for anything else and for a response whose
+   * `redirected` is `true`.
    *
    * Without it, the client calls `globalThis.fetch` as it is at the time of each request, and a
    * request throws `OktopostConfigError` when there is none.

@@ -450,6 +450,26 @@ describe('a frozen performance clock with real timers, as fake timers that leave
   );
 });
 
+describe('an event loop blocked for longer than the window while calls wait', () => {
+  it('still sends the waiting calls first, in the order they were made', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const start = Date.now();
+    let blockedMs = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => Date.now() - start + blockedMs);
+    const sent: Sent = [];
+    const call = (name: string) => clientOf(sent, name).me();
+
+    const waiting = ['first', 'second', 'third'].map(call);
+    await vi.advanceTimersByTimeAsync(0);
+    blockedMs = 6_500;
+    const later = call('later');
+    await vi.advanceTimersByTimeAsync(60);
+    await Promise.all([...waiting, later]);
+
+    expect(sent.map(([name]) => name)).toEqual(['first', 'second', 'third', 'later']);
+  });
+});
+
 describe('a clock that reads less time than its timer waited', () => {
   it('does not let a call out before 20 ms on that clock, as when a real timer fires 1 ms early', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });

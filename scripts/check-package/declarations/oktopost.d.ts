@@ -1882,9 +1882,9 @@ declare class OktopostApiError extends OktopostError {
   constructor(message: string, statusCode: number, options?: OktopostApiErrorOptions);
 }
 interface OktopostApiErrorOptions extends OktopostErrorOptions {
-  errors?: OktopostApiErrors;
-  codes?: OktopostApiCodes;
-  messages?: string[];
+  errors?: OktopostApiErrors | undefined;
+  codes?: OktopostApiCodes | undefined;
+  messages?: string[] | undefined;
 }
 type OktopostApiErrors = Record<string, string | string[] | Record<string, string>> | string[];
 declare class OktopostArgumentError extends OktopostError {
@@ -1932,7 +1932,7 @@ declare class OktopostError extends Error {
 }
 interface OktopostErrorOptions {
   cause?: unknown;
-  requestId?: string;
+  requestId?: string | undefined;
 }
 type OktopostHook = 'onRequest' | 'onResponse';
 declare class OktopostHookError extends OktopostError {
@@ -1956,9 +1956,9 @@ declare class OktopostRateLimitError extends OktopostApiError {
   constructor(message?: string, options?: OktopostRateLimitErrorOptions);
 }
 interface OktopostRateLimitErrorOptions extends OktopostApiErrorOptions {
-  statusCode?: number;
-  limit?: OktopostRateLimitKind;
-  retryAfter?: number;
+  statusCode?: number | undefined;
+  limit?: OktopostRateLimitKind | undefined;
+  retryAfter?: number | undefined;
 }
 type OktopostRateLimitKind = 'plan' | 'burst';
 interface OktopostRequestInfo {

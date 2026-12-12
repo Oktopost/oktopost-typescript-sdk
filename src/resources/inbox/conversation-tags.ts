@@ -1,4 +1,5 @@
 import { BaseResource } from '../base-resource.js';
+import { extendParams } from '../extend-params.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
@@ -19,7 +20,7 @@ export class ConversationTagsResource extends BaseResource {
     return this.page<Page<ConversationTag>>(
       'GET',
       path`/conversation-tag`,
-      { query: { ...params, _count: params?._count ?? MAX_PAGE_SIZE } },
+      { query: extendParams(params, { _count: params?._count ?? MAX_PAGE_SIZE }) },
       options,
     );
   }
