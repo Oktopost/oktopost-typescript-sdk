@@ -236,6 +236,7 @@ export class BaseHttpClient {
           }
           if (response.redirected === true) {
             discardBody(response).catch(() => undefined);
+            controller.abort();
             throw new OktopostConfigError(
               `The fetch that sent ${request} followed a redirect: it must pass ` +
                 "redirect: 'manual' on. Check baseUrl as well",

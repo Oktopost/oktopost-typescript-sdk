@@ -288,7 +288,7 @@ export interface DashboardReportParams {
    * `metrics: [{ metric, operator, value }]`, `tags: [{ column, operator, value }]`,
    * `customFields: [{ operator, value }]` and `dateRange: { column, datePeriod: { type } }` or
    * `{ column, datePeriod: { from, to } }`. Write them in lower camel case, also when you copy a
-   * filter of a widget. `tags: ''` removes the tag conditions of the widget.
+   * filter of a widget. `tags: ''` removes the tag conditions of the dashboard and the widget.
    */
   filter?: object | undefined;
 }

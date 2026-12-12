@@ -149,20 +149,25 @@ describe('a fetch that follows the redirect itself', () => {
     },
   );
 
-  it('throws it also when the body has no cancel(), as the Node.js stream of node-fetch', async () => {
+  it('throws it and aborts the request when the body has no cancel(), as the Node.js stream of node-fetch', async () => {
     const redirected = {
       status: 200,
       redirected: true,
       body: Readable.from(['{}']),
       text: async () => '{}',
     };
+    let signal: AbortSignal | null | undefined;
     const other = new Oktopost({
       accountId: '001000000000001',
       apiKey: 'test-api-key',
       shareThrottle: false,
-      fetch: async () => redirected as unknown as Response,
+      fetch: async (_, init) => {
+        signal = init?.signal;
+        return redirected as unknown as Response;
+      },
     });
 
     await expect(other.me()).rejects.toBeInstanceOf(OktopostConfigError);
+    expect(signal?.aborted).toBe(true);
   });
 });
