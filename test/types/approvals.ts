@@ -2,7 +2,7 @@
 // vitest does not run it, so each check is a typed fixture, an `expectTypeOf` or an expected
 // type error.
 import { expectTypeOf } from 'vitest';
-import type { Oktopost, Workflow, WorkflowDetail } from '../../src/index.js';
+import type { Oktopost, Workflow, WorkflowDetail, WorkflowItem } from '../../src/index.js';
 
 // Get returns a deleted workflow too; the list leaves it out
 {
@@ -19,4 +19,18 @@ import type { Oktopost, Workflow, WorkflowDetail } from '../../src/index.js';
   expectTypeOf<Workflow['Status']>().toEqualTypeOf<'active' | 'inactive'>();
 
   void deleted;
+}
+
+// On an account without workflows an item has no status and empty ids
+{
+  const withoutWorkflows: WorkflowItem = {
+    Id: '',
+    CreatedBy: '00A000000000001',
+    Status: null,
+    StepId: '',
+    WorkflowId: '',
+    PostId: '004000000000001',
+  };
+
+  void withoutWorkflows;
 }

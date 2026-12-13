@@ -252,13 +252,15 @@ const messageMedia: MessageMedia = {
     Media: [messageMedia],
     Tags: [],
   };
-  // A message that create has just made has '' in the video fields and false in IsFeatured.
+  // A message that create has just made has '' in the video fields and booleans in IsFeatured and
+  // IsAppMessage.
   const created: Message = {
     ...messageRow,
     VideoTitle: '',
     VideoPreview: '',
     VideoSubtitle: '',
     IsFeatured: false,
+    IsAppMessage: false,
     IsNative: false,
     Media: [],
   };
@@ -393,11 +395,13 @@ const postByIds: Post = {
 };
 
 // Posts
-// A post from list({ ids }) has no ApproveStatus
+// A post from list({ ids }) has no ApproveStatus, and one that create has just made has a string
+// in UpdateStatus
 {
   const fromGet: Post = { ...postByIds, ApproveStatus: 'approved', BoardId: 'BRD000000000001' };
+  const created: Post = { ...postByIds, UpdateStatus: '1' };
 
-  void [postByIds, fromGet];
+  void [postByIds, fromGet, created];
 }
 
 // list() with the with flags embeds the campaign and the message, each with its tag names; get()
@@ -631,6 +635,9 @@ const postByIds: Post = {
         Subject: '',
         Type: 'poll',
         Url: '',
+        CreatedBy: '00A000000000001',
+        AltTexts: [],
+        VideoPreview: null,
         // A poll message has the poll, and so does each of its sends, with CloseDate and Votes.
         PollData: {
           MessageID: '005000000000001',
@@ -656,6 +663,7 @@ const postByIds: Post = {
         StartDateTimeUTC: '2026-08-10 08:00:00',
         Status: 'pending',
         ApproveStatus: 'pending',
+        ShareAsInstagramStory: null,
         TotalCount: 1,
         MessageIds: ['005000000000001'],
         FirstCommentId: 'fct000000000001',

@@ -112,7 +112,26 @@ const advocate: Advocate = {
   const onBoard: Advocate = {
     ...advocate,
     Topics: [{ Id: 'TPC000000000001', Name: 'Product' }],
-    LatestShares: [],
+    LatestShares: [
+      {
+        Id: '004000000000001',
+        Created: '2026-12-01 09:00:00',
+        CreatedBy: '00A000000000001',
+        Network: 'LinkedIn',
+        CredentialId: '003000000000001',
+        CredentialImage: '',
+        Message: 'Our new report is out',
+        ImageUrl: '',
+        LinkUrl: 'https://example.com/report',
+        LinkTitle: 'The report',
+        Description: '',
+        Type: 'link',
+        StartDateTime: '2026-12-01 10:00:00',
+        Status: 'complete',
+        Source: 'Board',
+        TargetGeo: '',
+      },
+    ],
     Leaderboard: [
       {
         Id: 'ldb000000000001',

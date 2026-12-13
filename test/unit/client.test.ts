@@ -78,6 +78,15 @@ describe('Oktopost', () => {
       expect(error).toMatchObject({ message });
     });
 
+    it.each([
+      { option: 'accountId', value: ' 001000000000001' },
+      { option: 'apiKey', value: 'secret\n' },
+    ])('rejects white space around $option without repeating it', ({ option, value }) => {
+      const error = thrownBy(construct({ [option]: value }));
+      expect(error).toBeInstanceOf(OktopostConfigError);
+      expect(error).toMatchObject({ message: `${option} must not start or end with white space` });
+    });
+
     it('describes an option whose Proxy traps throw without running them', () => {
       const trap = () => {
         throw new Error('trap');
@@ -98,6 +107,8 @@ describe('Oktopost', () => {
       'https://:secret@api.oktopost.com/v2',
       'https://api.oktopost.com/v2?debug=1',
       'https://api.oktopost.com/v2#top',
+      'https://api.oktopost.com/v2 ',
+      '\nhttps://api.oktopost.com/v2',
     ])('rejects the baseUrl %s without repeating it', (baseUrl) => {
       const error = thrownBy(construct({ baseUrl }));
       expect(error).toBeInstanceOf(OktopostConfigError);
@@ -126,7 +137,7 @@ describe('Oktopost', () => {
       expect(error).toBeInstanceOf(OktopostConfigError);
       expect(error).toMatchObject({
         message:
-          'baseUrl must be an absolute https URL without credentials, query or fragment (http only for localhost, 127.0.0.1 or [::1])',
+          'baseUrl must be an absolute https URL without credentials, query, fragment or white space (http only for localhost, 127.0.0.1 or [::1])',
       });
     });
 

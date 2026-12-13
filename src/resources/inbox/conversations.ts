@@ -87,7 +87,9 @@ export class ConversationsResource extends BaseResource {
 
   /**
    * Replaces all the tags of the conversation; `[]` removes them. Takes the texts of the tags, not
-   * their ids, and creates the tags the account does not have.
+   * their ids, and creates the tags the account does not have. Write a tag the account has in its
+   * exact case, and no tag twice, in any case: otherwise the call can fail with a 500 and change
+   * nothing.
    */
   async updateTags(
     id: string,

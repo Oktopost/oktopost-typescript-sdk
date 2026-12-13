@@ -304,11 +304,11 @@ console.log(item?.Status ?? 'Approved by this user; the post may still wait for 
 
 ### A key missing from a response
 
-When a successful response lacks the key a method reads, the method throws an `OktopostError` that names the request and the key. 2.0.0 resolved to `undefined`; `publishing.postLog.listByPost()` to `[]`, `media.uploads.validateVideo()` to `{}`, and `listAll()` ended the list or skipped the page.
+When a successful response lacks the key a method reads, or has `null` under it, the method throws an `OktopostError` that names the request and the key. 2.0.0 resolved to `undefined` or `null`; `publishing.postLog.listByPost()` to `[]`, `media.uploads.validateVideo()` to `{}`, and `listAll()` ended the list or skipped the page. `advocacy.boards.get()` throws an `OktopostError` for an inactive board, where 2.0.0 could resolve to `null`.
 
 A `list()` that resolves to a `Page` throws the same way when `Items` is missing or is not a list, and when `Total` is missing. 2.0.0 returned such a page as it came.
 
-Remove checks for `undefined` after `get()`, and in tests give a faked response the keys the API sends (see [Tests](#tests)).
+Remove checks for `undefined` and `null` after `get()`, and in tests give a faked response the keys the API sends (see [Tests](#tests)).
 
 ## Parameters
 
@@ -473,6 +473,7 @@ for (const entry of Items) {
 
 | Field in 2.0.0                                                            | 3.0.0                                                          |
 | ------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `AdvocateShare.Picture`                                                   | removed                                                        |
 | `Advocate.BoardIds`                                                       | `Boards`, a list of `{ Id, Name }`                             |
 | `Conversation.ProfileName`                                                | removed                                                        |
 | `ConversationAssignment.ItemId`                                           | `Ids`, a `string[]`                                            |
@@ -492,6 +493,7 @@ for (const entry of Items) {
 | Field                                        | 2.0.0                     | 3.0.0                                                                                               |
 | -------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------- |
 | `Advocate.Topics`                            | topic ids                 | a list of `{ Id, Name }`                                                                            |
+| `AdvocateShare.Media`                        | `unknown`                 | `string`, only when the share has media                                                             |
 | `AdvocateCustomField.Option`                 | `Record<string, unknown>` | `{ ID, Value }`, or `{}` when the advocate left the field blank: check `Option.Value !== undefined` |
 | `BoardConfig.NotificationsTimeUTC`           | `string`                  | `number`                                                                                            |
 | `BoardConfig.SignUpDomains`                  | `boolean`                 | `string`, the domains separated by commas                                                           |
@@ -502,6 +504,7 @@ for (const entry of Items) {
 | `FirstComment.ScheduledAt`                   | `number`                  | a date string                                                                                       |
 | `MediaListItem.VideoId`                      | `string \| null`          | `number \| null`                                                                                    |
 | `MessageListItem.Network`, `Message.Network` | `Network`                 | `SocialNetwork`, which has no `YouTube`: compare with `'Youtube'`, as the API writes it             |
+| `Post.UpdateStatus`                          | `number`                  | `number`, or `'1'` on a post just created                                                           |
 | `SocialProfile.Network`                      | `string`                  | `SocialNetwork`                                                                                     |
 | `Story.PreviewFrame`                         | `string \| null`          | `number \| null`                                                                                    |
 | `Topic.Used`, `Subscribers`                  | `string`                  | `number`                                                                                            |
@@ -520,6 +523,7 @@ These types have new members, so an exhaustive `switch` over one of them needs t
 | `PostStatus`               | `running`, `deleted`                        |
 | `PostSource`               | `Native`                                    |
 | `MediaType`                | `Audio`                                     |
+| `Campaign.Status`          | `deleted`                                   |
 | `SocialProfile.Status`     | `deleted`                                   |
 | `Conversation.Status`      | `deleted`, `placeholder`                    |
 | `Postlog.Status`           | `deleted`, and `error` in place of `failed` |
@@ -530,8 +534,8 @@ These types have new members, so an exhaustive `switch` over one of them needs t
 
 The types of these fields now allow a missing value. Handle it where the compiler points.
 
-- **May be `null`**: `Campaign.LastCommentFound`; `Conversation.AssigneeId`; `DashboardListItem.Name`, `Description`, `CreatedBy` and `CreatorName`; `FirstComment.Text` and `CampaignId`; `Lead.Name`, `FirstName` and `LastName`; `LeadActivity.ProfileId`; `LeadProfile.Url`; `LeadRemoteLink.RemoteIdentifier`; `LinkListItem.MessageId`, `PostlogId` and `CredentialId`; `Story.Description`, `ModifiedBy` and `PostlogId` (`null` rather than missing on a story that is not a repost); `StoryMessage.VideoPreview`, `VideoTitle` and `VideoSubtitle`; `Stream.StreamTabId`, when its tab was deleted, and `CredentialId`, when `updatePosition()` moves a stream whose profile the API user may no longer use; each list of `TargetingPreset`.
-- **May be missing**: `DashboardListItem.LinkSharingVisibility`; `DashboardReportData.Entities`; `ExportDetail.LastRunDate` and `LastRunFile`; `Lead.RemoteLeads`; `NotificationSettings.EmailOnNewAssignment`, `EmailOnNoteAdded`, `EmailOnNoteMention`, `EmailOnStatusChange` and `SendDailyEmailReport`; `PostlogStats.LinkClicks`.
+- **May be `null`**: `Campaign.LastCommentFound`; `Conversation.AssigneeId`; `DashboardListItem.Name`, `Description`, `CreatedBy` and `CreatorName`; `FirstComment.Text` and `CampaignId`; `Lead.Name`, `FirstName` and `LastName`; `LeadActivity.ProfileId`; `LeadProfile.Url`; `LeadRemoteLink.RemoteIdentifier`; `LinkListItem.MessageId`, `PostlogId` and `CredentialId`; `Story.Description`, `ModifiedBy` and `PostlogId` (`null` rather than missing on a story that is not a repost); `StoryMessage.VideoPreview`, `VideoTitle` and `VideoSubtitle`; `Stream.StreamTabId`, when its tab was deleted, and `CredentialId`, when `updatePosition()` moves a stream whose profile the API user may no longer use; each list of `TargetingPreset`; `WorkflowItem.Status`, on an account without workflows.
+- **May be missing**: `AdvocateShare.Media` and `EndDateTime`; `DashboardListItem.LinkSharingVisibility`; `DashboardReportData.Entities`; `ExportDetail.LastRunDate` and `LastRunFile`; `Lead.RemoteLeads`; `NotificationSettings.EmailOnNewAssignment`, `EmailOnNoteAdded`, `EmailOnNoteMention`, `EmailOnStatusChange` and `SendDailyEmailReport`; `PostlogStats.LinkClicks`.
 
 ## Errors
 
@@ -702,8 +706,9 @@ These values, which 2.0.0 accepted, throw:
 | `maxRetries`                                | negative numbers, fractions, `NaN`, `Infinity`, and strings                                  | A whole number, `0` for none                                                 |
 | `maxRateLimitWaitMs`                        | negative numbers, `NaN`, and strings                                                         | `0` for "never wait"                                                         |
 | `region`                                    | anything but `'us'` and `'eu'`, such as `'EU'` or `''`. With `baseUrl` set it is not checked | `'us'` or `'eu'`                                                             |
-| `baseUrl`                                   | `''`, a relative address, and one with credentials, a query or a fragment                    | An absolute URL that ends with `/v2`, such as `https://proxy.example.com/v2` |
+| `baseUrl`                                   | `''`, a relative address, and one with credentials, a query, a fragment or white space       | An absolute URL that ends with `/v2`, such as `https://proxy.example.com/v2` |
 | `baseUrl` with `http://`                    | any host but `localhost`, `127.0.0.1` and `[::1]`, since every request carries the API key   | `https://`                                                                   |
+| `accountId`, `apiKey`                       | white space at the start or the end, such as the line break of a file the key is read from   | `key.trim()`                                                                 |
 | `fetch`, `onRequest`, `onResponse`          | anything but a function                                                                      |                                                                              |
 | `retryWritesOnServerError`, `shareThrottle` | anything but a boolean (both are new)                                                        |                                                                              |
 

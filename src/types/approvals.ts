@@ -50,7 +50,10 @@ export interface WorkflowApprovalAction {
   State: 'item-approved' | 'item-rejected';
 }
 
-/** An item in a workflow: a post, a message or a story, named by exactly one of the three ids. */
+/**
+ * An item in a workflow: a post, a message or a story, named by exactly one of the three ids. On an
+ * account without workflows `Status` is `null`, and `Id`, `StepId` and `WorkflowId` are `''`.
+ */
 export type WorkflowItem = {
   /**
    * The item's own id. `approve()`, `reject()`, `delete()` and the notes do not take it: they take
@@ -59,10 +62,13 @@ export type WorkflowItem = {
   Id: string;
   CreatedBy: string;
   /** `pending`, `approved`, `rejected` or `expired`. */
-  Status: string;
+  Status: string | null;
   StepId: string;
   WorkflowId: string;
-  /** Only from `list()`, when the last action on the item was an approval. */
+  /**
+   * Only from `list()`, when the last action on the item was an approval. On a post, `ApprovedBy`,
+   * `RejectedBy` and `History` are those of the post's message.
+   */
   ApprovedBy?: string;
   /** Only from `list()`, when the last action on the item was a rejection. */
   RejectedBy?: string;

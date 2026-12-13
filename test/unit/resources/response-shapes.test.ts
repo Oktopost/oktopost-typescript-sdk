@@ -34,6 +34,11 @@ it.each([
     sent: { Total: 0 },
     problem: "GET /team (status 200) has no 'Items'",
   },
+  {
+    call: (client: Oktopost) => client.advocacy.boards.get('BRD000000000001'),
+    sent: { Board: null },
+    problem: "GET /board/BRD000000000001 (status 200) has no 'Board'",
+  },
 ])('rejects an answer when the response from $problem', async ({ call, sent, problem }) => {
   const api = createFakeApi([{ Result: true, ...sent }]);
 

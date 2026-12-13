@@ -47,6 +47,7 @@ export class ConversationTagsResource extends BaseResource {
     );
   }
 
+  /** Take the id from `list()`: a wrong one is not reported as an error. */
   async update(
     id: string,
     params: UpdateConversationTagParams,

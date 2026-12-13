@@ -4,11 +4,22 @@ import type { Page } from '../types/common.js';
 
 /**
  * Returns `body[key]`, and throws an `OktopostError` naming the request and the key when the
- * response has no such key. Use it only for a key the endpoint sends in every successful response:
- * the API leaves some keys out on success (for example `Data` after the last approval of a
- * workflow item), and those must be read directly.
+ * response has no such key or `null` under it. Use it only for a key the endpoint sends in every
+ * successful response: the API leaves some keys out on success (for example `Data` after the last
+ * approval of a workflow item), and those must be read directly.
  */
 export function unwrap<B extends object, K extends keyof B & string>(
+  response: ApiResponse<B>,
+  key: K,
+): NonNullable<B[K]> {
+  const value = unwrapNullable(response, key);
+  if (value == null) {
+    throw responseError(response, `has no '${key}'`);
+  }
+  return value;
+}
+
+export function unwrapNullable<B extends object, K extends keyof B & string>(
   response: ApiResponse<B>,
   key: K,
 ): B[K] {
@@ -22,7 +33,7 @@ export function unwrapList<B extends object, K extends keyof B & string>(
   response: ApiResponse<B>,
   key: K,
 ): B[K] {
-  const value = unwrap(response, key);
+  const value = unwrapNullable(response, key);
   if (!Array.isArray(value)) {
     throw responseError(response, `has no list in '${key}'`);
   }

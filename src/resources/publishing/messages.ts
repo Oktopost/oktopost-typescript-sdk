@@ -85,9 +85,10 @@ export class MessagesResource extends BaseResource {
   }
 
   /**
-   * For a message that was not sent yet. An update of a sent one can resolve to another message,
-   * with a new `Id`, and delete the posts of the old one that were not sent: create a new message
-   * instead. For a user whose role cannot approve, the message becomes a draft, as in `create()`.
+   * For a message that was not sent yet. An update of one with a post that was sent, or failed, can
+   * resolve to another message, with a new `Id` and without media unless `media` is sent too, and
+   * delete the posts of the old one that were not sent: create a new message instead. For a user
+   * whose role cannot approve, the message becomes a draft, as in `create()`.
    */
   async update(id: string, params: UpdateMessageParams, options?: CallOptions): Promise<Message> {
     return this.field<{ Message: Message }>(

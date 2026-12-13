@@ -156,7 +156,8 @@ export interface ExportDetail extends Omit<ExportItem, 'Status'> {
 /**
  * `type`, `displayType`, `status`, `dest`, `last` (the last run) or `freq`, optionally followed by
  * `,0` (descending, the default) or `,1` (ascending). Keys joined by `|` sort by each in turn, for
- * example `status,1|last,0`; the type takes up to three, the API any number.
+ * example `status,1|last,0`; the type takes up to three, the API any number. With another key the
+ * list comes back empty, with `Total: -1`.
  */
 export type ExportOrder = SortOrder<'type' | 'displayType' | 'status' | 'dest' | 'last' | 'freq'>;
 
@@ -288,7 +289,9 @@ export interface DashboardReportParams {
    * `metrics: [{ metric, operator, value }]`, `tags: [{ column, operator, value }]`,
    * `customFields: [{ operator, value }]` and `dateRange: { column, datePeriod: { type } }` or
    * `{ column, datePeriod: { from, to } }`. Write them in lower camel case, also when you copy a
-   * filter of a widget. `tags: ''` removes the tag conditions of the dashboard and the widget.
+   * filter of a widget. The `value` of a tag or a custom field condition is a list: a tag condition
+   * with a string is ignored, so the report comes back without it. `tags: ''` removes the tag
+   * conditions of the dashboard and the widget.
    */
   filter?: object | undefined;
 }

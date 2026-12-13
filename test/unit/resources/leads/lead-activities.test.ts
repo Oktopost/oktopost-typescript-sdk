@@ -92,8 +92,20 @@ describe('leads.activities at the fetch boundary', () => {
     expect(collected).toStrictEqual(yielded);
   });
 
-  it('listAll throws instead of starting over when the API does not apply next', async () => {
-    const firstPage = activities(1, 100);
+  it.each([
+    {
+      page: 'a page of several dates',
+      firstPage: activities(1, 100),
+      problem:
+        'the page after activities dated 2026-12-01 11:59:10 starts at 2026-12-01 12:00:00, ' +
+        'so the API started the list over',
+    },
+    {
+      page: 'a page whose activities share one date',
+      firstPage: activities(1, 100).map((item) => ({ ...item, ActivityDate: activityDate(1) })),
+      problem: `the page that starts with the activity ${id('act', 1)} came again`,
+    },
+  ])('listAll throws when the API sends $page again', async ({ firstPage, problem }) => {
     const api = createFakeApi([
       { Result: true, Items: firstPage, Next: NEXT_1 },
       { Result: true, Items: firstPage, Next: NEXT_2 },
@@ -110,9 +122,7 @@ describe('leads.activities at the fetch boundary', () => {
 
     expect(error).toMatchObject({
       name: 'OktopostError',
-      message:
-        'GET /lead-activity did not apply next: the page after activities dated 2026-12-01 11:59:10 ' +
-        'starts at 2026-12-01 12:00:00, so the API started the list over',
+      message: `GET /lead-activity did not apply next: ${problem}`,
     });
     expect(api.requests).toHaveLength(2);
     expect(collected).toEqual(firstPage);

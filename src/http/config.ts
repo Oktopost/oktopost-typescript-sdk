@@ -7,6 +7,7 @@ export interface OktopostRequestInfo {
   url: string;
   /** Every header sent but `Authorization`, which carries the credentials. */
   headers: Record<string, string>;
+  /** As sent, with any password in it: do not log it whole. */
   body?: string;
   /** 1 for the first send of the call, 2 for the next, and so on. */
   attempt: number;
@@ -55,9 +56,9 @@ export interface OktopostConfig {
    * without it the calls go to addresses the API does not have. Overrides `region`, which is then
    * not checked.
    *
-   * An absolute https URL, without credentials, query or fragment; plain http only for `localhost`,
-   * `127.0.0.1` or `[::1]`, since every request carries the credentials. Trailing slashes are
-   * removed.
+   * An absolute https URL, without credentials, query, fragment or white space; plain http only for
+   * `localhost`, `127.0.0.1` or `[::1]`, since every request carries the credentials. Trailing
+   * slashes are removed.
    */
   baseUrl?: string | undefined;
   /**
@@ -190,6 +191,8 @@ export function resolveClientConfig(config: OktopostConfig): HttpClientConfig {
   if (!config.apiKey) {
     throw new OktopostConfigError('apiKey is required');
   }
+  checkNoOuterSpace('accountId', config.accountId);
+  checkNoOuterSpace('apiKey', config.apiKey);
   return {
     baseUrl: config.baseUrl ?? regionBaseUrl(config.region ?? DEFAULTS.region),
     accountId: config.accountId,
@@ -226,6 +229,12 @@ export function globalFetch(): typeof globalThis.fetch {
     throw new OktopostConfigError('This runtime has no global fetch: pass the fetch option');
   }
   return globalThis.fetch;
+}
+
+function checkNoOuterSpace(option: string, value: string): void {
+  if (/^\s|\s$/.test(value)) {
+    throw new OktopostConfigError(`${option} must not start or end with white space`);
+  }
 }
 
 function regionBaseUrl(region: unknown): string {
@@ -282,10 +291,10 @@ function checkBaseUrl(baseUrl: unknown): void {
       (url.protocol === 'http:' && PLAIN_HTTP_HOSTS.includes(url.hostname))) &&
     url.username === '' &&
     url.password === '' &&
-    !/[?#]/.test(baseUrl as string);
+    !/[?#\s]/.test(baseUrl as string);
   if (!usable) {
     throw new OktopostConfigError(
-      'baseUrl must be an absolute https URL without credentials, query or fragment ' +
+      'baseUrl must be an absolute https URL without credentials, query, fragment or white space ' +
         '(http only for localhost, 127.0.0.1 or [::1])',
     );
   }

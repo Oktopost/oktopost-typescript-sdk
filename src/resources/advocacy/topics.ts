@@ -1,6 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
+import { unwrapNullable } from '../../http/unwrap.js';
 import type { Page } from '../../types/common.js';
 import type {
   BoardTopic,
@@ -27,13 +28,13 @@ export class TopicsResource extends BaseResource {
    * with nothing added, when the API user may not create topics.
    */
   async create(params: CreateTopicParams, options?: CallOptions): Promise<BoardTopic | null> {
-    return this.field<{ BoardTopic: BoardTopic | null }>(
+    const response = await this.send<{ BoardTopic: BoardTopic | null }>(
       'POST',
       path`/board-topic`,
-      'BoardTopic',
       { body: params },
       options,
     );
+    return unwrapNullable(response, 'BoardTopic');
   }
 
   /**

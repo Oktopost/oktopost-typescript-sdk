@@ -53,7 +53,8 @@ export abstract class BaseResource {
   /**
    * @internal
    * Resolves to `body[key]`; throws an `OktopostError` naming the request when the body has no
-   * `key` (see `unwrap`). `B` holds only the key the method reads, as in `{ Campaign: Campaign }`.
+   * `key` or `null` under it (see `unwrap`). `B` holds only the key the method reads, as in
+   * `{ Campaign: Campaign }`.
    */
   protected async field<B extends object>(
     method: HttpMethod,
@@ -61,7 +62,7 @@ export abstract class BaseResource {
     key: keyof B & string,
     content?: RequestContent,
     options?: CallOptions,
-  ): Promise<B[keyof B]> {
+  ): Promise<NonNullable<B[keyof B]>> {
     return unwrap(await this.send<B>(method, path, content, options), key);
   }
 

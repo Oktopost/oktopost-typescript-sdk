@@ -40,6 +40,10 @@ export class WebhookConfigsResource extends BaseResource {
     yield* this.autoPaginate<WebhookConfigListItem>(path`/webhook`, params, options);
   }
 
+  /**
+   * To change a webhook, use `update()` rather than `delete()` and `create()`. After creating one
+   * again for the event and URL of a deleted one, take its id from `list({ url, event })`.
+   */
   async create(params: CreateWebhookConfigParams, options?: CallOptions): Promise<WebhookConfig> {
     return this.field<{ Webhook: WebhookConfig }>(
       'POST',

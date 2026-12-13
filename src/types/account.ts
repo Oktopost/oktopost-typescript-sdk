@@ -17,7 +17,7 @@ export interface User {
   LastName: string;
   Email: string;
   Gender: string | null;
-  PictureUrl: string;
+  PictureUrl: string | null;
   /** `0000-00-00 00:00:00` for never, and `''` on a user the call has just created. */
   LastLogin: string;
   /** `0000-00-00 00:00:00` for never, and `''` on a user the call has just created. */
@@ -83,13 +83,15 @@ export interface CreateUserParams {
   role: UserRole | `020${string}`;
   /**
    * A current IANA time zone name, such as `America/New_York`: the API answers 400 for an old one,
-   * such as the `Asia/Calcutta` that Node's `Intl` returns for India.
+   * such as the `Asia/Calcutta` that Node's `Intl` returns for India, and for `''`. The user exists
+   * after that 400, without the `language` of the call: set both with `update()` instead of
+   * creating the user again.
    */
   timezone?: string | undefined;
   language?: UserLanguage | undefined;
 }
 
-/** `''` leaves a field as it was. */
+/** `''` leaves the name, email and password as they were. */
 export interface UpdateUserParams {
   /** Up to 32 bytes. */
   firstName?: string | undefined;
@@ -100,7 +102,8 @@ export interface UpdateUserParams {
   password?: string | undefined;
   /**
    * A current IANA time zone name, such as `America/New_York`: the API answers 400 for an old one,
-   * such as the `Asia/Calcutta` that Node's `Intl` returns for India.
+   * such as the `Asia/Calcutta` that Node's `Intl` returns for India, and for `''`. After that 400
+   * the name, email and password of the call are saved, and `language` is not.
    */
   timezone?: string | undefined;
   language?: UserLanguage | undefined;

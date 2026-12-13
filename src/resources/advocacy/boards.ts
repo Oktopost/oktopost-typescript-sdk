@@ -5,6 +5,7 @@ import type { Page } from '../../types/common.js';
 import type { Board } from '../../types/advocacy.js';
 
 export class BoardsResource extends BaseResource {
+  /** Finds active boards only: for an inactive one it throws an `OktopostError`. */
   async get(id: string, options?: CallOptions): Promise<Board> {
     return this.field<{ Board: Board }>('GET', path`/board/${id}`, 'Board', undefined, options);
   }

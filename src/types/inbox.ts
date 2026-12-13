@@ -165,6 +165,10 @@ export interface ConversationListParams {
   assignee_id?: string | undefined;
   /** The ids of conversation tags, separated by commas, not their texts. */
   tag?: string | undefined;
+  /**
+   * With it, `Total` can be lower than the number of matches, and fewer than `_count` of them can
+   * come back.
+   */
   q?: string | undefined;
   /**
    * Defaults to 25. The API takes no page or cursor, so this is all of the list a call can reach.

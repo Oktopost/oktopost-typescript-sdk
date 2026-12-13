@@ -37,7 +37,7 @@ export interface PaginationParams {
  * `_order` of a list that can sort by several keys: one of the list's `Key`s, optionally followed
  * by `,0` (descending, the default) or `,1` (ascending), or up to three of them joined by `|`,
  * which sort by each in turn, such as `name,1|email,1`. The API answers 400 for a key the list
- * does not sort by, and takes any number of keys; a fourth needs a cast.
+ * does not sort by, but see `ExportOrder`, and takes any number of keys; a fourth needs a cast.
  */
 export type SortOrder<Key extends string> =
   | `${Key}${'' | ',0' | ',1'}`

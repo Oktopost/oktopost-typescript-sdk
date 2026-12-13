@@ -22,11 +22,12 @@ export interface AdvocateShare {
   LinkUrl: string;
   LinkTitle: string;
   Description: string;
-  Picture: string | null;
   Type: string;
-  Media: unknown | null;
+  /** The URL of the share's first media item; only when it has media. */
+  Media?: string;
   StartDateTime: string;
-  EndDateTime: string;
+  /** Until when the message is pinned to a board; only while it is pinned. */
+  EndDateTime?: string;
   Status: string;
   Source: string;
   TargetGeo: string;

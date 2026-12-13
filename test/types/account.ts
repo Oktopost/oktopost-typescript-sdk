@@ -32,7 +32,7 @@ const created: User = {
   LastName: 'Lee',
   Email: 'ann@example.com',
   Gender: null,
-  PictureUrl: '',
+  PictureUrl: null,
   LastLogin: '',
   LastBoardLogin: '',
   HasBrowserExtension: '',
