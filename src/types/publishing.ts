@@ -509,7 +509,10 @@ export interface CreatePostParams {
    * after it the post can no longer be approved.
    */
   workflowId?: string | undefined;
-  /** LinkedIn only: a comment the profile adds once the post is sent. */
+  /**
+   * LinkedIn only: a comment the profile adds once the post is sent. After a 400 the post may
+   * already exist, without the comment: look for it with `list()` before creating it again.
+   */
   firstComment?: FirstCommentInput | undefined;
 }
 
