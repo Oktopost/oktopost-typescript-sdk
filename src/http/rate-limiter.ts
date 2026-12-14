@@ -152,9 +152,10 @@ function currentClockLimiters(): ClockLimiters {
 
 /**
  * The key of the limiter that the clients sending to `baseUrl` for `accountId` share. The API
- * blocks an account for 15 minutes once it gets more than 120 calls in 5 seconds, whichever user
- * or key sends them. `baseUrl` is compared as a URL, so a different case or an explicit default
- * port is one server.
+ * blocks an API user, and an IP address, for 15 minutes once it gets more than 120 calls in 5
+ * seconds from them, whichever key sends them, and the clients of a process usually share an
+ * address. `baseUrl` is compared as a URL, so a different case or an explicit default port is one
+ * server.
  */
 export function accountKey(baseUrl: string, accountId: string): string {
   return JSON.stringify([new URL(baseUrl).href, accountId]);

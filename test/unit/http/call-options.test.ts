@@ -30,7 +30,7 @@ function serverError(): Response {
 
 // The API sends no Retry-After with this answer. A proxy in between can add one, and the client
 // waits for it.
-function accountBlocked(retryAfter: string): Response {
+function tooManyRequests(retryAfter: string): Response {
   return new Response('Too Many Requests', {
     status: 429,
     headers: { 'Retry-After': retryAfter, 'X-Trace-ID': TRACE_ID },
@@ -235,7 +235,7 @@ describe('a call whose signal aborts', () => {
   it('stops the Retry-After wait of a rate-limited call', async () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(accountBlocked('30'))
+      .mockResolvedValueOnce(tooManyRequests('30'))
       .mockResolvedValue(Response.json(ME));
     const client = clientWith(fetch, { maxRetries: 3 });
     const controller = new AbortController();
@@ -254,7 +254,7 @@ describe('a call whose signal aborts', () => {
 
   it.each([
     ['a 5xx', serverError],
-    ['a 429 with Retry-After 30', () => accountBlocked('30')],
+    ['a 429 with Retry-After 30', () => tooManyRequests('30')],
   ])('does not wait before a retry once it aborts in onResponse of %s', async (_case, answer) => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
@@ -302,7 +302,7 @@ describe('a call whose signal aborts', () => {
     const answers = [
       () => [Response.json(ME)],
       () => [serverError(), Response.json(ME)],
-      () => [accountBlocked('1'), Response.json(ME)],
+      () => [tooManyRequests('1'), Response.json(ME)],
     ];
     const replies = Array.from({ length: 30 }, (_, i) => answers[i % answers.length]()).flat();
     const fetch = vi.fn<typeof globalThis.fetch>(async () => replies.shift() as Response);

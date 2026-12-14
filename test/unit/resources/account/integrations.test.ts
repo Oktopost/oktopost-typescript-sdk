@@ -100,32 +100,6 @@ describe('account.integrations at the fetch boundary', () => {
     expect(result).toEqual(integration);
   });
 
-  it('create sends a list setting in bracket form, which the API reads as a list', async () => {
-    const api = createFakeApi([{ Result: true, Integration: integration }]);
-
-    await api.client.account.integrations.create({
-      type: 'salesforce',
-      cnameId: '0CN000000000001',
-      settings: {
-        socialSignalBannedEmails: ['ada@example.com', 'alan@example.com'],
-        leadSyncFields: [
-          { FieldName: 'Email', FieldLabel: 'Email', Type: 'string', Template: '%email%' },
-        ],
-      },
-    });
-
-    expect([...new URLSearchParams(api.requests[0]!.body)]).toEqual([
-      ['socialSignalBannedEmails[]', 'ada@example.com'],
-      ['socialSignalBannedEmails[]', 'alan@example.com'],
-      ['leadSyncFields[0][FieldName]', 'Email'],
-      ['leadSyncFields[0][FieldLabel]', 'Email'],
-      ['leadSyncFields[0][Type]', 'string'],
-      ['leadSyncFields[0][Template]', '%email%'],
-      ['type', 'salesforce'],
-      ['cnameId', '0CN000000000001'],
-    ]);
-  });
-
   it('update posts the state and settings, and no setting overrides the state', async () => {
     const disabled = { ...integration, State: 'disabled' };
     const api = createFakeApi([{ Result: true, Integration: disabled }]);

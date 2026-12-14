@@ -123,4 +123,5 @@ export type IntegrationType =
   | 'facebook'
   | 'linkedinAds'
   | 'salesforce'
-  | 'marketo';
+  | 'marketo'
+  | 'proofpoint';

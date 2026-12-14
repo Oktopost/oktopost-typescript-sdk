@@ -83,9 +83,8 @@ export interface CreateUserParams {
   role: UserRole | `020${string}`;
   /**
    * A current IANA time zone name, such as `America/New_York`: the API answers 400 for an old one,
-   * such as the `Asia/Calcutta` that Node's `Intl` returns for India, and for `''`. The user exists
-   * after that 400, without the `language` of the call: set both with `update()` instead of
-   * creating the user again.
+   * such as the `Asia/Calcutta` that Node's `Intl` returns for India, and for `''`, and creates no
+   * user.
    */
   timezone?: string | undefined;
   language?: UserLanguage | undefined;
@@ -102,8 +101,8 @@ export interface UpdateUserParams {
   password?: string | undefined;
   /**
    * A current IANA time zone name, such as `America/New_York`: the API answers 400 for an old one,
-   * such as the `Asia/Calcutta` that Node's `Intl` returns for India, and for `''`. After that 400
-   * the name, email and password of the call are saved, and `language` is not.
+   * such as the `Asia/Calcutta` that Node's `Intl` returns for India, and for `''`, and saves
+   * nothing of the call.
    */
   timezone?: string | undefined;
   language?: UserLanguage | undefined;
@@ -338,16 +337,17 @@ export interface IntegrationListParams {
 /**
  * Settings of an integration, sent each as its own parameter. The API reads each setting of the
  * integration's type under its name with a lowercase first letter, such as `accountKey` for the
- * ClickDimensions setting `AccountKey`, and ignores other names.
- *
- * A setting is a string, a number or a boolean. A list setting, such as the Salesforce
- * `SocialSignalBannedEmails` or `LeadSyncFields`, takes a list of strings or of objects. An empty
- * list sends nothing and leaves the setting as it was.
+ * ClickDimensions setting `AccountKey`, and ignores other names. A setting is a string, a number or
+ * a boolean.
  */
 export type IntegrationSettings = object;
 
 export interface CreateIntegrationParams {
-  type: IntegrationType;
+  /**
+   * The types the API creates: it answers 400 for any other. Connect an integration of another
+   * type, such as a CRM, in the Oktopost app.
+   */
+  type: 'cd' | 'ga' | 'facebook' | 'linkedinAds';
   /** The CNAME to connect the integration to; the API requires one. */
   cnameId: string;
   settings?: IntegrationSettings | undefined;

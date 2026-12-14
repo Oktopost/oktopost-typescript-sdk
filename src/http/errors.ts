@@ -281,8 +281,11 @@ export class OktopostRateLimitError extends OktopostApiError {
    *   later, or over their quota for the period, which starts anew when the period ends: for a day,
    *   at midnight UTC. The API answers the same for both: when it still refuses calls a few
    *   seconds later, the quota is used up.
-   * - `burst`: a 429. The API blocks the account, or the caller's IP address, for 15 minutes after
-   *   120 calls in 5 seconds. Calls made meanwhile are refused and do not prolong the block.
+   * - `burst`: a 429, for too many calls within 5 seconds. More than 120 from one API user, or from
+   *   one IP address, block that user or address for 15 minutes. More than 240 from all the users of
+   *   an account are refused without a block, until the account's calls of the last 5 seconds are
+   *   fewer. The API answers the same for both: when it still refuses calls a few seconds after the
+   *   account's other calls have stopped, it is the block. Calls made meanwhile do not prolong it.
    */
   readonly limit: OktopostRateLimitKind;
   /**

@@ -39,6 +39,16 @@ it.each([
     sent: { Board: null },
     problem: "GET /board/BRD000000000001 (status 200) has no 'Board'",
   },
+  {
+    call: (client: Oktopost) => client.me(),
+    sent: {},
+    problem: "GET /me (status 200) has no 'User'",
+  },
+  {
+    call: (client: Oktopost) => client.me(),
+    sent: { User: { Id: '00A000000000001', Name: 'Ann Lee' } },
+    problem: "GET /me (status 200) has no 'Account'",
+  },
 ])('rejects an answer when the response from $problem', async ({ call, sent, problem }) => {
   const api = createFakeApi([{ Result: true, ...sent }]);
 

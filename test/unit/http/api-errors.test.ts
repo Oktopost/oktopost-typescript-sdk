@@ -296,7 +296,7 @@ describe('an error answer keeps what the server said', () => {
     },
   );
 
-  it('a 429 that blocks the account keeps the request id', async () => {
+  it('a 429 for too many calls keeps the request id', async () => {
     const api = createFakeApi([
       new Response('Too Many Requests', { status: 429, headers: { 'X-Trace-ID': TRACE_ID } }),
     ]);

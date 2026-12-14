@@ -304,7 +304,7 @@ console.log(item?.Status ?? 'Approved by this user; the post may still wait for 
 
 ### A key missing from a response
 
-When a successful response lacks the key a method reads, or has `null` under it, the method throws an `OktopostError` that names the request and the key. 2.0.0 resolved to `undefined` or `null`; `publishing.postLog.listByPost()` to `[]`, `media.uploads.validateVideo()` to `{}`, and `listAll()` ended the list or skipped the page. `advocacy.boards.get()` throws an `OktopostError` for an inactive board, where 2.0.0 could resolve to `null`.
+When a successful response lacks the key a method reads, or has `null` under it, the method throws an `OktopostError` that names the request and the key. 2.0.0 resolved to `undefined` or `null`; `publishing.postLog.listByPost()` to `[]`, `media.uploads.validateVideo()` to `{}`, and `listAll()` ended the list or skipped the page. `me()` throws the same way for an answer without `User` or `Account`. `advocacy.boards.get()` throws an `OktopostError` for an inactive board, where 2.0.0 could resolve to `null`.
 
 A `list()` that resolves to a `Page` throws the same way when `Items` is missing or is not a list, and when `Total` is missing. 2.0.0 returned such a page as it came.
 
@@ -370,7 +370,7 @@ await client.streams.streams.create({
 });
 ```
 
-`IntegrationType` has no `netresults` and `mautic` any more, and `hubspot`, `linkedinAds`, `salesforce` and `marketo` are new.
+`IntegrationType` has no `netresults` and `mautic` any more, and `hubspot`, `linkedinAds`, `salesforce`, `marketo` and `proofpoint` are new.
 
 ### Calls that had no effect
 
@@ -596,7 +596,7 @@ Look for `Errors.API.RateLimit`, `retryAfter`, and code that treats every `Oktop
 The API has two kinds of limits, and sends no `Retry-After` with either, so `retryAfter` is `undefined`:
 
 - **`limit: 'plan'`**, the API user's calls per second or quota for the period. The API answers 400 with `Errors.API.RateLimit`, which 2.0.0 threw as a plain `OktopostApiError`. A call over the rate works again a second later; a used-up quota does not until the period ends.
-- **`limit: 'burst'`**, a 429: the account or the IP address is blocked for 15 minutes after 120 calls in 5 seconds.
+- **`limit: 'burst'`**, a 429 for too many calls in 5 seconds. More than 120 from one API user or one IP address block that user or address for 15 minutes; more than 240 from all the users of an account are refused only until the account's calls of the last 5 seconds are fewer. The API answers the same for both; a wait of 15 minutes outlasts the block.
 
 ```ts before
 // Before
@@ -718,7 +718,7 @@ These values, which 2.0.0 accepted, throw:
 
 ### The shared throttle
 
-The clients of one account and `baseUrl` in a process share one throttle: one call every 20 ms and at most 102 in 6 seconds between them. The API counts the calls of an account together and blocks it for 15 minutes after 120 in 5 seconds, so a process that built a client per request or per job could reach the block although each client kept to the limit.
+The clients of one account and `baseUrl` in a process share one throttle: one call every 20 ms and at most 102 in 6 seconds between them. The API blocks an API user, and an IP address, for 15 minutes after 120 calls in 5 seconds, so a process that built a client per request or per job could reach the block although each client kept to the limit.
 
 Calls of such clients now wait for each other, and jobs that ran in parallel for one account take longer. Where something else already limits the calls, `shareThrottle: false` gives a client its own throttle, as in 2.0.0. Tests are affected too: see [Tests](#tests).
 
@@ -900,7 +900,7 @@ new OktopostRateLimitError('Too Many Requests', { limit: 'burst' });
 
 In JavaScript, an old call with `errors` as the third argument runs and leaves `err.errors` undefined.
 
-**Faked answers need the keys the API sends.** A `list()` throws without an `Items` list and a `Total`. A method that resolves to one thing throws without its key: `get()`, `create()` and `update()`, and `account.integrations.executeAction()`, whose key is `IntegrationAction`. `{ Result: true }` is enough for a method that resolves to `void`.
+**Faked answers need the keys the API sends.** A `list()` throws without an `Items` list and a `Total`. A method that resolves to one thing throws without its key: `get()`, `create()` and `update()`, and `account.integrations.executeAction()`, whose key is `IntegrationAction`. `me()` needs `User` and `Account`. `{ Result: true }` is enough for a method that resolves to `void`.
 
 **A faked `fetch` must resolve to a response.** An answer without a numeric `status`, or without a `text()` that resolves to a string, such as the `undefined` of a mock that was given no answer, throws an `OktopostConfigError` at once. 2.0.0 accepted a stub without `text()` for a 401, 403, 404 and 429. Return a real `Response`.
 

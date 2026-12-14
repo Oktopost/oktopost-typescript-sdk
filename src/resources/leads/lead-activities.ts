@@ -32,7 +32,7 @@ export class LeadActivitiesResource extends BaseResource {
   ): AsyncGenerator<LeadActivity, void, undefined> {
     let next: string | undefined;
     let oldestDate: string | undefined;
-    let firstId: string | undefined;
+    const firstIds = new Set<string>();
     do {
       const page = await this.send<LeadActivityListResponse>(
         'GET',
@@ -48,13 +48,14 @@ export class LeadActivitiesResource extends BaseResource {
           `GET /lead-activity did not apply next: the page after activities dated ${oldestDate} starts at ${items[0].ActivityDate}, so the API started the list over`,
         );
       }
-      if (items[0].Id === firstId) {
+      const firstId = items[0].Id;
+      if (firstIds.has(firstId)) {
         throw new OktopostError(
           `GET /lead-activity did not apply next: the page that starts with the activity ${firstId} came again`,
         );
       }
       yield* items;
-      firstId = items[0].Id;
+      firstIds.add(firstId);
       oldestDate = items[items.length - 1].ActivityDate;
       next = page.body.Next;
     } while (next);

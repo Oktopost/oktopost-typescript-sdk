@@ -67,11 +67,7 @@ export class IntegrationsResource extends BaseResource {
     );
   }
 
-  /**
-   * Takes no credentials: a CRM integration created here is `valid`, and cannot sign in until it is
-   * connected in the Oktopost app. Fails with a 400 when the account's plan does not allow another
-   * integration of this type.
-   */
+  /** Fails with a 400 when the account's plan does not allow another integration of this type. */
   async create(params: CreateIntegrationParams, options?: CallOptions): Promise<Integration> {
     return toIntegration(
       await this.field<{ Integration: SentIntegration }>(
@@ -84,6 +80,10 @@ export class IntegrationsResource extends BaseResource {
     );
   }
 
+  /**
+   * Only for an integration of a type that `create()` takes: the API answers 400 for the other types
+   * in `IntegrationType`, such as a CRM, also when only `state` changes.
+   */
   async update(
     id: string,
     params: UpdateIntegrationParams,

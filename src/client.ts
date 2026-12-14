@@ -11,7 +11,7 @@ import { StreamsNamespace } from './resources/streams/index.js';
 import { LeadsNamespace } from './resources/leads/index.js';
 import { EventsNamespace } from './resources/events/index.js';
 import { path } from './http/path.js';
-import { withoutResult } from './http/unwrap.js';
+import { unwrap, withoutResult } from './http/unwrap.js';
 import type { MeResponse } from './types/common.js';
 
 export type { OktopostConfig };
@@ -49,7 +49,10 @@ export class Oktopost {
    * The user of the API key, and the account. Wrong credentials reject with `OktopostAuthError`.
    */
   async me(options?: CallOptions): Promise<MeResponse> {
-    return withoutResult(await this.#httpClient.get<MeResponse>(path`/me`, undefined, options));
+    const response = await this.#httpClient.send<MeResponse>('GET', path`/me`, undefined, options);
+    unwrap(response, 'User');
+    unwrap(response, 'Account');
+    return withoutResult(response.body);
   }
 
   /**

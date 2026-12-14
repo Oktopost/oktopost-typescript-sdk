@@ -91,10 +91,11 @@ export interface OktopostConfig {
   retryWritesOnServerError?: boolean | undefined;
   /**
    * Share one throttle with the other clients in this process that send to the same account and
-   * `baseUrl` (README, Retry & Rate Limiting). Default `true`: the API blocks the account for 15
-   * minutes after 120 calls in 5 seconds from all of them together. `false` gives this client a
-   * throttle of its own, with the same spacing and rates, as in 2.x: for a test suite whose clients
-   * of one account must not wait for each other, or for calls that are throttled elsewhere.
+   * `baseUrl` (README, Retry & Rate Limiting). Default `true`: the clients of a process usually
+   * share an IP address, and the API blocks an address for 15 minutes after 120 calls in 5 seconds.
+   * `false` gives this client a throttle of its own, with the same spacing and rates, as in 2.x: for
+   * a test suite whose clients of one account must not wait for each other, or for calls that are
+   * throttled elsewhere.
    */
   shareThrottle?: boolean | undefined;
   /**

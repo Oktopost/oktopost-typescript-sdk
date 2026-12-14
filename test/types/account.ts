@@ -241,11 +241,13 @@ const withoutInbox: NotificationSettings = {
     cnameId: '0CN000000000001',
     settings,
   };
+  // @ts-expect-error - the API creates no CRM integration
+  const crm: CreateIntegrationParams = { type: 'salesforce', cnameId: '0CN000000000001' };
   interface LeadPayload {
     data: { LastName: string };
   }
   const createLead = (client: Oktopost, payload: LeadPayload) =>
     client.account.integrations.executeAction('014000000000001', 'lead.create', payload);
 
-  void [integration, createLead];
+  void [integration, crm, createLead];
 }

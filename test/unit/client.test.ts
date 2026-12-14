@@ -356,7 +356,7 @@ describe('Oktopost', () => {
   it('passes onRequest and onResponse hooks', async () => {
     const onRequest = vi.fn();
     const onResponse = vi.fn();
-    const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true }));
+    const fetch = vi.fn().mockResolvedValue(Response.json({ Result: true, User: {}, Account: {} }));
 
     const client = new Oktopost({
       accountId: 'id',
@@ -410,7 +410,7 @@ describe('Oktopost', () => {
       });
     // The API sends no Retry-After with this answer. A proxy in between can add one, and the client
     // waits for it.
-    const accountBlocked = (retryAfter: string) =>
+    const tooManyRequests = (retryAfter: string) =>
       new Response('Too Many Requests', { status: 429, headers: { 'Retry-After': retryAfter } });
 
     const clientWith = (fetch: typeof globalThis.fetch, options: Partial<OktopostConfig> = {}) =>
@@ -491,7 +491,7 @@ describe('Oktopost', () => {
     it('waits a Retry-After of 60 s, then resends', async () => {
       const fetch = vi
         .fn<typeof globalThis.fetch>()
-        .mockResolvedValueOnce(accountBlocked('60'))
+        .mockResolvedValueOnce(tooManyRequests('60'))
         .mockResolvedValueOnce(me());
 
       const outcome = clientWith(fetch).me();
@@ -504,7 +504,7 @@ describe('Oktopost', () => {
     });
 
     it('throws a Retry-After of 61 s without waiting', async () => {
-      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(accountBlocked('61'));
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(tooManyRequests('61'));
 
       let error: unknown;
       clientWith(fetch)

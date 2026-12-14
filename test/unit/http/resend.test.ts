@@ -15,7 +15,7 @@ function serverError(): Response {
 
 // The API sends no Retry-After with this answer. A proxy in between can add one, and the client
 // waits for it.
-function accountBlocked(retryAfter: string): Response {
+function tooManyRequests(retryAfter: string): Response {
   return new Response('Too Many Requests', {
     status: 429,
     headers: { 'Retry-After': retryAfter, 'X-Trace-ID': TRACE_ID },
@@ -139,7 +139,7 @@ describe('resending a request', () => {
   });
 
   it('resends a write after a 429 with Retry-After, without the 5xx option', async () => {
-    const api = createFakeApi([accountBlocked('2'), { Result: true }], { maxRetries: 1 });
+    const api = createFakeApi([tooManyRequests('2'), { Result: true }], { maxRetries: 1 });
 
     const call = api.client.publishing.tags.delete('0AF000000000001');
     await vi.advanceTimersByTimeAsync(1_999);
@@ -150,7 +150,7 @@ describe('resending a request', () => {
   });
 
   it('resends a write at once after a 429 with Retry-After: 0', async () => {
-    const api = createFakeApi([accountBlocked('0'), { Result: true }], { maxRetries: 1 });
+    const api = createFakeApi([tooManyRequests('0'), { Result: true }], { maxRetries: 1 });
 
     await expect(
       settled(api.client.publishing.tags.delete('0AF000000000001')),
@@ -160,7 +160,7 @@ describe('resending a request', () => {
 
   it('gives up a write the API keeps answering with a 429, once it was resent maxRetries times', async () => {
     const attempts: number[] = [];
-    const blocked = Array.from({ length: 10 }, () => accountBlocked('1'));
+    const blocked = Array.from({ length: 10 }, () => tooManyRequests('1'));
     const api = createFakeApi(blocked, {
       maxRetries: 3,
       onRequest: ({ attempt }) => attempts.push(attempt),
@@ -219,7 +219,7 @@ describe('resending a request', () => {
   });
 
   it('throws a 429 whose Retry-After is beyond the timer limit, with no cap on the wait', async () => {
-    const api = createFakeApi([accountBlocked('2147484'), { Result: true }], {
+    const api = createFakeApi([tooManyRequests('2147484'), { Result: true }], {
       maxRetries: 1,
       maxRateLimitWaitMs: Infinity,
     });

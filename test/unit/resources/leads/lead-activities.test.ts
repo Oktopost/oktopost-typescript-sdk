@@ -92,24 +92,30 @@ describe('leads.activities at the fetch boundary', () => {
     expect(collected).toStrictEqual(yielded);
   });
 
+  const oneDate = activities(1, 200).map((item) => ({ ...item, ActivityDate: activityDate(1) }));
+
   it.each([
     {
       page: 'a page of several dates',
-      firstPage: activities(1, 100),
+      pages: [activities(1, 100)],
       problem:
         'the page after activities dated 2026-12-01 11:59:10 starts at 2026-12-01 12:00:00, ' +
         'so the API started the list over',
     },
     {
       page: 'a page whose activities share one date',
-      firstPage: activities(1, 100).map((item) => ({ ...item, ActivityDate: activityDate(1) })),
+      pages: [oneDate.slice(0, 100)],
       problem: `the page that starts with the activity ${id('act', 1)} came again`,
     },
-  ])('listAll throws when the API sends $page again', async ({ firstPage, problem }) => {
-    const api = createFakeApi([
-      { Result: true, Items: firstPage, Next: NEXT_1 },
-      { Result: true, Items: firstPage, Next: NEXT_2 },
-    ]);
+    {
+      page: 'the first of two pages whose activities share one date',
+      pages: [oneDate.slice(0, 100), oneDate.slice(100)],
+      problem: `the page that starts with the activity ${id('act', 1)} came again`,
+    },
+  ])('listAll throws when the API sends $page again', async ({ pages, problem }) => {
+    const api = createFakeApi(
+      [...pages, pages[0]].map((Items) => ({ Result: true, Items, Next: NEXT_1 })),
+    );
 
     const collected: LeadActivity[] = [];
     const iterate = async () => {
@@ -124,8 +130,8 @@ describe('leads.activities at the fetch boundary', () => {
       name: 'OktopostError',
       message: `GET /lead-activity did not apply next: ${problem}`,
     });
-    expect(api.requests).toHaveLength(2);
-    expect(collected).toEqual(firstPage);
+    expect(api.requests).toHaveLength(pages.length + 1);
+    expect(collected).toEqual(pages.flat());
   });
 
   it('delete sends DELETE /lead-activity/:id with the lead id in the query and resolves to undefined', async () => {

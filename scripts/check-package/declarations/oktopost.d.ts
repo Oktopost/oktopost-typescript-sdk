@@ -1039,7 +1039,7 @@ interface CreateFolderParams {
   folderId?: string | undefined;
 }
 interface CreateIntegrationParams {
-  type: IntegrationType;
+  type: 'cd' | 'ga' | 'facebook' | 'linkedinAds';
   cnameId: string;
   settings?: IntegrationSettings | undefined;
 }
@@ -1511,7 +1511,8 @@ type IntegrationType =
   | 'facebook'
   | 'linkedinAds'
   | 'salesforce'
-  | 'marketo';
+  | 'marketo'
+  | 'proofpoint';
 declare class IntegrationsResource extends BaseResource {
   list(params?: IntegrationListParams, options?: CallOptions): Promise<Page<IntegrationListItem>>;
   listAll(
