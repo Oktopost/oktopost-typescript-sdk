@@ -1,30 +1,38 @@
 import { describe, it, expect } from 'vitest';
-import { FollowersResource } from '../../../../src/resources/analytics/followers.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('FollowersResource', () => {
-  it('get calls GET /followers/{credentialId} and returns Data', async () => {
-    const http = createMockHttpClient();
-    const followers = new FollowersResource(http);
-    const mockData = [
-      { Followers: 1000, FollowersAdded: 10, HistoryDate: '2024-01-01 00:00:00' },
-      { Followers: 1010, FollowersAdded: 10, HistoryDate: '2024-01-02 00:00:00' },
-    ];
-    (http.get as any).mockResolvedValue({ Result: true, Data: mockData });
+const API = 'https://api.oktopost.com/v2/followers';
 
-    const result = await followers.get('cred1');
+const history = [
+  { Followers: 1000, FollowersAdded: 10, HistoryDate: '2026-11-01 00:00:00' },
+  { Followers: 1012, FollowersAdded: 12, HistoryDate: '2026-11-02 00:00:00' },
+];
 
-    expect(http.get).toHaveBeenCalledWith('/followers/cred1', undefined);
-    expect(result).toEqual(mockData);
+describe('analytics.followers at the fetch boundary', () => {
+  it('get sends the date range it is given and resolves to the Data', async () => {
+    const api = createFakeApi([{ Result: true, Data: history }]);
+
+    const result = await api.client.analytics.followers.get('003000000000001', {
+      fromDate: '2026-11-01',
+      toDate: '2026-11-30',
+    });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}/003000000000001?fromDate=2026-11-01&toDate=2026-11-30`,
+        body: undefined,
+      },
+    ]);
+    expect(result).toStrictEqual(history);
   });
 
-  it('get passes date range params', async () => {
-    const http = createMockHttpClient();
-    const followers = new FollowersResource(http);
-    (http.get as any).mockResolvedValue({ Result: true, Data: [] });
+  it('get sends no query without a date range, and resolves to an empty Data', async () => {
+    const api = createFakeApi([{ Result: true, Data: [] }]);
 
-    await followers.get('cred1', { fromDate: '2024-01-01', toDate: '2024-01-31' });
+    const result = await api.client.analytics.followers.get('003000000000002');
 
-    expect(http.get).toHaveBeenCalledWith('/followers/cred1', { fromDate: '2024-01-01', toDate: '2024-01-31' });
+    expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual([`GET ${API}/003000000000002`]);
+    expect(result).toStrictEqual([]);
   });
 });

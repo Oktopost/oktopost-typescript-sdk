@@ -1,29 +1,39 @@
 import { BaseResource } from '../base-resource.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
-import type { Cname, CreateCnameParams, UpdateCnameParams } from '../../types/account.js';
+import type { CallOptions } from '../../http/base-client.js';
+import { path } from '../../http/path.js';
+import type { Page } from '../../types/common.js';
+import type {
+  Cname,
+  CnameListParams,
+  CreateCnameParams,
+  UpdateCnameParams,
+} from '../../types/account.js';
 
 export class CnamesResource extends BaseResource {
-  async list(): Promise<PaginatedApiResponse<Cname>> {
-    return this.httpClient.get<PaginatedApiResponse<Cname>>('/cname');
+  /** Pages hold 10 CNAMEs unless `_count` says otherwise. They come in no set order. */
+  async list(params?: CnameListParams, options?: CallOptions): Promise<Page<Cname>> {
+    return this.page<Page<Cname>>('GET', path`/cname`, { query: params }, options);
   }
 
-  async create(params: CreateCnameParams): Promise<Cname> {
-    const response = await this.httpClient.post<SingleApiResponse<'Cname', Cname>>(
-      '/cname',
-      params,
+  async *listAll(options?: CallOptions): AsyncGenerator<Cname, void, undefined> {
+    yield* this.autoPaginate<Cname>(path`/cname`, undefined, options);
+  }
+
+  async create(params: CreateCnameParams, options?: CallOptions): Promise<Cname> {
+    return this.field<{ Cname: Cname }>('POST', path`/cname`, 'Cname', { body: params }, options);
+  }
+
+  async update(id: string, params: UpdateCnameParams, options?: CallOptions): Promise<Cname> {
+    return this.field<{ Cname: Cname }>(
+      'POST',
+      path`/cname/${id}`,
+      'Cname',
+      { body: params },
+      options,
     );
-    return response.Cname;
   }
 
-  async update(id: string, params: UpdateCnameParams): Promise<Cname> {
-    const response = await this.httpClient.post<SingleApiResponse<'Cname', Cname>>(
-      `/cname/${id}`,
-      params,
-    );
-    return response.Cname;
-  }
-
-  async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/cname/${id}`);
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/cname/${id}`, undefined, options);
   }
 }

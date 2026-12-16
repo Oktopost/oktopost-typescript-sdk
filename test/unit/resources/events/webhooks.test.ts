@@ -1,107 +1,148 @@
-import { describe, it, expect } from 'vitest';
-import { WebhookConfigsResource } from '../../../../src/resources/events/webhooks.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { describe, it, expect, expectTypeOf } from 'vitest';
+import { webhookRow } from '../../../fixtures/events/rows.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('WebhookConfigsResource', () => {
-  it('get calls GET /webhook/{id}', async () => {
-    const http = createMockHttpClient();
-    const webhooks = new WebhookConfigsResource(http);
-    const mockWebhook = { Id: 'wh1', Name: 'My Webhook' };
-    (http.get as any).mockResolvedValue({ Result: true, Webhook: mockWebhook });
+const API = 'https://api.oktopost.com/v2';
+const ID = '0WA000000000001';
 
-    const result = await webhooks.get('wh1');
+const SUCCESS = { Result: true };
 
-    expect(http.get).toHaveBeenCalledWith('/webhook/wh1');
-    expect(result).toEqual(mockWebhook);
+// IsEnabled is a boolean here, and Name is HTML-escaped.
+const webhook = {
+  Id: ID,
+  Created: '2026-12-01 10:00:00',
+  Modified: '2026-12-01 10:00:00',
+  AccountId: '001000000000001',
+  CreatedBy: '00A000000000001',
+  Name: 'R&amp;D',
+  Description: '',
+  Event: 'postCreated',
+  Url: 'https://example.com/hook',
+  UrlHash: 'bd3e42731ab5f9a285c8aa64442b8f9a',
+  Secret: 'YWM3ZjZmOGRhMDBiMjUyOGEwNzhmNWZiODc5MjIxOTIxZmIxMTc0NmIyYzc0Yj',
+  IsEnabled: true,
+  Deleted: '3999-12-31 23:59:59',
+};
+
+// The answer to a lookup by url: IsEnabled is 0 or 1, and LastExecutionDate is '-'.
+const listItem = {
+  Id: ID,
+  Name: 'R&amp;D',
+  Description: '',
+  Event: 'postCreated',
+  Url: 'https://example.com/hook',
+  LastExecutionDate: '-',
+  IsEnabled: 1,
+  Secret: 'YWM3ZjZmOGRhMDBiMjUyOGEwNzhmNWZiODc5MjIxOTIxZmIxMTc0NmIyYzc0Yj',
+  Created: '2026-12-01 10:00:00',
+  Modified: '2026-12-01 10:00:00',
+};
+
+function page(items: object[], total: number) {
+  return { Result: true, Items: items, Total: total };
+}
+
+describe('events.webhooks at the fetch boundary', () => {
+  it('get returns the webhook with IsEnabled as a boolean', async () => {
+    const api = createFakeApi([{ Result: true, Webhook: webhook }]);
+
+    const result = await api.client.events.webhooks.get(ID);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/webhook/${ID}`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(webhook);
+    expectTypeOf(result.IsEnabled).toEqualTypeOf<boolean>();
+    expectTypeOf(result.Secret).toEqualTypeOf<string>();
   });
 
-  it('list calls GET /webhook with params', async () => {
-    const http = createMockHttpClient();
-    const webhooks = new WebhookConfigsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'wh1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it.each([
+    ['no filter', undefined, '/webhook'],
+    [
+      'an event, a name, an order and a page',
+      {
+        event: 'postCreated',
+        name: 'CRM',
+        _order: 'isEnabled,0|name,1' as const,
+        _page: 1,
+        _count: 20 as const,
+      },
+      '/webhook?event=postCreated&name=CRM&_order=isEnabled%2C0%7Cname%2C1&_page=1&_count=20',
+    ],
+  ])('list with %s sends its query and resolves to the page', async (_, params, path) => {
+    const api = createFakeApi([page([webhookRow(1)], 21)]);
 
-    const result = await webhooks.list({ event: 'postCreated' });
+    const result = await api.client.events.webhooks.list(params);
 
-    expect(http.get).toHaveBeenCalledWith('/webhook', { event: 'postCreated' });
-    expect(result).toEqual(mockResponse);
+    expect(api.requests).toMatchObject([{ method: 'GET', url: `${API}${path}`, body: undefined }]);
+    expect(result).toStrictEqual({ Items: [webhookRow(1)], Total: 21 });
   });
 
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const webhooks = new WebhookConfigsResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: 'wh1' }, { Id: 'wh2' }],
-      Total: 2,
+  it('list looks a webhook up by url and event, and returns list items', async () => {
+    const api = createFakeApi([page([listItem], 1)]);
+
+    const result = await api.client.events.webhooks.list({
+      url: 'https://example.com/hook?a=1&b=2',
+      event: 'postCreated',
     });
 
-    const items = [];
-    for await (const item of webhooks.listAll()) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(2);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}/webhook?url=https%3A%2F%2Fexample.com%2Fhook%3Fa%3D1%26b%3D2&event=postCreated`,
+      },
+    ]);
+    expect(result.Items).toStrictEqual([listItem]);
+    expectTypeOf(result.Items[0]!.IsEnabled).toEqualTypeOf<0 | 1>();
+    expectTypeOf(result.Items[0]!.LastExecutionDate).toEqualTypeOf<string>();
   });
 
-  it('create calls POST /webhook and returns Webhook', async () => {
-    const http = createMockHttpClient();
-    const webhooks = new WebhookConfigsResource(http);
-    const mockWebhook = { Id: 'wh1', Name: 'New', Secret: 'abc' };
-    (http.post as any).mockResolvedValue({ Result: true, Webhook: mockWebhook });
+  it('create posts every field it is given, isHidden included, and resolves to the webhook', async () => {
+    // The answer has no IsHidden.
+    const created = { ...webhook, Description: 'Posts to the CRM' };
+    const api = createFakeApi([{ Result: true, Webhook: created }]);
 
-    const params = { event: 'postCreated', name: 'New', url: 'https://example.com/hook' };
-    const result = await webhooks.create(params);
+    const result = await api.client.events.webhooks.create({
+      event: 'postCreated',
+      name: 'R&D',
+      url: 'https://example.com/hook',
+      description: 'Posts to the CRM',
+      isEnabled: 1,
+      isHidden: 1,
+    });
 
-    expect(http.post).toHaveBeenCalledWith('/webhook', params);
-    expect(result).toEqual(mockWebhook);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/webhook`,
+        body:
+          'event=postCreated&name=R%26D&url=https%3A%2F%2Fexample.com%2Fhook' +
+          '&description=Posts+to+the+CRM&isEnabled=1&isHidden=1',
+      },
+    ]);
+    expect(result).toStrictEqual(created);
   });
 
-  it('create passes isHidden parameter', async () => {
-    const http = createMockHttpClient();
-    const webhooks = new WebhookConfigsResource(http);
-    const mockWebhook = { Id: 'wh1', Name: 'Hidden', IsHidden: 1 };
-    (http.post as any).mockResolvedValue({ Result: true, Webhook: mockWebhook });
+  it('update posts to /webhook/:id and resolves to the webhook', async () => {
+    const updated = { ...webhook, Name: 'CRM sync', IsEnabled: false };
+    const api = createFakeApi([{ Result: true, Webhook: updated }]);
 
-    const params = { event: 'postCreated', name: 'Hidden', url: 'https://example.com/hook', isHidden: 1 as const };
-    const result = await webhooks.create(params);
+    const result = await api.client.events.webhooks.update(ID, { name: 'CRM sync', isEnabled: 0 });
 
-    expect(http.post).toHaveBeenCalledWith('/webhook', params);
-    expect(result).toEqual(mockWebhook);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/webhook/${ID}`, body: 'name=CRM+sync&isEnabled=0' },
+    ]);
+    expect(result).toStrictEqual(updated);
   });
 
-  it('update calls POST /webhook/{id} and returns Webhook', async () => {
-    const http = createMockHttpClient();
-    const webhooks = new WebhookConfigsResource(http);
-    const mockWebhook = { Id: 'wh1', Name: 'Updated' };
-    (http.post as any).mockResolvedValue({ Result: true, Webhook: mockWebhook });
+  it('delete sends DELETE /webhook/:id and resolves to undefined', async () => {
+    const api = createFakeApi([SUCCESS]);
 
-    const result = await webhooks.update('wh1', { name: 'Updated' });
+    const result = await api.client.events.webhooks.delete(ID);
 
-    expect(http.post).toHaveBeenCalledWith('/webhook/wh1', { name: 'Updated' });
-    expect(result).toEqual(mockWebhook);
-  });
-
-  it('update passes isHidden parameter', async () => {
-    const http = createMockHttpClient();
-    const webhooks = new WebhookConfigsResource(http);
-    const mockWebhook = { Id: 'wh1', Name: 'Updated', IsHidden: 1 };
-    (http.post as any).mockResolvedValue({ Result: true, Webhook: mockWebhook });
-
-    const result = await webhooks.update('wh1', { isHidden: 1 });
-
-    expect(http.post).toHaveBeenCalledWith('/webhook/wh1', { isHidden: 1 });
-    expect(result).toEqual(mockWebhook);
-  });
-
-  it('delete calls DELETE /webhook/{id}', async () => {
-    const http = createMockHttpClient();
-    const webhooks = new WebhookConfigsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await webhooks.delete('wh1');
-
-    expect(http.delete).toHaveBeenCalledWith('/webhook/wh1');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      { method: 'DELETE', url: `${API}/webhook/${ID}`, body: undefined },
+    ]);
+    expect(result).toBeUndefined();
   });
 });

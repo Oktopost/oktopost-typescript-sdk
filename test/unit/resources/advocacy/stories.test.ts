@@ -1,95 +1,203 @@
-import { describe, it, expect } from 'vitest';
-import { StoriesResource } from '../../../../src/resources/advocacy/stories.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { describe, it, expect, expectTypeOf } from 'vitest';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+import { BOARD, story, storyRow } from '../../../fixtures/advocacy/rows.js';
 
-describe('StoriesResource', () => {
-  it('get calls GET /story/{id} and returns Item', async () => {
-    const http = createMockHttpClient();
-    const stories = new StoriesResource(http);
-    const mockStory = { ID: 's1', Title: 'Test Story' };
-    (http.get as any).mockResolvedValue({ Result: true, Item: mockStory });
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await stories.get('s1');
+describe('advocacy.stories', () => {
+  it('get reads the story and resolves to the Item', async () => {
+    const api = createFakeApi([{ Result: true, Item: story }]);
 
-    expect(http.get).toHaveBeenCalledWith('/story/s1');
-    expect(result).toEqual(mockStory);
+    const result = await api.client.advocacy.stories.get(story.ID);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/story/${story.ID}`, body: undefined },
+    ]);
+    expect(result).toEqual({ ...story, Postlog: null });
   });
 
-  it('list calls GET /story with params', async () => {
-    const http = createMockHttpClient();
-    const stories = new StoriesResource(http);
-    const mockResponse = { Result: true, Items: [{ ID: 's1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it('get gives empty maps for a story without messages, media or topics', async () => {
+    // The API sends an empty map as a list.
+    const bare = { ...story, Messages: [], Media: [], Topics: [], Tags: [] };
+    const api = createFakeApi([{ Result: true, Item: bare }]);
 
-    const result = await stories.list({ boardId: 'b1' });
+    const result = await api.client.advocacy.stories.get(story.ID);
 
-    expect(http.get).toHaveBeenCalledWith('/story', { boardId: 'b1' });
-    expect(result).toEqual(mockResponse);
+    expect(result).toEqual({ ...bare, Messages: {}, Media: {}, Topics: {}, Postlog: null });
   });
 
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const stories = new StoriesResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ ID: 's1' }, { ID: 's2' }],
-      Total: 2,
+  it('list sends the docs example filters and keeps Count and Offset', async () => {
+    const rows = [storyRow(1)];
+    const api = createFakeApi([{ Result: true, Count: 1, Offset: 0, Total: 1, Items: rows }]);
+
+    const page = await api.client.advocacy.stories.list({
+      boardId: BOARD,
+      q: 'spring',
+      status: 'published',
+      _count: 20,
+      _order: 'publishDate,0',
     });
 
-    const items = [];
-    for await (const item of stories.listAll()) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(2);
+    expect(api.requests).toMatchObject([{ method: 'GET', body: undefined }]);
+    const url = new URL(api.requests[0].url);
+    expect(`${url.origin}${url.pathname}`).toBe(`${API}/story`);
+    expect([...url.searchParams]).toEqual([
+      ['boardId', BOARD],
+      ['q', 'spring'],
+      ['status', 'published'],
+      ['_count', '20'],
+      ['_order', 'publishDate,0'],
+    ]);
+    expect(page).toEqual({ Count: 1, Offset: 0, Total: 1, Items: rows });
+    expectTypeOf(page.Count).toEqualTypeOf<number>();
+    expectTypeOf(page.Offset).toEqualTypeOf<number>();
   });
 
-  it('create calls POST /story and returns Item', async () => {
-    const http = createMockHttpClient();
-    const stories = new StoriesResource(http);
-    const mockStory = { ID: 's1', Title: 'New Story' };
-    (http.post as any).mockResolvedValue({ Result: true, Item: mockStory });
+  it('list sends the approval, author, topic, tag, featured and repost filters', async () => {
+    const api = createFakeApi([{ Result: true, Count: 0, Offset: 0, Total: 0, Items: [] }]);
 
-    const params = { title: 'New Story', description: 'Desc', campaignId: 'c1' };
-    const result = await stories.create(params);
+    const page = await api.client.advocacy.stories.list({
+      approveStatus: 'pending',
+      createdBy: ['00A000000000001', '00A000000000002'],
+      topicIds: 'TPC000000000001,TPC000000000002',
+      tagIds: '0AF000000000001',
+      isFeatured: false,
+      isRepost: true,
+    });
 
-    expect(http.post).toHaveBeenCalledWith('/story', params);
-    expect(result).toEqual(mockStory);
+    expect(api.requests).toMatchObject([{ method: 'GET', body: undefined }]);
+    const url = new URL(api.requests[0].url);
+    expect(`${url.origin}${url.pathname}`).toBe(`${API}/story`);
+    expect([...url.searchParams]).toEqual([
+      ['approveStatus', 'pending'],
+      ['createdBy[]', '00A000000000001'],
+      ['createdBy[]', '00A000000000002'],
+      ['topicIds', 'TPC000000000001,TPC000000000002'],
+      ['tagIds', '0AF000000000001'],
+      ['isFeatured', '0'],
+      ['isRepost', '1'],
+    ]);
+    expect(page).toEqual({ Count: 0, Offset: 0, Total: 0, Items: [] });
   });
 
-  it('create forwards postlogId and generateMessages for repost stories', async () => {
-    const http = createMockHttpClient();
-    const stories = new StoriesResource(http);
-    const mockStory = { ID: 's1', Title: null, PostlogId: '007x', Type: 'post-attachment' };
-    (http.post as any).mockResolvedValue({ Result: true, Item: mockStory });
+  it('create sends tag names as a list, as the docs example writes them', async () => {
+    const api = createFakeApi([{ Result: true, Item: story }]);
 
-    const params = { boardId: 'b1', postlogId: '007x', generateMessages: true };
-    const result = await stories.create(params);
+    const created = await api.client.advocacy.stories.create({
+      boardId: BOARD,
+      title: 'Product launch',
+      description: 'Share the Q4 launch.',
+      campaignId: '002000000000001',
+      tags: ['Product Launch', 'Q4 Report'],
+    });
 
-    expect(http.post).toHaveBeenCalledWith('/story', params);
-    expect(result).toEqual(mockStory);
+    expect(api.requests).toMatchObject([{ method: 'POST', url: `${API}/story` }]);
+    expect([...new URLSearchParams(api.requests[0].body)]).toEqual([
+      ['boardId', BOARD],
+      ['title', 'Product launch'],
+      ['description', 'Share the Q4 launch.'],
+      ['campaignId', '002000000000001'],
+      ['tags[]', 'Product Launch'],
+      ['tags[]', 'Q4 Report'],
+    ]);
+    expect(created).toEqual({ ...story, Postlog: null });
   });
 
-  it('update calls POST /story/{id} and returns Item', async () => {
-    const http = createMockHttpClient();
-    const stories = new StoriesResource(http);
-    const mockStory = { ID: 's1', Title: 'Updated' };
-    (http.post as any).mockResolvedValue({ Result: true, Item: mockStory });
+  it('create sends postlogId and generateMessages for a repost story and resolves to it', async () => {
+    // Without title, campaignId and description a repost has no title, the default advocacy
+    // campaign and the text of the post.
+    const repost = {
+      ...story,
+      ID: '0AS000000000002',
+      CampaignId: '002000000000009',
+      Title: null,
+      Description: 'We just shipped the Q4 report.',
+      Type: 'post-attachment',
+      PostlogId: '007000000000001',
+      Messages: [],
+      Media: [],
+      Topics: [],
+      Tags: [],
+      Postlog: {
+        Id: '007000000000001',
+        Created: '2026-11-30 10:00:00',
+        Modified: '2026-11-30 10:05:00',
+        Status: 'success',
+        AccountId: '001000000000001',
+        CampaignId: '002000000000001',
+        PostId: '004000000000001',
+        MessageId: '005000000000001',
+        CredentialId: '003000000000001',
+        Network: 'LinkedIn',
+        GroupId: '',
+        GroupName: '',
+        RemoteId: 'urn:li:share:7000000000000000001',
+        Error: '',
+        ErrorCode: '',
+        Note: '',
+        LinkId: '',
+        Clicks: 0,
+        Converts: 0,
+        Comments: 0,
+        NewComments: 0,
+        Likes: 3,
+        NextDataUpdate: '2026-12-01 10:00:00',
+        LastCommentFound: '',
+        RemoteUrl: 'https://www.linkedin.com/feed/update/urn:li:share:7000000000000000001',
+        UpdateKey: '',
+        SDBId: null,
+        PublishedDate: '2026-11-30 10:00:00',
+        PrivacyStatus: null,
+      },
+    };
+    const api = createFakeApi([{ Result: true, Item: repost }]);
 
-    const result = await stories.update('s1', { title: 'Updated' });
+    const created = await api.client.advocacy.stories.create({
+      boardId: BOARD,
+      postlogId: '007000000000001',
+      generateMessages: true,
+    });
 
-    expect(http.post).toHaveBeenCalledWith('/story/s1', { title: 'Updated' });
-    expect(result).toEqual(mockStory);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/story`,
+        body: `boardId=${BOARD}&postlogId=007000000000001&generateMessages=1`,
+      },
+    ]);
+    expect(created).toEqual({ ...repost, Messages: {}, Media: {}, Topics: {} });
   });
 
-  it('delete calls DELETE /story/{id}', async () => {
-    const http = createMockHttpClient();
-    const stories = new StoriesResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
+  it('update replaces the tags by name', async () => {
+    const updated = {
+      ...story,
+      ModifiedBy: '00A000000000001',
+      Tags: [{ Id: '0AF000000000003', Tag: 'Launch' }],
+    };
+    const api = createFakeApi([{ Result: true, Item: updated }]);
 
-    const result = await stories.delete('s1');
+    const result = await api.client.advocacy.stories.update(story.ID, { tags: ['Launch'] });
 
-    expect(http.delete).toHaveBeenCalledWith('/story/s1');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/story/${story.ID}`, body: 'tags%5B%5D=Launch' },
+    ]);
+    expect(result).toEqual({ ...updated, Postlog: null });
+  });
+
+  it('sends an empty tags to create a story without tags and to remove the tags of one', async () => {
+    // The API clears the tags for an empty parameter and keeps them when there is none.
+    const answer = { Result: true, Item: { ...story, Tags: [] } };
+    const api = createFakeApi([answer, answer, answer]);
+    const { stories } = api.client.advocacy;
+
+    await stories.create({ boardId: BOARD, postlogId: '007000000000001', tags: [] });
+    await stories.update(story.ID, { tags: [] });
+    await stories.update(story.ID, { title: 'Launch', tags: undefined });
+
+    expect(api.requests.map(({ body }) => body)).toEqual([
+      `boardId=${BOARD}&postlogId=007000000000001&tags=`,
+      'tags=',
+      'title=Launch',
+    ]);
   });
 });

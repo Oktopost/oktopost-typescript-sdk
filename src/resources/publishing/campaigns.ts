@@ -1,8 +1,11 @@
 import { BaseResource } from '../base-resource.js';
-import type { BaseApiResponse, PaginatedApiResponse, SingleApiResponse } from '../../types/common.js';
+import type { CallOptions } from '../../http/base-client.js';
+import { path } from '../../http/path.js';
+import type { Page } from '../../types/common.js';
 import type {
   Campaign,
   CampaignListItem,
+  CreatedCampaign,
   CampaignListParams,
   CampaignGetParams,
   CreateCampaignParams,
@@ -10,47 +13,49 @@ import type {
 } from '../../types/publishing.js';
 
 export class CampaignsResource extends BaseResource {
-  async get(id: string, params?: CampaignGetParams): Promise<Campaign> {
-    const response = await this.httpClient.get<SingleApiResponse<'Campaign', Campaign>>(
-      `/campaign/${id}`,
-      params,
+  async get(id: string, params?: CampaignGetParams, options?: CallOptions): Promise<Campaign> {
+    return this.field<{ Campaign: Campaign }>(
+      'GET',
+      path`/campaign/${id}`,
+      'Campaign',
+      { query: params },
+      options,
     );
-    return response.Campaign;
   }
 
-  async list(params?: CampaignListParams): Promise<PaginatedApiResponse<CampaignListItem>> {
-    return this.httpClient.get<PaginatedApiResponse<CampaignListItem>>(
-      '/campaign',
-      params,
-    );
+  async list(params?: CampaignListParams, options?: CallOptions): Promise<Page<CampaignListItem>> {
+    return this.page<Page<CampaignListItem>>('GET', path`/campaign`, { query: params }, options);
   }
 
   async *listAll(
     params?: Omit<CampaignListParams, '_page' | '_count'>,
+    options?: CallOptions,
   ): AsyncGenerator<CampaignListItem, void, undefined> {
-    yield* this.autoPaginate<CampaignListItem>(
-      '/campaign',
-      params,
+    yield* this.autoPaginate<CampaignListItem>(path`/campaign`, params, options);
+  }
+
+  async create(params: CreateCampaignParams, options?: CallOptions): Promise<CreatedCampaign> {
+    return this.field<{ Campaign: CreatedCampaign }>(
+      'POST',
+      path`/campaign`,
+      'Campaign',
+      { body: params },
+      options,
     );
   }
 
-  async create(params: CreateCampaignParams): Promise<Campaign> {
-    const response = await this.httpClient.post<SingleApiResponse<'Campaign', Campaign>>(
-      '/campaign',
-      params,
+  async update(id: string, params: UpdateCampaignParams, options?: CallOptions): Promise<Campaign> {
+    return this.field<{ Campaign: Campaign }>(
+      'POST',
+      path`/campaign/${id}`,
+      'Campaign',
+      { body: params },
+      options,
     );
-    return response.Campaign;
   }
 
-  async update(id: string, params: UpdateCampaignParams): Promise<Campaign> {
-    const response = await this.httpClient.post<SingleApiResponse<'Campaign', Campaign>>(
-      `/campaign/${id}`,
-      params,
-    );
-    return response.Campaign;
-  }
-
-  async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/campaign/${id}`);
+  /** Also deletes the campaign's posts that were not sent, drafts included. */
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/campaign/${id}`, undefined, options);
   }
 }

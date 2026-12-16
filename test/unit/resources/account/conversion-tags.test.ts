@@ -1,21 +1,25 @@
 import { describe, it, expect } from 'vitest';
-import { ConversionTagsResource } from '../../../../src/resources/account/conversion-tags.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('ConversionTagsResource', () => {
-  it('list calls GET /conversion-tag', async () => {
-    const http = createMockHttpClient();
-    const tags = new ConversionTagsResource(http);
-    const mockResponse = {
-      Result: true,
-      Items: [{ Id: 'ct1', Tag: 'signup', Value: '10.00', Status: 'active', Conversions: 5 }],
-      Total: 1,
-    };
-    (http.get as any).mockResolvedValue(mockResponse);
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await tags.list();
+const tag = {
+  Id: '029000000000001',
+  Tag: 'signup',
+  Value: '10',
+  Status: 'active',
+  Conversions: 3,
+};
 
-    expect(http.get).toHaveBeenCalledWith('/conversion-tag');
-    expect(result).toEqual(mockResponse);
+describe('account.conversionTags at the fetch boundary', () => {
+  it('list sends GET /conversion-tag and resolves to the page', async () => {
+    const api = createFakeApi([{ Result: true, Items: [tag], Total: 1 }]);
+
+    const page = await api.client.account.conversionTags.list();
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/conversion-tag`, body: undefined },
+    ]);
+    expect(page).toStrictEqual({ Items: [tag], Total: 1 });
   });
 });

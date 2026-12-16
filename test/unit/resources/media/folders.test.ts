@@ -1,70 +1,89 @@
 import { describe, it, expect } from 'vitest';
-import { FoldersResource } from '../../../../src/resources/media/folders.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('FoldersResource', () => {
-  it('list calls GET /media-folder with params', async () => {
-    const http = createMockHttpClient();
-    const folders = new FoldersResource(http);
-    const mockResponse = {
-      Result: true,
-      Items: [{ Id: '035001', Name: 'Blog Images', FolderId: null, Created: '2026-02-10 14:22:35' }],
-      Total: 1,
-    };
-    (http.get as any).mockResolvedValue(mockResponse);
+const API = 'https://api.oktopost.com/v2';
 
-    const params = { folderId: '035000', q: 'blog' };
-    const result = await folders.list(params);
+// A folder, as GET /media-folder and GET /media-folder/:id send it.
+const screenshots = {
+  Id: '035000000000002',
+  Name: 'Product screenshots',
+  FolderId: '035000000000001',
+  Created: '2026-11-15 09:30:00',
+  FilesCount: 14,
+};
 
-    expect(http.get).toHaveBeenCalledWith('/media-folder', params);
-    expect(result).toEqual(mockResponse);
+// A folder, as create and rename answer it, which has other fields.
+const stored = {
+  Id: '035000000000003',
+  AccountId: '001000000000001',
+  Name: 'Campaign assets',
+  FolderId: '035000000000001',
+  Status: 'valid',
+  Created: '2026-12-08 10:00:00',
+  Modified: '2026-12-08 10:00:00',
+  ModifiedBy: '00A000000000001',
+};
+
+describe('media.folders', () => {
+  it('list sends the parent folder, search and paging, and returns the page', async () => {
+    const logos = { ...screenshots, Id: '035000000000004', Name: 'Product logos', FilesCount: 0 };
+    const api = createFakeApi([{ Result: true, Items: [screenshots, logos], Total: 27 }]);
+
+    const page = await api.client.media.folders.list({
+      folderId: '035000000000001',
+      q: 'product',
+      _page: 1,
+      _count: 25,
+    });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}/media-folder?folderId=035000000000001&q=product&_page=1&_count=25`,
+        body: undefined,
+      },
+    ]);
+    expect(page).toEqual({ Items: [screenshots, logos], Total: 27 });
   });
 
-  it('get calls GET /media-folder/{id} and returns Folder', async () => {
-    const http = createMockHttpClient();
-    const folders = new FoldersResource(http);
-    const mockFolder = { Id: '035001', Name: 'Product Screenshots', FolderId: null, Created: '2026-01-15 09:30:00' };
-    (http.get as any).mockResolvedValue({ Result: true, Folder: mockFolder });
+  it('get reads the folder at its path', async () => {
+    const api = createFakeApi([{ Result: true, Folder: screenshots }]);
 
-    const result = await folders.get('035001');
+    const folder = await api.client.media.folders.get(screenshots.Id);
 
-    expect(http.get).toHaveBeenCalledWith('/media-folder/035001');
-    expect(result).toEqual(mockFolder);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/media-folder/035000000000002`, body: undefined },
+    ]);
+    expect(folder).toEqual(screenshots);
   });
 
-  it('create calls POST /media-folder and returns Folder', async () => {
-    const http = createMockHttpClient();
-    const folders = new FoldersResource(http);
-    const mockFolder = { Id: '035003', Name: 'Campaign Assets', FolderId: '035001', Created: '2026-04-29 12:00:00' };
-    (http.post as any).mockResolvedValue({ Result: true, Folder: mockFolder });
+  it('create posts the name and the parent folder, and returns the new folder', async () => {
+    const api = createFakeApi([{ Result: true, Folder: stored }]);
 
-    const params = { name: 'Campaign Assets', folderId: '035001' };
-    const result = await folders.create(params);
+    const folder = await api.client.media.folders.create({
+      name: 'Campaign assets',
+      folderId: '035000000000001',
+    });
 
-    expect(http.post).toHaveBeenCalledWith('/media-folder', params);
-    expect(result).toEqual(mockFolder);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/media-folder`,
+        body: 'name=Campaign+assets&folderId=035000000000001',
+      },
+    ]);
+    expect(folder).toEqual(stored);
   });
 
-  it('rename calls POST /media-folder/{id} with name and returns Folder', async () => {
-    const http = createMockHttpClient();
-    const folders = new FoldersResource(http);
-    const mockFolder = { Id: '035001', Name: 'Product Images', FolderId: null, Created: '2026-01-15 09:30:00' };
-    (http.post as any).mockResolvedValue({ Result: true, Folder: mockFolder });
+  it('rename posts the new name to the folder', async () => {
+    const renamed = { ...stored, Name: 'Launch assets', Modified: '2026-12-08 11:00:00' };
+    const api = createFakeApi([{ Result: true, Folder: renamed }]);
 
-    const result = await folders.rename('035001', 'Product Images');
+    const folder = await api.client.media.folders.rename(stored.Id, 'Launch assets');
 
-    expect(http.post).toHaveBeenCalledWith('/media-folder/035001', { name: 'Product Images' });
-    expect(result).toEqual(mockFolder);
-  });
-
-  it('delete calls DELETE /media-folder/{id}', async () => {
-    const http = createMockHttpClient();
-    const folders = new FoldersResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await folders.delete('035003');
-
-    expect(http.delete).toHaveBeenCalledWith('/media-folder/035003');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/media-folder/035000000000003`, body: 'name=Launch+assets' },
+    ]);
+    expect(folder).toEqual(renamed);
   });
 });

@@ -1,17 +1,31 @@
-import { describe, it, expect } from 'vitest';
-import { WebhookLogResource } from '../../../../src/resources/events/webhook-log.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { describe, it, expect, expectTypeOf } from 'vitest';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('WebhookLogResource', () => {
-  it('list calls GET /webhook-log/{webhookId}', async () => {
-    const http = createMockHttpClient();
-    const log = new WebhookLogResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'wl1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+// Payload is JSON text, and Error is null when there was none.
+const entry = {
+  Id: '0WC000000000001',
+  WebhookPayloadId: '0WB000000000001',
+  WebhookRequestId: '0WD000000000001',
+  Created: '2026-12-01 10:00:00',
+  ResponseCode: 200,
+  ExecutionTime: 120,
+  Error: null,
+  Payload: '{"Id":"00400000000001A","Message":"Caf\\u00e9"}',
+};
 
-    const result = await log.list('wh1');
+describe('events.webhookLog at the fetch boundary', () => {
+  it('returns each Payload as the JSON text Oktopost sent', async () => {
+    const api = createFakeApi([{ Result: true, Items: [entry], Total: 1 }]);
 
-    expect(http.get).toHaveBeenCalledWith('/webhook-log/wh1');
-    expect(result).toEqual(mockResponse);
+    const result = await api.client.events.webhookLog.list('0WA000000000001');
+
+    expect(api.requests[0]).toMatchObject({
+      method: 'GET',
+      url: 'https://api.oktopost.com/v2/webhook-log/0WA000000000001',
+    });
+    const [item] = result.Items;
+    expectTypeOf(item!.Payload).toEqualTypeOf<string>();
+    expect(JSON.parse(item!.Payload)).toEqual({ Id: '00400000000001A', Message: 'Café' });
+    expect(item!.Error).toBeNull();
   });
 });

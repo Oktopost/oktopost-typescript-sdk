@@ -1,5 +1,7 @@
 import { BaseResource } from '../base-resource.js';
-import type { BaseApiResponse, SingleApiResponse } from '../../types/common.js';
+import type { CallOptions } from '../../http/base-client.js';
+import { path } from '../../http/path.js';
+import type { Page } from '../../types/common.js';
 import type {
   Stream,
   StreamListParams,
@@ -8,31 +10,42 @@ import type {
 } from '../../types/streams.js';
 
 export class StreamsResource extends BaseResource {
-  async list(params?: StreamListParams): Promise<Stream[]> {
-    const response = await this.httpClient.get<BaseApiResponse & { Items: Stream[] }>(
-      '/stream',
-      params,
-    );
-    return response.Items;
+  async list(params?: StreamListParams, options?: CallOptions): Promise<Page<Stream>> {
+    return this.page<Page<Stream>>('GET', path`/stream`, { query: params }, options);
   }
 
-  async create(params: CreateStreamParams): Promise<Stream> {
-    const response = await this.httpClient.post<SingleApiResponse<'Stream', Stream>>(
-      '/stream',
-      params,
-    );
-    return response.Stream;
+  async *listAll(
+    params?: Omit<StreamListParams, '_page' | '_count'>,
+    options?: CallOptions,
+  ): AsyncGenerator<Stream, void, undefined> {
+    yield* this.autoPaginate<Stream>(path`/stream`, params, options);
   }
 
-  async updatePosition(id: string, params: UpdateStreamPositionParams): Promise<Stream> {
-    const response = await this.httpClient.post<SingleApiResponse<'Stream', Stream>>(
-      `/stream/${id}`,
-      params,
+  async create(params: CreateStreamParams, options?: CallOptions): Promise<Stream> {
+    return this.field<{ Stream: Stream }>(
+      'POST',
+      path`/stream`,
+      'Stream',
+      { body: params },
+      options,
     );
-    return response.Stream;
   }
 
-  async delete(id: string): Promise<BaseApiResponse> {
-    return this.httpClient.delete<BaseApiResponse>(`/stream/${id}`);
+  async updatePosition(
+    id: string,
+    params: UpdateStreamPositionParams,
+    options?: CallOptions,
+  ): Promise<Stream> {
+    return this.field<{ Stream: Stream }>(
+      'POST',
+      path`/stream/${id}`,
+      'Stream',
+      { body: params },
+      options,
+    );
+  }
+
+  async delete(id: string, options?: CallOptions): Promise<void> {
+    await this.send('DELETE', path`/stream/${id}`, undefined, options);
   }
 }

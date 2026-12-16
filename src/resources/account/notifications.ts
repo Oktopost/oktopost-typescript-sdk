@@ -1,20 +1,30 @@
 import { BaseResource } from '../base-resource.js';
-import type { BaseApiResponse } from '../../types/common.js';
+import type { CallOptions } from '../../http/base-client.js';
+import { path } from '../../http/path.js';
 import type { NotificationSettings, UpdateNotificationParams } from '../../types/account.js';
 
+/** The email notifications of the API user, not those of other users. */
 export class NotificationsResource extends BaseResource {
-  async get(): Promise<NotificationSettings> {
-    const response = await this.httpClient.get<BaseApiResponse & { Items: NotificationSettings }>(
-      '/notification',
+  async get(options?: CallOptions): Promise<NotificationSettings> {
+    return this.field<{ Items: NotificationSettings }>(
+      'GET',
+      path`/notification`,
+      'Items',
+      undefined,
+      options,
     );
-    return response.Items;
   }
 
-  async update(params: UpdateNotificationParams): Promise<NotificationSettings> {
-    const response = await this.httpClient.post<BaseApiResponse & { Items: NotificationSettings }>(
-      '/notification',
-      params,
+  async update(
+    params: UpdateNotificationParams,
+    options?: CallOptions,
+  ): Promise<NotificationSettings> {
+    return this.field<{ Items: NotificationSettings }>(
+      'POST',
+      path`/notification`,
+      'Items',
+      { body: params },
+      options,
     );
-    return response.Items;
   }
 }

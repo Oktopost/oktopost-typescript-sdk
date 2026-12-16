@@ -1,71 +1,69 @@
 import { describe, it, expect } from 'vitest';
-import { CannedResponsesResource } from '../../../../src/resources/inbox/canned-responses.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { cannedResponse } from '../../../fixtures/inbox/rows.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('CannedResponsesResource', () => {
-  it('list calls GET /canned-response and returns the paginated response', async () => {
-    const http = createMockHttpClient();
-    const canned = new CannedResponsesResource(http);
-    const response = {
-      Result: true,
-      Items: [{ ID: 'cnr1', Name: 'Welcome Reply' }],
-      Total: 1,
+const API = 'https://api.oktopost.com/v2/canned-response';
+
+describe('inbox.cannedResponses at the fetch boundary', () => {
+  it('list sends the search, paging and order it is given and resolves to the page', async () => {
+    const api = createFakeApi([{ Result: true, Total: 3, Items: [cannedResponse(3)] }]);
+
+    const page = await api.client.inbox.cannedResponses.list({
+      q: 'Welcome',
+      _page: 2,
+      _count: 1,
+      _order: 'updated,1',
+    });
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}?q=Welcome&_page=2&_count=1&_order=updated%2C1`,
+        body: undefined,
+      },
+    ]);
+    expect(page).toStrictEqual({ Items: [cannedResponse(3)], Total: 3 });
+  });
+
+  it('get resolves to the CannedResponse, with the author of its last edit', async () => {
+    const edited = {
+      ...cannedResponse(1),
+      Modified: '2026-12-01 10:00:00',
+      EditDate: '2026-12-01 10:00:00',
+      ModifiedBy: { Id: '00A000000000002', Name: 'Jane Roe', Email: 'jane@example.com' },
     };
-    (http.get as any).mockResolvedValue(response);
+    const api = createFakeApi([{ Result: true, CannedResponse: edited }]);
 
-    const result = await canned.list({ q: 'Welcome' });
+    const result = await api.client.inbox.cannedResponses.get('cnr000000000001');
 
-    expect(http.get).toHaveBeenCalledWith('/canned-response', { q: 'Welcome' });
-    expect(result).toEqual(response);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/cnr000000000001`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(edited);
   });
 
-  it('listAll paginates through /canned-response', async () => {
-    const http = createMockHttpClient();
-    const canned = new CannedResponsesResource(http);
-    (http.get as any).mockResolvedValue({
-      Result: true,
-      Items: [{ ID: 'cnr1', Name: 'Welcome Reply' }],
-      Total: 1,
+  it('create posts the name, content and visibility and resolves to the CannedResponse', async () => {
+    const created = {
+      ...cannedResponse(2),
+      Name: 'Pricing inquiry',
+      Content: 'Thanks for your interest & questions!',
+      Visibility: 'private',
+    };
+    const api = createFakeApi([{ Result: true, CannedResponse: created }]);
+
+    const result = await api.client.inbox.cannedResponses.create({
+      name: 'Pricing inquiry',
+      content: 'Thanks for your interest & questions!',
+      visibility: 'private',
     });
 
-    const collected = [];
-    for await (const item of canned.listAll()) {
-      collected.push(item);
-    }
-
-    expect(http.get).toHaveBeenCalledWith('/canned-response', { _page: 0, _count: 100 });
-    expect(collected).toEqual([{ ID: 'cnr1', Name: 'Welcome Reply' }]);
-  });
-
-  it('get calls GET /canned-response/:id and returns CannedResponse', async () => {
-    const http = createMockHttpClient();
-    const canned = new CannedResponsesResource(http);
-    const cannedResponse = { ID: 'cnr1', Name: 'Welcome Reply', Visibility: 'shared' };
-    (http.get as any).mockResolvedValue({ Result: true, CannedResponse: cannedResponse });
-
-    const result = await canned.get('cnr1');
-
-    expect(http.get).toHaveBeenCalledWith('/canned-response/cnr1');
-    expect(result).toEqual(cannedResponse);
-  });
-
-  it('create calls POST /canned-response and returns CannedResponse', async () => {
-    const http = createMockHttpClient();
-    const canned = new CannedResponsesResource(http);
-    const cannedResponse = { ID: 'cnr3', Name: 'Pricing Inquiry', Visibility: 'shared' };
-    (http.post as any).mockResolvedValue({ Result: true, CannedResponse: cannedResponse });
-
-    const result = await canned.create({
-      name: 'Pricing Inquiry',
-      content: 'Thanks for your interest!',
-      visibility: 'shared',
-    });
-
-    expect(http.post).toHaveBeenCalledWith('/canned-response', {
-      name: 'Pricing Inquiry',
-      content: 'Thanks for your interest!',
-      visibility: 'shared',
-    });
-    expect(result).toEqual(cannedResponse);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: API,
+        body: 'name=Pricing+inquiry&content=Thanks+for+your+interest+%26+questions%21&visibility=private',
+      },
+    ]);
+    expect(result).toStrictEqual(created);
   });
 });

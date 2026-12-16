@@ -1,81 +1,61 @@
 import { describe, it, expect } from 'vitest';
-import { TagsResource } from '../../../../src/resources/publishing/tags.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+import { tag, tagRow } from '../../../fixtures/publishing/tags.js';
 
-describe('TagsResource', () => {
-  it('get calls GET /tag/{id}', async () => {
-    const http = createMockHttpClient();
-    const tags = new TagsResource(http);
-    const mockTag = { Id: 'tag1', Tag: 'marketing', Created: '2024-01-01', LastUsedDate: '2024-06-01' };
-    (http.get as any).mockResolvedValue({ Result: true, Tag: mockTag });
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await tags.get('tag1');
+describe('publishing.tags', () => {
+  it('get reads the tag at its path', async () => {
+    const api = createFakeApi([{ Result: true, Tag: tag }]);
 
-    expect(http.get).toHaveBeenCalledWith('/tag/tag1');
-    expect(result).toEqual(mockTag);
+    const result = await api.client.publishing.tags.get(tag.Id);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/tag/0AF000000000001`, body: undefined },
+    ]);
+    expect(result).toEqual(tag);
   });
 
-  it('list calls GET /tag with params', async () => {
-    const http = createMockHttpClient();
-    const tags = new TagsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'tag1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it('list sends its paging and order, and returns the page', async () => {
+    const second = { ...tagRow, Id: '0AF000000000002', Tag: 'Webinar' };
+    const api = createFakeApi([{ Result: true, Items: [tagRow, second], Total: 502 }]);
 
-    const result = await tags.list({ _order: 'tag' });
-
-    expect(http.get).toHaveBeenCalledWith('/tag', { _order: 'tag' });
-    expect(result).toEqual(mockResponse);
-  });
-
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const tags = new TagsResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: '1' }],
-      Total: 1,
+    const page = await api.client.publishing.tags.list({
+      _order: 'lastUsed,0|tag,1',
+      _page: 2,
+      _count: 250,
     });
 
-    const items = [];
-    for await (const item of tags.listAll()) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(1);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}/tag?_order=lastUsed%2C0%7Ctag%2C1&_page=2&_count=250`,
+        body: undefined,
+      },
+    ]);
+    expect(page).toEqual({ Items: [tagRow, second], Total: 502 });
   });
 
-  it('create calls POST /tag', async () => {
-    const http = createMockHttpClient();
-    const tags = new TagsResource(http);
-    const mockTag = { Id: 'tag2', Tag: 'sales' };
-    (http.post as any).mockResolvedValue({ Result: true, Tag: mockTag });
+  it('create posts the tag name, and returns the saved tag', async () => {
+    const api = createFakeApi([{ Result: true, Tag: tag }]);
 
-    const result = await tags.create({ tag: 'sales' });
+    const result = await api.client.publishing.tags.create({ tag: 'Product launch' });
 
-    expect(http.post).toHaveBeenCalledWith('/tag', { tag: 'sales' });
-    expect(result).toEqual(mockTag);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/tag`, body: 'tag=Product+launch' },
+    ]);
+    expect(result).toEqual(tag);
   });
 
-  it('update calls POST /tag/{id}', async () => {
-    const http = createMockHttpClient();
-    const tags = new TagsResource(http);
-    const mockTag = { Id: 'tag1', Tag: 'mktg' };
-    (http.post as any).mockResolvedValue({ Result: true, Tag: mockTag });
+  it('update posts the new name to the tag', async () => {
+    const renamed = { ...tag, Tag: 'Launch', Modified: '2026-12-08 10:00:00' };
+    const api = createFakeApi([{ Result: true, Tag: renamed }]);
 
-    const result = await tags.update('tag1', { tag: 'mktg' });
+    const result = await api.client.publishing.tags.update(tag.Id, { tag: 'Launch' });
 
-    expect(http.post).toHaveBeenCalledWith('/tag/tag1', { tag: 'mktg' });
-    expect(result).toEqual(mockTag);
-  });
-
-  it('delete calls DELETE /tag/{id}', async () => {
-    const http = createMockHttpClient();
-    const tags = new TagsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await tags.delete('tag1');
-
-    expect(http.delete).toHaveBeenCalledWith('/tag/tag1');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/tag/0AF000000000001`, body: 'tag=Launch' },
+    ]);
+    expect(result).toEqual(renamed);
   });
 });

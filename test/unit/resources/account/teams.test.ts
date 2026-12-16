@@ -1,81 +1,86 @@
 import { describe, it, expect } from 'vitest';
-import { TeamsResource } from '../../../../src/resources/account/teams.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+import { id } from '../../../helpers/id.js';
 
-describe('TeamsResource', () => {
-  it('get calls GET /team/{id}', async () => {
-    const http = createMockHttpClient();
-    const teams = new TeamsResource(http);
-    const mockTeam = { Id: 'team1', Name: 'Engineering' };
-    (http.get as any).mockResolvedValue({ Result: true, Team: mockTeam });
+const API = 'https://api.oktopost.com/v2';
+const ID = '025000000000001';
 
-    const result = await teams.get('team1');
+const SUCCESS = { Result: true };
 
-    expect(http.get).toHaveBeenCalledWith('/team/team1');
-    expect(result).toEqual(mockTeam);
+function team(index: number, name: string) {
+  return {
+    Id: id('025', index),
+    Created: '2026-01-05 09:00:00',
+    Modified: '2026-01-05 09:00:00',
+    Name: name,
+  };
+}
+
+describe('account.teams at the fetch boundary', () => {
+  it('get sends GET /team/:id and resolves to the Team', async () => {
+    const engineering = team(1, 'Engineering');
+    const api = createFakeApi([{ Result: true, Team: engineering }]);
+
+    const result = await api.client.account.teams.get(ID);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/team/${ID}`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(engineering);
   });
 
-  it('list calls GET /team', async () => {
-    const http = createMockHttpClient();
-    const teams = new TeamsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'team1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it('list sends GET /team and resolves to every team with their count', async () => {
+    const teams = [team(1, 'Engineering'), team(2, 'Marketing')];
+    const api = createFakeApi([{ Result: true, Items: teams, Total: 2 }]);
 
-    const result = await teams.list();
+    const page = await api.client.account.teams.list();
 
-    expect(http.get).toHaveBeenCalledWith('/team');
-    expect(result).toEqual(mockResponse);
+    expect(api.requests).toMatchObject([{ method: 'GET', url: `${API}/team`, body: undefined }]);
+    expect(page).toStrictEqual({ Items: teams, Total: 2 });
   });
 
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const teams = new TeamsResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: '1' }],
-      Total: 1,
-    });
+  it('listAll yields every team of the one response, past 100, each once', async () => {
+    const all = Array.from({ length: 150 }, (_, i) => team(i, `Team ${i}`));
+    const api = createFakeApi([{ Result: true, Items: all, Total: 150 }]);
 
-    const items = [];
-    for await (const item of teams.listAll()) {
-      items.push(item);
-    }
+    const items = await Array.fromAsync(api.client.account.teams.listAll());
 
-    expect(items).toHaveLength(1);
+    expect(items).toStrictEqual(all);
+    expect(api.requests.map((r) => `${r.method} ${r.url}`)).toEqual([`GET ${API}/team`]);
   });
 
-  it('create calls POST /team', async () => {
-    const http = createMockHttpClient();
-    const teams = new TeamsResource(http);
-    const mockTeam = { Id: 'team2', Name: 'Marketing' };
-    (http.post as any).mockResolvedValue({ Result: true, Team: mockTeam });
+  it('create posts the name and resolves to the new Team', async () => {
+    const marketing = team(2, 'Marketing');
+    const api = createFakeApi([{ Result: true, Team: marketing }]);
 
-    const result = await teams.create({ name: 'Marketing' });
+    const result = await api.client.account.teams.create({ name: 'Marketing' });
 
-    expect(http.post).toHaveBeenCalledWith('/team', { name: 'Marketing' });
-    expect(result).toEqual(mockTeam);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/team`, body: 'name=Marketing' },
+    ]);
+    expect(result).toStrictEqual(marketing);
   });
 
-  it('update calls POST /team/{id}', async () => {
-    const http = createMockHttpClient();
-    const teams = new TeamsResource(http);
-    const mockTeam = { Id: 'team1', Name: 'Eng Updated' };
-    (http.post as any).mockResolvedValue({ Result: true, Team: mockTeam });
+  it('update posts the name to /team/:id', async () => {
+    const renamed = { ...team(1, 'R&D'), Modified: '2026-12-01 10:00:00' };
+    const api = createFakeApi([{ Result: true, Team: renamed }]);
 
-    const result = await teams.update('team1', { name: 'Eng Updated' });
+    const result = await api.client.account.teams.update(ID, { name: 'R&D' });
 
-    expect(http.post).toHaveBeenCalledWith('/team/team1', { name: 'Eng Updated' });
-    expect(result).toEqual(mockTeam);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/team/${ID}`, body: 'name=R%26D' },
+    ]);
+    expect(result).toStrictEqual(renamed);
   });
 
-  it('delete calls DELETE /team/{id}', async () => {
-    const http = createMockHttpClient();
-    const teams = new TeamsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
+  it('delete sends DELETE /team/:id and resolves to undefined', async () => {
+    const api = createFakeApi([SUCCESS]);
 
-    const result = await teams.delete('team1');
+    const result = await api.client.account.teams.delete(ID);
 
-    expect(http.delete).toHaveBeenCalledWith('/team/team1');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      { method: 'DELETE', url: `${API}/team/${ID}`, body: undefined },
+    ]);
+    expect(result).toBeUndefined();
   });
 });

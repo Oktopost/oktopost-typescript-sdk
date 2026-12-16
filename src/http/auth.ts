@@ -1,5 +1,7 @@
 export function createAuthHeader(accountId: string, apiKey: string): string {
-  const credentials = `${accountId}:${apiKey}`;
-  const encoded = Buffer.from(credentials, 'utf-8').toString('base64');
-  return `Basic ${encoded}`;
+  let binary = '';
+  for (const byte of new TextEncoder().encode(`${accountId}:${apiKey}`)) {
+    binary += String.fromCharCode(byte);
+  }
+  return `Basic ${btoa(binary)}`;
 }

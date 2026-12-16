@@ -1,64 +1,59 @@
 import { describe, it, expect } from 'vitest';
-import { StreamTabsResource } from '../../../../src/resources/streams/stream-tabs.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
 
-describe('StreamTabsResource', () => {
-  it('get calls GET /stream-tab/{id}', async () => {
-    const http = createMockHttpClient();
-    const tabs = new StreamTabsResource(http);
-    const mockTab = { Id: 'st1', Name: 'My Tab' };
-    (http.get as any).mockResolvedValue({ Result: true, StreamTab: mockTab });
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await tabs.get('st1');
+const tab = {
+  Id: '018000000000001',
+  Name: 'Campaign news',
+  Status: 'active',
+  Created: '2026-12-01 09:00:00',
+};
 
-    expect(http.get).toHaveBeenCalledWith('/stream-tab/st1');
-    expect(result).toEqual(mockTab);
+describe('streams.tabs', () => {
+  it('get reads the tab and resolves to the StreamTab', async () => {
+    const api = createFakeApi([{ Result: true, StreamTab: tab }]);
+
+    const result = await api.client.streams.tabs.get(tab.Id);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/stream-tab/${tab.Id}`, body: undefined },
+    ]);
+    expect(result).toStrictEqual(tab);
   });
 
-  it('list calls GET /stream-tab', async () => {
-    const http = createMockHttpClient();
-    const tabs = new StreamTabsResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'st1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it('list sends the order and resolves to the page of tabs', async () => {
+    const tabs = [tab, { ...tab, Id: '018000000000002', Name: 'Competitors' }];
+    const api = createFakeApi([{ Result: true, Items: tabs, Total: 2 }]);
 
-    const result = await tabs.list();
+    const page = await api.client.streams.tabs.list({ _order: 'created,0' });
 
-    expect(http.get).toHaveBeenCalledWith('/stream-tab');
-    expect(result).toEqual(mockResponse);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/stream-tab?_order=created%2C0`, body: undefined },
+    ]);
+    expect(page).toStrictEqual({ Items: tabs, Total: 2 });
   });
 
-  it('create calls POST /stream-tab', async () => {
-    const http = createMockHttpClient();
-    const tabs = new StreamTabsResource(http);
-    const mockTab = { Id: 'st1', Name: 'New Tab' };
-    (http.post as any).mockResolvedValue({ Result: true, StreamTab: mockTab });
+  it('create posts the name and resolves to the StreamTab', async () => {
+    const api = createFakeApi([{ Result: true, StreamTab: tab }]);
 
-    const result = await tabs.create({ name: 'New Tab' });
+    const result = await api.client.streams.tabs.create({ name: 'Campaign news' });
 
-    expect(http.post).toHaveBeenCalledWith('/stream-tab', { name: 'New Tab' });
-    expect(result).toEqual(mockTab);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/stream-tab`, body: 'name=Campaign+news' },
+    ]);
+    expect(result).toStrictEqual(tab);
   });
 
-  it('update calls POST /stream-tab/{id}', async () => {
-    const http = createMockHttpClient();
-    const tabs = new StreamTabsResource(http);
-    const mockTab = { Id: 'st1', Name: 'Updated' };
-    (http.post as any).mockResolvedValue({ Result: true, StreamTab: mockTab });
+  it('update posts the name to the tab and resolves to the StreamTab', async () => {
+    const renamed = { ...tab, Name: 'Launches' };
+    const api = createFakeApi([{ Result: true, StreamTab: renamed }]);
 
-    const result = await tabs.update('st1', { name: 'Updated' });
+    const result = await api.client.streams.tabs.update(tab.Id, { name: 'Launches' });
 
-    expect(http.post).toHaveBeenCalledWith('/stream-tab/st1', { name: 'Updated' });
-    expect(result).toEqual(mockTab);
-  });
-
-  it('delete calls DELETE /stream-tab/{id}', async () => {
-    const http = createMockHttpClient();
-    const tabs = new StreamTabsResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
-
-    const result = await tabs.delete('st1');
-
-    expect(http.delete).toHaveBeenCalledWith('/stream-tab/st1');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/stream-tab/${tab.Id}`, body: 'name=Launches' },
+    ]);
+    expect(result).toStrictEqual(renamed);
   });
 });

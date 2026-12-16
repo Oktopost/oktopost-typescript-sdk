@@ -1,89 +1,112 @@
 import { describe, it, expect } from 'vitest';
-import { MediaResource } from '../../../../src/resources/publishing/media.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+import { mediaItem } from '../../../fixtures/media/media.js';
 
-describe('MediaResource', () => {
-  it('get calls GET /media/{id}', async () => {
-    const http = createMockHttpClient();
-    const media = new MediaResource(http);
-    const mockMedia = { Id: 'med1', Type: 'Image', Name: 'photo.jpg' };
-    (http.get as any).mockResolvedValue({ Result: true, Media: mockMedia });
+const API = 'https://api.oktopost.com/v2';
+const FOLDER = mediaItem.FolderId;
 
-    const result = await media.get('med1');
+describe('media.media', () => {
+  it('get reads the media at its path', async () => {
+    const api = createFakeApi([{ Result: true, Media: mediaItem }]);
 
-    expect(http.get).toHaveBeenCalledWith('/media/med1');
-    expect(result).toEqual(mockMedia);
+    const result = await api.client.media.media.get(mediaItem.Id);
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/media/026000000000001`, body: undefined },
+    ]);
+    expect(result).toEqual(mediaItem);
   });
 
-  it('list calls GET /media with params', async () => {
-    const http = createMockHttpClient();
-    const media = new MediaResource(http);
-    const mockResponse = { Result: true, Items: [{ Id: 'med1' }], Total: 1 };
-    (http.get as any).mockResolvedValue(mockResponse);
+  it('list sends its search, type, folder and paging, and returns the page', async () => {
+    const second = { ...mediaItem, Id: '026000000000002', Name: 'launch-banner.png' };
+    const api = createFakeApi([{ Result: true, Items: [mediaItem, second], Total: 52 }]);
 
-    const result = await media.list({ type: 'Image' });
-
-    expect(http.get).toHaveBeenCalledWith('/media', { type: 'Image' });
-    expect(result).toEqual(mockResponse);
-  });
-
-  it('list forwards folderId to filter by folder', async () => {
-    const http = createMockHttpClient();
-    const media = new MediaResource(http);
-    (http.get as any).mockResolvedValue({ Result: true, Items: [], Total: 0 });
-
-    await media.list({ folderId: '035000000000001' });
-
-    expect(http.get).toHaveBeenCalledWith('/media', { folderId: '035000000000001' });
-  });
-
-  it('list forwards an empty folderId for root-level media', async () => {
-    const http = createMockHttpClient();
-    const media = new MediaResource(http);
-    (http.get as any).mockResolvedValue({ Result: true, Items: [], Total: 0 });
-
-    await media.list({ folderId: '' });
-
-    expect(http.get).toHaveBeenCalledWith('/media', { folderId: '' });
-  });
-
-  it('listAll yields all items', async () => {
-    const http = createMockHttpClient();
-    const media = new MediaResource(http);
-    (http.get as any).mockResolvedValueOnce({
-      Result: true,
-      Items: [{ Id: '1' }],
-      Total: 1,
+    const page = await api.client.media.media.list({
+      q: 'launch',
+      type: 'Image',
+      folderId: FOLDER,
+      _page: 1,
+      _count: 50,
     });
 
-    const items = [];
-    for await (const item of media.listAll()) {
-      items.push(item);
-    }
-
-    expect(items).toHaveLength(1);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'GET',
+        url: `${API}/media?q=launch&type=Image&folderId=035000000000001&_page=1&_count=50`,
+        body: undefined,
+      },
+    ]);
+    expect(page).toEqual({ Items: [mediaItem, second], Total: 52 });
   });
 
-  it('create calls POST /media', async () => {
-    const http = createMockHttpClient();
-    const media = new MediaResource(http);
-    const mockMedia = { Id: 'med2', Type: 'ImageUrl' };
-    (http.post as any).mockResolvedValue({ Result: true, Media: mockMedia });
+  // An empty folderId is the root of the media library.
+  it.each([
+    { scope: 'one folder', folderId: FOLDER, query: 'folderId=035000000000001', row: mediaItem },
+    { scope: 'the root', folderId: '', query: 'folderId=', row: { ...mediaItem, FolderId: null } },
+  ])('list sends folderId to list $scope', async ({ folderId, query, row }) => {
+    const api = createFakeApi([{ Result: true, Items: [row], Total: 1 }]);
 
-    const result = await media.create({ resource: 'https://example.com/photo.jpg' });
+    const page = await api.client.media.media.list({ folderId });
 
-    expect(http.post).toHaveBeenCalledWith('/media', { resource: 'https://example.com/photo.jpg' });
-    expect(result).toEqual(mockMedia);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/media?${query}`, body: undefined },
+    ]);
+    expect(page).toEqual({ Items: [row], Total: 1 });
   });
 
-  it('delete calls DELETE /media/{id}', async () => {
-    const http = createMockHttpClient();
-    const media = new MediaResource(http);
-    (http.delete as any).mockResolvedValue({ Result: true });
+  it('create puts the media in a folder, as the docs example does', async () => {
+    const api = createFakeApi([{ Result: true, Media: mediaItem }]);
 
-    const result = await media.delete('med1');
+    const created = await api.client.media.media.create({
+      resource: 'https://www.oktopost.com/assets/img/oktopost-og.png',
+      folderId: FOLDER,
+    });
 
-    expect(http.delete).toHaveBeenCalledWith('/media/med1');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/media`,
+        body: 'resource=https%3A%2F%2Fwww.oktopost.com%2Fassets%2Fimg%2Foktopost-og.png&folderId=035000000000001',
+      },
+    ]);
+    expect(created).toEqual(mediaItem);
+  });
+
+  it('update moves the media with POST', async () => {
+    // The API reads no PUT body.
+    const moved = { ...mediaItem, FolderId: '035000000000002' };
+    const api = createFakeApi([{ Result: true, Media: moved }]);
+
+    const result = await api.client.media.media.update(mediaItem.Id, {
+      folderId: '035000000000002',
+    });
+
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/media/026000000000001`, body: 'folderId=035000000000002' },
+    ]);
+    expect(result).toEqual(moved);
+  });
+
+  it('update with an empty folderId moves the media to the root', async () => {
+    const api = createFakeApi([{ Result: true, Media: { ...mediaItem, FolderId: null } }]);
+
+    const moved = await api.client.media.media.update(mediaItem.Id, { folderId: '' });
+
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/media/026000000000001`, body: 'folderId=' },
+    ]);
+    expect(moved.FolderId).toBeNull();
+  });
+
+  it('update without folderId sends none, which leaves the media in its folder', async () => {
+    // An empty folderId would move it to the root.
+    const api = createFakeApi([{ Result: true, Media: mediaItem }]);
+
+    const result = await api.client.media.media.update(mediaItem.Id, {});
+
+    expect(api.requests).toMatchObject([
+      { method: 'POST', url: `${API}/media/026000000000001`, body: '' },
+    ]);
+    expect(result).toEqual(mediaItem);
   });
 });

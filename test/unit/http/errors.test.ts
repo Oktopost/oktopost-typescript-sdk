@@ -6,7 +6,7 @@ import {
   OktopostNotFoundError,
   OktopostRateLimitError,
   OktopostTimeoutError,
-  type OktopostApiErrors,
+  errorFromResponse,
 } from '../../../src/http/errors.js';
 
 describe('OktopostError', () => {
@@ -30,13 +30,19 @@ describe('OktopostError', () => {
 });
 
 describe('OktopostApiError', () => {
-  it('sets message, statusCode, and errors', () => {
-    const errors = { API: { Error: 'Something failed' } };
-    const error = new OktopostApiError('api error', 400, errors);
-    expect(error.message).toBe('api error');
-    expect(error.statusCode).toBe(400);
-    expect(error.errors).toEqual(errors);
-    expect(error.name).toBe('OktopostApiError');
+  it('sets message, statusCode, errors, codes and request id', () => {
+    const errors = { Post: { License: 'Your license does not include Publishing' } };
+    const codes = { Post: { License: 30004 } };
+    const error = new OktopostApiError('api error', 400, { errors, codes, requestId: 'r7Kq2xPa' });
+    expect(error).toMatchObject({
+      message: 'api error',
+      statusCode: 400,
+      errors,
+      codes,
+      messages: ['Your license does not include Publishing'],
+      requestId: 'r7Kq2xPa',
+      name: 'OktopostApiError',
+    });
   });
 
   it('extends OktopostError', () => {
@@ -50,46 +56,51 @@ describe('OktopostApiError', () => {
     expect(error.errors).toBeUndefined();
   });
 
-  describe('fromResponse', () => {
-    it('creates error from API response with Errors', () => {
+  describe('errorFromResponse', () => {
+    it('creates the error of the status from API response with Errors', () => {
       const data = { Errors: { API: { Error: 'Not found' } } };
-      const error = OktopostApiError.fromResponse(404, data);
+      const error = errorFromResponse({ request: 'GET /me', statusCode: 404, body: data });
+      expect(error).toBeInstanceOf(OktopostNotFoundError);
       expect(error.message).toBe('Not found');
       expect(error.statusCode).toBe(404);
       expect(error.errors).toEqual(data.Errors);
     });
 
-    it('uses default message when API error is missing', () => {
-      const error = OktopostApiError.fromResponse(500, {});
+    it('uses default message for a failure without errors', () => {
+      const error = errorFromResponse({
+        request: 'GET /me',
+        statusCode: 400,
+        body: { Result: false },
+      });
       expect(error.message).toBe('Unknown API error');
     });
 
-    it('uses default message when Errors.API is missing', () => {
-      const error = OktopostApiError.fromResponse(500, { Errors: {} });
-      expect(error.message).toBe('Unknown API error');
+    it('uses default message for an empty Errors list', () => {
+      const error = errorFromResponse({
+        request: 'GET /me',
+        statusCode: 500,
+        body: { Result: false, Errors: [] },
+      });
+      expect(error).toMatchObject({ message: 'Unknown API error', errors: undefined });
     });
 
-    it('uses the first field error when API.Error is missing', () => {
-      const error = OktopostApiError.fromResponse(400, {
-        Errors: { Name: { Required: 'Name is required' } },
+    it('creates a plan OktopostRateLimitError for a body carrying Errors.API.RateLimit', () => {
+      const error = errorFromResponse({
+        request: 'GET /me',
+        statusCode: 400,
+        body: { Result: false, Errors: { API: { RateLimit: 'Rate limit exceeded' } } },
+      });
+      expect(error).toBeInstanceOf(OktopostRateLimitError);
+      expect(error).toMatchObject({ statusCode: 400, limit: 'plan', retryAfter: undefined });
+    });
+
+    it('uses the first message the API sent', () => {
+      const error = errorFromResponse({
+        request: 'GET /me',
+        statusCode: 400,
+        body: { Errors: { Name: { Required: 'Name is required' } } },
       });
       expect(error.message).toBe('Name is required');
-    });
-
-    it('skips a field group that is not an object', () => {
-      const errors = { API: 'Rate limit', Name: { Required: 'Name is required' } };
-      const error = OktopostApiError.fromResponse(400, {
-        Errors: errors as unknown as OktopostApiErrors,
-      });
-      expect(error.message).toBe('Name is required');
-    });
-
-    it('keeps the default message for an Errors list', () => {
-      const errors = [{ Id: 'a', ErrorField: 'Email', ErrorMessage: 'Invalid email' }];
-      const error = OktopostApiError.fromResponse(400, {
-        Errors: errors as unknown as OktopostApiErrors,
-      });
-      expect(error.message).toBe('Unknown API error');
     });
   });
 });
@@ -97,7 +108,9 @@ describe('OktopostApiError', () => {
 describe('OktopostAuthError', () => {
   it('has correct defaults', () => {
     const error = new OktopostAuthError();
-    expect(error.message).toBe('Authentication failed: invalid Account ID or API Key');
+    expect(error.message).toBe(
+      'Unauthorized: the API refused the credentials or access to this resource',
+    );
     expect(error.statusCode).toBe(401);
     expect(error.name).toBe('OktopostAuthError');
   });
@@ -107,7 +120,8 @@ describe('OktopostAuthError', () => {
     expect(error.message).toBe('custom auth error');
   });
 
-  it('extends OktopostError', () => {
+  it('extends OktopostApiError', () => {
+    expect(new OktopostAuthError()).toBeInstanceOf(OktopostApiError);
     expect(new OktopostAuthError()).toBeInstanceOf(OktopostError);
   });
 });
@@ -149,14 +163,16 @@ describe('OktopostRateLimitError', () => {
     expect(error.retryAfter).toBeUndefined();
   });
 
-  describe('fromResponse', () => {
+  describe('errorFromResponse', () => {
     it.each([
       ['RateLimit', 'plan'],
       ['BurstLimit', 'burst'],
       ['UnknownLimit', 'burst'],
     ])('maps Errors.API.%s to limit %s', (code, limit) => {
-      const error = OktopostRateLimitError.fromResponse(429, {
-        Errors: { API: { [code]: 'Limit reached' } },
+      const error = errorFromResponse({
+        request: 'GET /me',
+        statusCode: 429,
+        body: { Errors: { API: { [code]: 'Limit reached' } } },
       });
       expect(error).toMatchObject({ message: 'Limit reached', limit });
     });
@@ -164,6 +180,7 @@ describe('OktopostRateLimitError', () => {
     it.each([
       ['30', 30],
       [' 7 ', 7],
+      ['0', 0],
       ['Wed, 25 Nov 2026 12:00:42 GMT', undefined],
       ['soon', undefined],
       ['1.5', undefined],
@@ -172,11 +189,23 @@ describe('OktopostRateLimitError', () => {
       ['', undefined],
       [null, undefined],
     ])('reads the Retry-After header %j as %j seconds', (header, expected) => {
-      expect(OktopostRateLimitError.fromResponse(429, undefined, header).retryAfter).toBe(expected);
+      const error = errorFromResponse({
+        request: 'GET /me',
+        statusCode: 429,
+        body: undefined,
+        retryAfter: header,
+      });
+      expect(error).toMatchObject({ retryAfter: expected });
     });
 
     it('reads the delay from the Retry-After header', () => {
-      const error = OktopostRateLimitError.fromResponse(429, undefined, '7', 'Too Many Requests');
+      const error = errorFromResponse({
+        request: 'GET /me',
+        statusCode: 429,
+        body: undefined,
+        text: 'Too Many Requests',
+        retryAfter: '7',
+      });
       expect(error).toMatchObject({ message: 'Too Many Requests', limit: 'burst', retryAfter: 7 });
     });
   });

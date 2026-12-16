@@ -8,7 +8,7 @@ const client = new Oktopost({
 
 async function main() {
   const me = await client.me();
-  console.log('Account:', me.AccountId, '- User:', me.Name);
+  console.log('Account:', me.Account.Name, '- User:', me.User.Name);
 
   const campaigns = await client.publishing.campaigns.list({ status: 'active' });
   console.log(`Found ${campaigns.Total} active campaigns`);

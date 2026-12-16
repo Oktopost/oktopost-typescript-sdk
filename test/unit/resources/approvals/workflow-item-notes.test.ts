@@ -1,28 +1,74 @@
-import { describe, it, expect } from 'vitest';
-import { WorkflowItemNotesResource } from '../../../../src/resources/approvals/workflow-item-notes.js';
-import { createMockHttpClient } from '../../../helpers/mock-http-client.js';
+import { describe, it, expect, expectTypeOf } from 'vitest';
+import type { WorkflowItemNote } from '../../../../src/types/approvals.js';
+import { createFakeApi } from '../../../helpers/fake-api.js';
+import { id } from '../../../helpers/id.js';
 
-describe('WorkflowItemNotesResource', () => {
-  it('list calls GET /workflow-item-note with id param', async () => {
-    const http = createMockHttpClient();
-    const notes = new WorkflowItemNotesResource(http);
-    const mockResponse = { Authors: {}, Notes: [{ Id: 'n1', Text: 'hello' }] };
-    (http.get as any).mockResolvedValue(mockResponse);
+const API = 'https://api.oktopost.com/v2';
 
-    const result = await notes.list('wi1');
+function note(n: number) {
+  return {
+    Id: id('0nt', n),
+    Created: '2026-12-07 09:30:00',
+    Modified: '2026-12-07 09:30:00',
+    AccountId: '001000000000001',
+    UserId: '00A000000000001',
+    Status: 'active',
+    EntityId: '004000000000001',
+    Text: 'My note',
+    AdditionalData: null,
+  };
+}
 
-    expect(http.get).toHaveBeenCalledWith('/workflow-item-note', { id: 'wi1' });
-    expect(result).toEqual(mockResponse);
+describe('approvals.workflowItemNotes.create at the fetch boundary', () => {
+  it('resolves to the note the API created', async () => {
+    const created = note(2);
+    const api = createFakeApi([{ Result: true, Notes: [created] }]);
+
+    const result = await api.client.approvals.workflowItemNotes.create(
+      '004000000000001',
+      'My note',
+    );
+
+    expect(api.requests).toMatchObject([
+      {
+        method: 'POST',
+        url: `${API}/workflow-item-note/004000000000001`,
+        body: 'note=My+note',
+      },
+    ]);
+    expect(result).toEqual(created);
+    expectTypeOf(result).toEqualTypeOf<WorkflowItemNote>();
+  });
+});
+
+describe('approvals.workflowItemNotes.list at the fetch boundary', () => {
+  it('an item without notes has no authors, as an empty map', async () => {
+    // The API sends an empty map as a list.
+    const api = createFakeApi([{ Result: true, Authors: [], Notes: [] }]);
+
+    const result = await api.client.approvals.workflowItemNotes.list('004000000000001');
+
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/workflow-item-note?id=004000000000001`, body: undefined },
+    ]);
+    expect(result).toEqual({ Authors: {}, Notes: [] });
   });
 
-  it('create calls PUT /workflow-item-note with query params', async () => {
-    const http = createMockHttpClient();
-    const notes = new WorkflowItemNotesResource(http);
-    (http.put as any).mockResolvedValue({ Result: true });
+  it('keeps the authors of an item with notes, keyed by user id', async () => {
+    const author = {
+      Id: '00A000000000001',
+      Name: 'Ann Lee',
+      Email: 'ann@example.com',
+      LastLogin: '2026-12-07 08:00:00',
+    };
+    const notes = [note(1), note(2)];
+    const api = createFakeApi([{ Result: true, Authors: { [author.Id]: author }, Notes: notes }]);
 
-    const result = await notes.create('wi1', 'My note');
+    const result = await api.client.approvals.workflowItemNotes.list('004000000000001');
 
-    expect(http.put).toHaveBeenCalledWith('/workflow-item-note?id=wi1&note=My+note');
-    expect(result.Result).toBe(true);
+    expect(api.requests).toMatchObject([
+      { method: 'GET', url: `${API}/workflow-item-note?id=004000000000001`, body: undefined },
+    ]);
+    expect(result).toEqual({ Authors: { [author.Id]: author }, Notes: notes });
   });
 });
