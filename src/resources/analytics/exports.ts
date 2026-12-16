@@ -1,7 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
-import { unwrap, unwrapList } from '../../http/unwrap.js';
+import { unwrapTotal, unwrapList } from '../../http/unwrap.js';
 import type { Page } from '../../types/common.js';
 import type { ExportDetail, ExportItem, ExportListParams } from '../../types/analytics.js';
 
@@ -24,6 +24,6 @@ export class ExportsResource extends BaseResource {
       { query: params },
       options,
     );
-    return { Items: unwrapList(response, 'Exports'), Total: unwrap(response, 'Total') };
+    return { Items: unwrapList(response, 'Exports'), Total: unwrapTotal(response) };
   }
 }

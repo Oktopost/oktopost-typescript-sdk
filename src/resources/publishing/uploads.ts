@@ -2,7 +2,7 @@ import { BaseResource } from '../base-resource.js';
 import { toMap } from '../empty-values.js';
 import { extendParams } from '../extend-params.js';
 import type { CallOptions } from '../../http/base-client.js';
-import { OktopostApiError } from '../../http/errors.js';
+import { OktopostApiError, OktopostArgumentError } from '../../http/errors.js';
 import { path } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
 import type {
@@ -20,7 +20,13 @@ type SentVideoValidation = Omit<VideoValidation, 'errors'> & {
 const STILL_PROCESSING = 'Please try again later';
 
 function isStillProcessing(error: unknown): boolean {
-  return error instanceof OktopostApiError && error.message === STILL_PROCESSING;
+  return (
+    error instanceof OktopostApiError &&
+    error.statusCode === 400 &&
+    Array.isArray(error.errors) &&
+    error.errors.length === 1 &&
+    error.errors[0] === STILL_PROCESSING
+  );
 }
 
 // The API decodes `source` once more after the query string has been decoded, which changes only
@@ -28,8 +34,11 @@ function isStillProcessing(error: unknown): boolean {
 const SECOND_DECODE_ESCAPES: Record<string, string> = { '%': '%25', '+': '%2B' };
 
 function toUploadQuery<P extends { source?: string }>(params: P | undefined): P | undefined {
-  if (params?.source === undefined) {
+  if (params?.source == null) {
     return params;
+  }
+  if (typeof params.source !== 'string') {
+    throw new OktopostArgumentError('Cannot send params.source of GET /upload: pass a string');
   }
   return extendParams(params, {
     source: params.source.replace(/[%+]/g, (char) => SECOND_DECODE_ESCAPES[char]),

@@ -168,6 +168,9 @@ export class BaseHttpClient {
     options?: CallOptions,
   ): Promise<ApiResponse<B>> {
     const { query, body } = content;
+    if (typeof path !== 'string') {
+      throw new OktopostArgumentError(`Cannot send ${method}: pass the request path as a string`);
+    }
     if (!path.startsWith('/')) {
       throw new OktopostArgumentError(
         `Cannot send ${method} ${path}: the path must start with /, since it is appended to baseUrl`,
@@ -230,6 +233,11 @@ export class BaseHttpClient {
             response = await settleBeforeAbort(fetch(url, init), controller.signal);
           } catch (error) {
             throw attemptError(attempt, error);
+          }
+          if (controller.signal.aborted) {
+            // Headers that arrived after cancellation must not change retry eligibility.
+            if (isResponse(response)) discardBody(response).catch(() => undefined);
+            throw attemptError(attempt, controller.signal.reason);
           }
           if (!isResponse(response)) {
             throw notAResponseError(request, describeValue(response));
@@ -348,6 +356,8 @@ async function readBody(
   let text: unknown;
   try {
     text = await settleBeforeAbort(response.text(), attempt.timeoutOrCallerAbort);
+    // A custom fetch can fulfill on abort, before the fallback timer rejects.
+    attempt.timeoutOrCallerAbort.throwIfAborted();
   } catch (error) {
     if (attempt.callerSignal?.aborted || !isErrorWithoutBody(origin.statusCode)) {
       throw attemptError(attempt, error, origin);
@@ -403,8 +413,21 @@ export function encodeJson(value: unknown, path: string, request: string): strin
         ? `${holderPath}[${key}]`
         : `${holderPath}.${sendableKey(key, holderPath, request)}`;
     }
-    if (!isJsonSendable(this[key])) {
-      throw unsendableError(childPath, request, this[key]);
+    // JSON.stringify calls toJSON before this replacer. Validate what will go on the wire.
+    if (child === undefined || child === null) {
+      const original: unknown = Object.getOwnPropertyDescriptor(this, key)?.value;
+      if (
+        child === undefined &&
+        (holderPath === undefined || original !== undefined || Array.isArray(this))
+      ) {
+        throw unsendableError(childPath, request, child);
+      }
+      if (child === null && original != null && isDate(original)) {
+        throw unsendableError(childPath, request, original);
+      }
+    }
+    if (!isJsonSendable(child)) {
+      throw unsendableError(childPath, request, child);
     }
     if (typeof child === 'string' && LONE_SURROGATE.test(child)) {
       throw unsendableError(childPath, request, child);
@@ -420,10 +443,12 @@ export function encodeJson(value: unknown, path: string, request: string): strin
     if (error instanceof OktopostArgumentError) {
       throw error;
     }
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new OktopostArgumentError(`Cannot send ${path} of ${request} as JSON: ${reason}`, {
-      cause: error,
-    });
+    throw new OktopostArgumentError(
+      `Cannot send ${path} of ${request} as JSON: pass a JSON-serializable value`,
+      {
+        cause: error,
+      },
+    );
   }
 }
 
@@ -497,16 +522,14 @@ export function isPlainObject(value: object): boolean {
 }
 
 /**
- * Throws an `OktopostArgumentError` naming `path` for anything but a plain object; `null` and
- * `undefined` count as not given. The message does not quote a string, which can be the JSON text of
- * settings that hold credentials.
+ * The message does not quote a string, which can be the JSON text of settings holding credentials.
  */
 export function checkPlainObject(
   value: object | null | undefined,
   path: string,
   request: string,
 ): void {
-  if (value != null && !isPlainObject(value)) {
+  if (value == null || !isPlainObject(value)) {
     const shown = typeof value === 'string' ? 'a string' : describeValue(value);
     throw new OktopostArgumentError(
       `Cannot send ${path} of ${request}, which is ${shown}: pass a plain object`,
@@ -524,11 +547,7 @@ function isJsonSendable(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) {
     return true;
   }
-  return (
-    Array.isArray(value) ||
-    isPlainObject(value) ||
-    typeof (value as { toJSON?: unknown }).toJSON === 'function'
-  );
+  return Array.isArray(value) || isPlainObject(value);
 }
 
 /** A lone surrogate is not sendable: `URLSearchParams` would send U+FFFD in its place. */
@@ -544,7 +563,7 @@ function isSendableScalar(value: unknown): boolean {
 function unsendableError(path: string, request: string, value: unknown): OktopostArgumentError {
   if (typeof value === 'string') {
     return new OktopostArgumentError(
-      `Cannot send ${path} of ${request}, which is ${describeValue(value)}, a string with a lone ` +
+      `Cannot send ${path} of ${request}, which is a string with a lone ` +
         'surrogate: pass well-formed Unicode',
     );
   }
@@ -655,7 +674,7 @@ function runResponseHook(
   try {
     info = {
       status: statusCode,
-      headers: Object.fromEntries(response.headers.entries()),
+      headers: Object.fromEntries(response.headers?.entries() ?? []),
       body: parseJson(text) ?? text,
       durationMs,
       attempt: attempt.number,

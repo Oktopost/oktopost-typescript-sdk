@@ -101,6 +101,28 @@ describe('media.uploads.validateVideo', () => {
     await expect(api.client.media.uploads.validateVideo('026000000000002')).resolves.toBeNull();
   });
 
+  it.each([401, 429, 500])('does not hide a %i with the processing message', async (status) => {
+    const api = createFakeApi(
+      [Response.json({ Result: false, Errors: ['Please try again later'] }, { status })],
+      { maxRetries: 0 },
+    );
+    await expect(api.client.media.uploads.validateVideo('026000000000002')).rejects.toMatchObject({
+      statusCode: status,
+    });
+  });
+
+  it('keeps a second validation error even if the first one says to try later', async () => {
+    const api = createFakeApi([
+      Response.json(
+        { Result: false, Errors: ['Please try again later', 'Bad request'] },
+        { status: 400 },
+      ),
+    ]);
+    await expect(api.client.media.uploads.validateVideo('026000000000002')).rejects.toMatchObject({
+      statusCode: 400,
+    });
+  });
+
   it('still throws any other 400', async () => {
     // Only the message of the test above means that the video is still being processed.
     const api = createFakeApi([
@@ -213,7 +235,7 @@ describe('media.uploads.list source', () => {
       expect(rejected).toBeInstanceOf(OktopostArgumentError);
       expect(rejected).toMatchObject({
         message: expect.stringMatching(
-          /^Cannot send params\.source of GET \/upload, which is .*, a string with a lone surrogate/,
+          /^Cannot send params\.source of GET \/upload, which is a string with a lone surrogate/,
         ),
       });
     }

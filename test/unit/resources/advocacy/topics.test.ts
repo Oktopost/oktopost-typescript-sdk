@@ -65,9 +65,10 @@ describe('advocacy.topics', () => {
   it('update returns the topic the API answers with, under its new name', async () => {
     const api = createFakeApi([{ Result: true, BoardTopic: boardTopic }]);
 
-    const topic = await api.client.advocacy.topics.update('TPC000000000001', {
-      name: 'Launches',
-    });
+    const params = { name: 'Launches' };
+    const pending = api.client.advocacy.topics.update('TPC000000000001', params);
+    params.name = 'Unsent';
+    const topic = await pending;
 
     expect(api.requests).toMatchObject([
       { method: 'POST', url: `${API}/board-topic/TPC000000000001`, body: 'name=Launches' },

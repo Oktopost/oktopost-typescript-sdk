@@ -63,6 +63,7 @@ export class DashboardsResource extends BaseResource {
       await this.fields<SentReportData>(
         'GET',
         path`/dashboard/${dashboardId}/report`,
+        ['Data'],
         { query: params },
         options,
       ),

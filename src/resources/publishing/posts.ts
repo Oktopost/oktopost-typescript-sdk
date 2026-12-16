@@ -1,6 +1,6 @@
 import { BaseResource } from '../base-resource.js';
 import { extendParams } from '../extend-params.js';
-import type { CallOptions } from '../../http/base-client.js';
+import { checkPlainObject, type CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import { unwrap } from '../../http/unwrap.js';
 import type { Page } from '../../types/common.js';
@@ -88,10 +88,12 @@ export class PostsResource extends BaseResource {
   }
 
   async update(id: string, params: UpdatePostParams, options?: CallOptions): Promise<Post> {
+    const postPath = path`/post/${id}`;
+    checkPlainObject(params, 'params', `POST ${postPath}`);
     const body =
       params.firstComment === null ? extendParams(params, { firstComment: 'null' }) : params;
     return toPost(
-      await this.field<{ Post: SentPost }>('POST', path`/post/${id}`, 'Post', { body }, options),
+      await this.field<{ Post: SentPost }>('POST', postPath, 'Post', { body }, options),
     );
   }
 

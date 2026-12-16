@@ -900,10 +900,7 @@ export interface CalendarMedia {
   Thumbnail?: string;
 }
 
-/**
- * The maps are keyed by id, and come as `[]` when empty, which reads as an empty map except for
- * `Array.isArray()` and `length`.
- */
+/** The maps are keyed by id and are empty objects when there are no entries. */
 export interface CalendarResponse {
   Campaigns: Record<string, CalendarCampaign>;
   Credentials: Record<string, CalendarCredential>;

@@ -1,5 +1,5 @@
 import { BaseResource } from '../base-resource.js';
-import type { CallOptions } from '../../http/base-client.js';
+import { checkPlainObject, type CallOptions } from '../../http/base-client.js';
 import { path } from '../../http/path.js';
 import { unwrapNullable } from '../../http/unwrap.js';
 import type { Page } from '../../types/common.js';
@@ -42,14 +42,17 @@ export class TopicsResource extends BaseResource {
    * previous change.
    */
   async update(id: string, params: UpdateTopicParams, options?: CallOptions): Promise<BoardTopic> {
+    const topicPath = path`/board-topic/${id}`;
+    checkPlainObject(params, 'params', `POST ${topicPath}`);
+    const body = { ...params };
     const topic = await this.field<{ BoardTopic: BoardTopic }>(
       'POST',
-      path`/board-topic/${id}`,
+      topicPath,
       'BoardTopic',
-      { body: params },
+      { body },
       options,
     );
-    return { ...topic, Name: params.name };
+    return { ...topic, Name: body.name };
   }
 
   async delete(id: string, options?: CallOptions): Promise<void> {

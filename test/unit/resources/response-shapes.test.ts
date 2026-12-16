@@ -21,6 +21,58 @@ it('me resolves to the user and the account, without Result', async () => {
 
 it.each([
   {
+    call: (c: Oktopost) => c.approvals.workflows.get('id'),
+    sent: {},
+    problem: "GET /workflow/id (status 200) has no 'Id'",
+  },
+  {
+    call: (c: Oktopost) => c.approvals.workflowSteps.get('id'),
+    sent: { Id: 'id' },
+    problem: "GET /workflow-step/id (status 200) has no 'Created'",
+  },
+  {
+    call: (c: Oktopost) => c.approvals.workflowItemNotes.list('id'),
+    sent: { Authors: {} },
+    problem: "GET /workflow-item-note (status 200) has no 'Notes'",
+  },
+  {
+    call: (c: Oktopost) => c.approvals.workflowItemNotes.create('id', 'x'),
+    sent: { Notes: [] },
+    problem: 'POST /workflow-item-note/id (status 200) has no created note',
+  },
+  {
+    call: (c: Oktopost) =>
+      c.publishing.calendar.get({ fromDate: '2026-01-01', toDate: '2026-01-02' }),
+    sent: { Campaigns: null },
+    problem: "POST /calendar (status 200) has no 'Campaigns'",
+  },
+  {
+    call: (c: Oktopost) => c.analytics.dashboards.getReportData('id', {} as never),
+    sent: {},
+    problem: "GET /dashboard/id/report (status 200) has no 'Data'",
+  },
+  {
+    call: (c: Oktopost) => c.leads.activities.listAll().next(),
+    sent: { Items: [{}] },
+    problem: "GET /lead-activity (status 200) has no 'Next'",
+  },
+  {
+    call: (c: Oktopost) => c.leads.activities.list(),
+    sent: { Items: [{}], Next: '' },
+    problem: "GET /lead-activity (status 200) has no usable 'Next'",
+  },
+  {
+    call: (c: Oktopost) => c.publishing.campaigns.listAll().next(),
+    sent: { Items: [{}], Total: null },
+    problem: "GET /campaign (status 200) has no 'Total'",
+  },
+  {
+    call: (c: Oktopost) => c.publishing.campaigns.listAll().next(),
+    sent: { Items: [{}], Total: 'invalid' },
+    problem: "GET /campaign (status 200) has no valid 'Total'",
+  },
+
+  {
     call: (client: Oktopost) =>
       client.advocacy.advocates.invite({
         boardId: 'BRD000000000001',

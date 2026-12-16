@@ -43,7 +43,7 @@ Everything in this section changed in 2.0.0 and holds in 3.0.0, except where it 
 
 **Node.js.** 1.x asked for Node.js 20 or later (18 or later in 1.0.0 and 1.0.1); 2.0.0 and later need 24.22.3 or later.
 
-**A faked `fetch` must return a body that `text()` reads.** 1.x read a response with `json()`. The client now reads it with `text()`, and reads `status` and `headers` (`get()`, and `entries()` when you set `onResponse`). A stub object without a numeric `status`, or without a `text()` that resolves to a string, fails with `OktopostConfigError`, "The fetch that sent GET /me must resolve to a Response …". Return a real `Response`, and a new one for each call, since a body can be read once:
+**A faked `fetch` must return a body that `text()` reads.** 1.x read a response with `json()`. The client now reads it with `text()`, and reads `status`. If you supply `headers`, provide `get()` and, for `onResponse`, `entries()`. The hook receives an empty object when headers are absent. A stub object without a numeric `status`, or without a `text()` that resolves to a string, fails with `OktopostConfigError`, "The fetch that sent GET /me must resolve to a Response …". Return a real `Response`, and a new one for each call, since a body can be read once:
 
 ```ts before
 // Before
@@ -240,7 +240,7 @@ This goes for every `delete()` except `account.socialProfiles.delete()`, and for
 
 Two calls have a result of their own now. `approvals.workflowItemNotes.create()` resolves to the `WorkflowItemNote`. `account.socialProfiles.delete()` resolves to the `SocialProfile` as the API left it: its `Status` is not `deleted` when an ad account or an advocate still uses the profile.
 
-`me()`, `publishing.calendar.get()`, `approvals.workflows.get()`, `approvals.workflowSteps.get()`, `approvals.workflowItems.list()`, `approvals.workflowItemNotes.list()` and `analytics.dashboards.getReportData()` resolve to what they did, without `Result`. Only `client.getHttpClient()` still gives you the body as the API sent it.
+`me()`, `approvals.workflows.get()`, `approvals.workflowSteps.get()`, `approvals.workflowItems.list()`, `approvals.workflowItemNotes.list()` and `analytics.dashboards.getReportData()` resolve to what they did, without `Result`. Only `client.getHttpClient()` still gives you the body as the API sent it.
 
 ### Lists resolve to `Page<T>`
 
@@ -370,7 +370,7 @@ await client.streams.streams.create({
 });
 ```
 
-`IntegrationType` has no `netresults` and `mautic` any more, and `hubspot`, `linkedinAds`, `salesforce`, `marketo` and `proofpoint` are new.
+`IntegrationType` has no `netresults` and `mautic` any more, and `hubspot`, `linkedinAds`, `salesforce`, `marketo` and `proofpoint` are new. The list filter and `IntegrationListItem.Type` also include `slack`. Pass `{ type: 'slack' }` to list Slack integrations. The unfiltered list leaves them out.
 
 ### Calls that had no effect
 
@@ -465,7 +465,7 @@ const isOn = webhook.IsEnabled;
 const { Items } = await client.events.webhookLog.list('0WA000000000001');
 for (const entry of Items) {
   const payload: unknown = JSON.parse(entry.Payload);
-  console.log(entry.ResponseCode, payload);
+  console.log(entry.ResponseCode, typeof payload);
 }
 ```
 
@@ -496,6 +496,7 @@ for (const entry of Items) {
 | `AdvocateShare.Media`                        | `unknown`                 | `string`, only when the share has media                                                             |
 | `AdvocateCustomField.Option`                 | `Record<string, unknown>` | `{ ID, Value }`, or `{}` when the advocate left the field blank: check `Option.Value !== undefined` |
 | `BoardConfig.NotificationsTimeUTC`           | `string`                  | `number`                                                                                            |
+| `BoardConfig.Roles[].Matrix`                 | absent                    | A permission can be `null`. Check for `true` to test whether it is granted.                         |
 | `BoardConfig.SignUpDomains`                  | `boolean`                 | `string`, the domains separated by commas                                                           |
 | `CalendarResponse.Media`                     | `unknown[]`               | a map of `CalendarMedia` keyed by id                                                                |
 | `DashboardListItem.LinkSharingVisibility`    | `string`                  | `'none' \| 'anyone' \| 'anyone_with_password'`                                                      |
@@ -512,6 +513,8 @@ for (const entry of Items) {
 | `User.HasBrowserExtension`                   | `number`                  | `number`, or `''` on a user just created                                                            |
 | `UserListItem.Role`                          | `UserRole`                | `string`, since an account may have custom roles                                                    |
 | `VideoValidation.errors`                     | `string[]`                | an object keyed by the rule the video breaks, `{}` when it is valid                                 |
+
+`publishing.calendar.get()` drops `Result`. Its maps (`Campaigns`, `Credentials`, `Media`, `Messages`, `Posts` and `FirstComments`) now return `{}` when empty. Use `Object.keys(calendar.Posts).length` to count posts. `Postlogs`, `CommentLogs` and `CustomEvents` stay arrays.
 
 The calendar has another time zone than the other results: `CalendarPost.StartDateTime` is in the time zone of the API user, and the new `CalendarPost.StartDateTimeUTC` is the same moment in UTC.
 
@@ -857,9 +860,8 @@ if (event.event === 'postSent') {
 import { constructEvents, OktopostWebhookSignatureError } from 'oktopost/webhooks';
 
 try {
-  for (const payload of constructEvents(rawBody, signature, secret)) {
-    console.log('Post sent', payload);
-  }
+  const payloads = constructEvents(rawBody, signature, secret);
+  console.log('Verified webhook delivery', payloads.length);
 } catch (err) {
   if (err instanceof OktopostWebhookSignatureError) {
     console.log('Not from Oktopost: answer 401');

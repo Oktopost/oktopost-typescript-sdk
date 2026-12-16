@@ -3,7 +3,7 @@ import { extendParams } from '../extend-params.js';
 import type { CallOptions } from '../../http/base-client.js';
 import { OktopostError } from '../../http/errors.js';
 import { path, requireId } from '../../http/path.js';
-import { unwrapList, withoutResult } from '../../http/unwrap.js';
+import { responseError, unwrap, unwrapList, withoutResult } from '../../http/unwrap.js';
 import type {
   LeadActivity,
   LeadActivityListParams,
@@ -23,7 +23,12 @@ export class LeadActivitiesResource extends BaseResource {
       { query: params },
       options,
     );
-    return { ...withoutResult(response.body), Items: unwrapList(response, 'Items') };
+    const Items = unwrapList(response, 'Items');
+    if (Items.length > 0) {
+      const next = unwrap(response, 'Next');
+      if (typeof next !== 'string' || !next) throw responseError(response, "has no usable 'Next'");
+    }
+    return { ...withoutResult(response.body), Items };
   }
 
   async *listAll(
@@ -34,13 +39,8 @@ export class LeadActivitiesResource extends BaseResource {
     let oldestDate: string | undefined;
     const firstIds = new Set<string>();
     do {
-      const page = await this.send<LeadActivityListResponse>(
-        'GET',
-        path`/lead-activity`,
-        { query: extendParams(params, { _count: MAX_PAGE_SIZE, next }) },
-        options,
-      );
-      const items = unwrapList(page, 'Items');
+      const page = await this.list(extendParams(params, { _count: MAX_PAGE_SIZE, next }), options);
+      const items = page.Items;
       if (items.length === 0) return;
       // The API sends ActivityDate as YYYY-MM-DD HH:MM:SS, newest first, so string order is date order.
       if (oldestDate !== undefined && items[0].ActivityDate > oldestDate) {
@@ -54,10 +54,10 @@ export class LeadActivitiesResource extends BaseResource {
           `GET /lead-activity did not apply next: the page that starts with the activity ${firstId} came again`,
         );
       }
-      yield* items;
       firstIds.add(firstId);
       oldestDate = items[items.length - 1].ActivityDate;
-      next = page.body.Next;
+      next = page.Next;
+      yield* items;
     } while (next);
   }
 

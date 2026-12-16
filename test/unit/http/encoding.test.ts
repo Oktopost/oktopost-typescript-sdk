@@ -12,7 +12,25 @@ import { PostsResource } from '../../../src/resources/publishing/posts.js';
 import { IntegrationsResource } from '../../../src/resources/account/integrations.js';
 
 function createClientWithFetch() {
-  const body = { Result: true, Items: [], Total: 0, Item: {}, Post: {}, Tags: [], Users: [] };
+  const body = {
+    Result: true,
+    Items: [],
+    Total: 0,
+    Item: {},
+    Post: {},
+    Tags: [],
+    Users: [],
+    Data: [],
+    Campaigns: [],
+    Credentials: [],
+    Media: [],
+    Messages: [],
+    Posts: [],
+    FirstComments: [],
+    Postlogs: [],
+    CommentLogs: [],
+    CustomEvents: [],
+  };
   const fetch = vi.fn().mockResolvedValue(Response.json(body));
   const client = new BaseHttpClient({
     baseUrl: 'https://api.oktopost.com/v2',
@@ -421,7 +439,7 @@ describe('a string with a lone surrogate', () => {
     const conversations = new ConversationsResource(client);
 
     await expect(conversations.list({ q: 'launch \ud83c' })).rejects.toThrow(
-      `Cannot send params.q of GET /conversation, which is "launch \\ud83c", ${malformed}`,
+      `Cannot send params.q of GET /conversation, which is ${malformed}`,
     );
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -437,7 +455,7 @@ describe('a string with a lone surrogate', () => {
 
     await expect(sent).rejects.toThrow(OktopostArgumentError);
     await expect(sent).rejects.toThrow(
-      `Cannot send params.customFields.0CF000000000001[1] of GET /advocate, which is "\\udc00", ${malformed}`,
+      `Cannot send params.customFields.0CF000000000001[1] of GET /advocate, which is ${malformed}`,
     );
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -447,12 +465,12 @@ describe('a string with a lone surrogate', () => {
     const events = new CalendarCustomEventsResource(client);
 
     await expect(events.create({ title: 'Launch \udfff', startDate: 1 })).rejects.toThrow(
-      `Cannot send params.title of POST /calendar/custom-events, which is "Launch \\udfff", ${malformed}`,
+      `Cannot send params.title of POST /calendar/custom-events, which is ${malformed}`,
     );
     await expect(
       events.create({ title: 'Launch', startDate: 1, campaignIds: ['003000000000001', '\ud800'] }),
     ).rejects.toThrow(
-      `Cannot send params.campaignIds[1] of POST /calendar/custom-events, which is "\\ud800", ${malformed}`,
+      `Cannot send params.campaignIds[1] of POST /calendar/custom-events, which is ${malformed}`,
     );
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -467,7 +485,7 @@ describe('a string with a lone surrogate', () => {
         users: [{ userId: '00A000000000001', customFields: { '0CF000000000001': 'Sales\ud83c' } }],
       }),
     ).rejects.toThrow(
-      `Cannot send params.users[0].customFields.0CF000000000001 of POST /advocate/bulk-update, which is "Sales\\ud83c", ${malformed}`,
+      `Cannot send params.users[0].customFields.0CF000000000001 of POST /advocate/bulk-update, which is ${malformed}`,
     );
     await expect(
       advocates.update('00A000000000001', {
@@ -475,7 +493,7 @@ describe('a string with a lone surrogate', () => {
         customFields: { '0CF\ud800': '0CO000000000001' },
       }),
     ).rejects.toThrow(
-      `Cannot send a key of params.customFields of POST /advocate/00A000000000001, which is "0CF\\ud800", ${malformed}`,
+      `Cannot send a key of params.customFields of POST /advocate/00A000000000001, which is ${malformed}`,
     );
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -491,7 +509,7 @@ describe('a string with a lone surrogate', () => {
         filters: { campaigns: ['002000000000001', '002\ud800'] },
       }),
     ).rejects.toMatchObject({
-      message: `Cannot send params.filters.campaigns[1] of POST /calendar, which is "002\\ud800", ${malformed}`,
+      message: `Cannot send params.filters.campaigns[1] of POST /calendar, which is ${malformed}`,
     });
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -505,7 +523,7 @@ describe('a string with a lone surrogate', () => {
         data: { 'Last\udc00': 'Lovelace' },
       }),
     ).rejects.toMatchObject({
-      message: `Cannot send a key of payload.data of POST /integration-action, which is "Last\\udc00", ${malformed}`,
+      message: `Cannot send a key of payload.data of POST /integration-action, which is ${malformed}`,
     });
     expect(fetch).not.toHaveBeenCalled();
   });

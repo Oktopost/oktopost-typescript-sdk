@@ -51,14 +51,11 @@ describe('autoPaginate at the fetch boundary', () => {
     expect(api.requests.map((r) => r.url)).toEqual([`${API}/campaign?_page=0&_count=100`]);
   });
 
-  it('stops after the first page when the page has no Total', async () => {
+  it('rejects a counted scan before yielding an incomplete page', async () => {
     const api = createFakeApi([{ Result: true, Items: rows(2) }]);
     const resource = new TestResource(api.client.getHttpClient());
-
-    const items = await Array.fromAsync(resource.listAllOf('/workflow'));
-
-    expect(items).toEqual(rows(2));
-    expect(api.requests.map((r) => r.url)).toEqual([`${API}/workflow?_page=0&_count=100`]);
+    await expect(resource.listAllOf('/campaign').next()).rejects.toThrow("has no 'Total'");
+    expect(api.requests).toHaveLength(1);
   });
 });
 

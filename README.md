@@ -240,10 +240,8 @@ app.post('/webhooks/oktopost', oktopostBody, (req, res) => {
     throw err;
   }
 
-  for (const payload of payloads) {
-    // Handle the payload, unless you already handled it (see Replays below).
-    console.log(payload);
-  }
+  // Handle each payload once (see Replays below). Payloads can contain personal data.
+  console.log('Verified webhook delivery', payloads.length);
   res.sendStatus(200);
 });
 ```
@@ -331,7 +329,7 @@ await client.me({ signal: AbortSignal.timeout(10_000) });
 - **`timeout`** replaces the client's `timeout` for each attempt of that call, by the same rule: an invalid one throws `OktopostConfigError` before anything is sent.
 - A `listAll()` sends every page with these options, and stops at the next page once the signal aborts.
 - `client.getHttpClient()`'s `get`, `post`, `put` and `delete` take them third, after the query or body: `get('/me', undefined, { timeout: 5_000 })`. Passed second, they would be sent as parameters. `request(method, path, { query, body, signal, timeout })` takes them with the rest.
-- `onRequest` and `onResponse` receive `attempt`, 1 for the first send of a call. An attempt that got no response, or whose body could not be read, reaches no hook: the error the call throws, or the next attempt's `onRequest`, shows it.
+- `onRequest` and `onResponse` receive `attempt`, 1 for the first send of a call. An attempt that got no response, or whose body could not be read, does not reach `onResponse`: the error the call throws, or the next attempt's `onRequest`, shows it.
 
 ## TypeScript
 

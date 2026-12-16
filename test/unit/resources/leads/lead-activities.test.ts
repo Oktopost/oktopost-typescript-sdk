@@ -92,6 +92,20 @@ describe('leads.activities at the fetch boundary', () => {
     expect(collected).toStrictEqual(yielded);
   });
 
+  it('keeps the original date when the caller changes a yielded activity', async () => {
+    const api = createFakeApi([
+      { Result: true, Items: activities(1, 1), Next: NEXT_1 },
+      { Result: true, Items: activities(2, 1), Next: NEXT_2 },
+      { Result: true, Items: [] },
+    ]);
+    const seen = [];
+    for await (const item of api.client.leads.activities.listAll()) {
+      seen.push(item.Id);
+      item.ActivityDate = '';
+    }
+    expect(seen).toEqual(activities(1, 2).map((item) => item.Id));
+  });
+
   const oneDate = activities(1, 200).map((item) => ({ ...item, ActivityDate: activityDate(1) }));
 
   it.each([

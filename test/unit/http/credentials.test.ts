@@ -32,6 +32,17 @@ function clientWith(config: Partial<OktopostConfig> = {}) {
   return { client, sent, authorization: `Basic ${basic}`, secretsIn };
 }
 
+it.each(['accountId', 'apiKey'])('rejects non-string %s without printing it', (key) => {
+  for (const value of [Symbol(API_KEY), 1n, { secret: API_KEY }]) {
+    expect(() => clientWith({ [key]: value })).toThrowError(
+      expect.objectContaining({
+        name: 'OktopostConfigError',
+        message: `${key} must be a string`,
+      }),
+    );
+  }
+});
+
 /** The client, every namespace and resource below it, and what `getHttpClient()` returns. */
 function publicObjects(client: Oktopost): Array<[string, object]> {
   const found: Array<[string, object]> = [

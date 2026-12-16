@@ -53,11 +53,19 @@ export function withoutResult<B extends object>(body: B): Omit<B, 'Result'> {
 
 export function toPage<B extends Page<unknown>>(response: ApiResponse<B>): Omit<B, 'Result'> {
   unwrapList(response, 'Items');
-  unwrap(response, 'Total');
+  unwrapTotal(response);
   return withoutResult(response.body);
 }
 
-function responseError(response: ApiResponse<unknown>, problem: string): OktopostError {
+export function unwrapTotal(response: ApiResponse<{ Total: number }>): number {
+  const total = unwrap(response, 'Total');
+  if (!Number.isSafeInteger(total) || total < 0) {
+    throw responseError(response, "has no valid 'Total'");
+  }
+  return total;
+}
+
+export function responseError(response: ApiResponse<unknown>, problem: string): OktopostError {
   const { request, statusCode, requestId } = response;
   return new OktopostError(
     `The response from ${request} (status ${statusCode}) ${problem}`,

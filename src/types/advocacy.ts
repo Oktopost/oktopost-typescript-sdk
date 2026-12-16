@@ -461,7 +461,7 @@ export interface BoardConfig {
   Roles: Array<{
     Id: string;
     Name: string;
-    Matrix: Record<string, Record<string, boolean>>;
+    Matrix: Record<string, Record<string, boolean | null>>;
     IsDefaultRole: boolean;
     IsEditable: boolean;
   }>;

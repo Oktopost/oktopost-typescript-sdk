@@ -7,6 +7,8 @@ import { expectTypeOf } from 'vitest';
 import type {
   Cname,
   CreateIntegrationParams,
+  Integration,
+  IntegrationListItem,
   CreateUserParams,
   NotificationSettings,
   SocialProfile,
@@ -18,7 +20,7 @@ import type {
   UserLanguage,
   UserListItem,
 } from '../../src/types/account.js';
-import type { Flag } from '../../src/types/common.js';
+import type { Flag, IntegrationType } from '../../src/types/common.js';
 import type { Oktopost } from '../../src/client.js';
 
 // Users
@@ -249,5 +251,10 @@ const withoutInbox: NotificationSettings = {
   const createLead = (client: Oktopost, payload: LeadPayload) =>
     client.account.integrations.executeAction('014000000000001', 'lead.create', payload);
 
-  void [integration, crm, createLead];
+  expectTypeOf<Integration['Type']>().toEqualTypeOf<IntegrationType>();
+  expectTypeOf<IntegrationListItem['Type']>().toEqualTypeOf<IntegrationType | 'slack'>();
+  const slack = (client: Oktopost) => client.account.integrations.list({ type: 'slack' });
+  // @ts-expect-error - listing this type does not make it creatable
+  const invalid: CreateIntegrationParams = { type: 'slack', cnameId: '0CN000000000001' };
+  void [integration, crm, createLead, slack, invalid];
 }

@@ -5,7 +5,13 @@ import type { WorkflowStep, WorkflowStepListParams } from '../../types/approvals
 
 export class WorkflowStepsResource extends BaseResource {
   async get(id: string, options?: CallOptions): Promise<WorkflowStep> {
-    return this.fields<WorkflowStep>('GET', path`/workflow-step/${id}`, undefined, options);
+    return this.fields<WorkflowStep>(
+      'GET',
+      path`/workflow-step/${id}`,
+      ['Id', 'Created', 'WorkflowId', 'Name', 'MustBeApprovedByEveryone', 'Approvers'],
+      undefined,
+      options,
+    );
   }
 
   async list(params?: WorkflowStepListParams, options?: CallOptions): Promise<WorkflowStep[]> {

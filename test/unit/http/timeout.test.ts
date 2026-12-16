@@ -1,5 +1,9 @@
 import { Oktopost } from '../../../src/client.js';
-import { OktopostRateLimitError, OktopostTimeoutError } from '../../../src/http/errors.js';
+import {
+  OktopostAbortError,
+  OktopostRateLimitError,
+  OktopostTimeoutError,
+} from '../../../src/http/errors.js';
 
 const TRACE_ID = 'r7Kq2xPa';
 const TIMEOUT = 1_000;
@@ -7,7 +11,7 @@ const LONGEST_FIRST_BACKOFF_MS = 2_000;
 
 function clientWith(
   fetch: typeof globalThis.fetch,
-  options: { timeout?: number; maxRetries?: number } = {},
+  options: { timeout?: number; maxRetries?: number; retryWritesOnServerError?: boolean } = {},
 ) {
   return new Oktopost({
     accountId: '001000000000001',
@@ -15,6 +19,7 @@ function clientWith(
     timeout: options.timeout ?? TIMEOUT,
     maxRetries: options.maxRetries ?? 0,
     shareThrottle: false,
+    retryWritesOnServerError: options.retryWritesOnServerError,
     fetch,
   });
 }
@@ -39,6 +44,79 @@ describe('a custom fetch that ignores the abort signal', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
+
+  it('discards a late body and keeps the timeout even if cancellation fails', async () => {
+    const cancel = vi.fn().mockRejectedValue(new Error('stream closed'));
+    const response = new Response(new ReadableStream<Uint8Array>({ cancel }));
+    const fetch: typeof globalThis.fetch = (_url, init) =>
+      new Promise((resolve) => {
+        init?.signal?.addEventListener('abort', () => resolve(response));
+      });
+    const result = track(clientWith(fetch).me());
+    await vi.advanceTimersByTimeAsync(TIMEOUT + 10);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(result.outcome).toBeInstanceOf(OktopostTimeoutError);
+  });
+
+  it.each([429, 503])(
+    'ignores HTTP %i arriving after timeout when deciding whether to retry',
+    async (status) => {
+      const fetch = vi.fn<typeof globalThis.fetch>(
+        (_url, init) =>
+          new Promise<Response>((resolve) => {
+            init?.signal?.addEventListener('abort', () =>
+              resolve(
+                Response.json({ Result: false }, { status, headers: { 'Retry-After': '0' } }),
+              ),
+            );
+          }),
+      );
+      const result = track(
+        clientWith(fetch, { maxRetries: 1, retryWritesOnServerError: true }).publishing.tags.create(
+          { tag: 'Launch' },
+        ),
+      );
+      const get = track(clientWith(fetch, { maxRetries: 1 }).me());
+      await vi.advanceTimersByTimeAsync(2 * TIMEOUT + LONGEST_FIRST_BACKOFF_MS + 100);
+      expect(result.outcome).toBeInstanceOf(OktopostTimeoutError);
+      expect(get.outcome).toBeInstanceOf(OktopostTimeoutError);
+      expect(fetch.mock.calls.map(([, init]) => init?.method).sort()).toEqual([
+        'GET',
+        'GET',
+        'POST',
+      ]);
+    },
+  );
+
+  it.each(['headers', 'body'])(
+    'rejects a success returned during abort at the %s',
+    async (stage) => {
+      const caller = new AbortController();
+      const fetch: typeof globalThis.fetch = async (_input, init) => {
+        const success = { Result: true, User: {}, Account: {} };
+        const aborted = new Promise<void>((resolve) => {
+          init?.signal?.addEventListener('abort', () => resolve(), { once: true });
+        });
+        if (stage === 'headers') {
+          await aborted;
+          return Response.json(success);
+        }
+        const response = Response.json(success);
+        vi.spyOn(response, 'text').mockImplementation(async () => {
+          await aborted;
+          return JSON.stringify(success);
+        });
+        return response;
+      };
+      const timed = track(clientWith(fetch).me());
+      const cancelled = track(clientWith(fetch).me({ signal: caller.signal }));
+      await vi.advanceTimersByTimeAsync(1);
+      caller.abort();
+      await vi.advanceTimersByTimeAsync(TIMEOUT + 10);
+      expect(timed.outcome).toBeInstanceOf(OktopostTimeoutError);
+      expect(cancelled.outcome).toBeInstanceOf(OktopostAbortError);
+    },
+  );
 
   it.each([
     [
@@ -106,7 +184,7 @@ describe('a custom fetch that ignores the abort signal', () => {
 
     expect(call.settled).toBe(true);
     expect(call.outcome).toBeInstanceOf(OktopostTimeoutError);
-    expect(call.outcome).toMatchObject({ statusCode: 200 });
+    expect(call.outcome).toMatchObject({ statusCode: undefined });
   });
 
   it.each([

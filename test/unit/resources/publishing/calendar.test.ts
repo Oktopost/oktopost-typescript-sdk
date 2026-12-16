@@ -5,6 +5,19 @@ import { createFakeApi } from '../../../helpers/fake-api.js';
 const API = 'https://api.oktopost.com/v2';
 
 describe('calendar.customEvents.list', () => {
+  it.each([42, 'bad response', { event: null }])(
+    'rejects a malformed event map %j before yielding',
+    async (Items) => {
+      const api = createFakeApi([{ Result: true, Items, Total: 1 }]);
+      await expect(
+        api.client.publishing.calendar.customEvents.listAll().next(),
+      ).rejects.toMatchObject({
+        name: 'OktopostError',
+        message: expect.stringContaining("has no event map in 'Items'"),
+      });
+    },
+  );
+
   // The API keys Items by event ID, in the order of the list, and leaves out empty values.
   const retro = {
     ID: '0ce000000000003',
@@ -212,6 +225,18 @@ describe('calendar.get', () => {
     CustomEvents: [],
   };
 
+  const emptyCalendar = {
+    Posts: {},
+    Messages: {},
+    FirstComments: {},
+    Media: {},
+    Campaigns: {},
+    Credentials: {},
+    Postlogs: [],
+    CommentLogs: [],
+    CustomEvents: [],
+  };
+
   it('posts only the dates when there are no filters', async () => {
     const api = createFakeApi([{ Result: true, ...nothing }]);
 
@@ -223,7 +248,7 @@ describe('calendar.get', () => {
     expect(api.requests).toMatchObject([
       { method: 'POST', url: `${API}/calendar`, body: 'fromDate=2026-12-01&toDate=2026-12-31' },
     ]);
-    expect(result).toEqual(nothing);
+    expect(result).toStrictEqual(emptyCalendar);
   });
 
   it('resolves to every collection as the API fills it: maps by id, and lists of sends and events', async () => {
@@ -376,6 +401,18 @@ describe('calendar.get', () => {
     expect(calendar).toStrictEqual(collections);
   });
 
+  it('returns empty maps alongside populated maps and keeps the lists', async () => {
+    const Posts = { '004000000000001': { Id: '004000000000001' } };
+    const api = createFakeApi([{ Result: true, ...nothing, Posts }]);
+
+    const result = await api.client.publishing.calendar.get({
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+    });
+
+    expect(result).toStrictEqual({ ...emptyCalendar, Posts });
+  });
+
   it('sends the filters as the JSON text the docs example posts', async () => {
     const api = createFakeApi([{ Result: true, ...nothing }]);
 
@@ -392,7 +429,7 @@ describe('calendar.get', () => {
       ['toDate', '2018-02-20'],
       ['filters', '{"campaigns":["002000000000001"]}'],
     ]);
-    expect(result).toEqual(nothing);
+    expect(result).toStrictEqual(emptyCalendar);
   });
 
   it('sends the tag, team, first comment, promotion and archive filters under the names the API reads', async () => {

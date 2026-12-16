@@ -5,7 +5,7 @@ import type {
   HttpMethod,
   RequestContent,
 } from '../http/base-client.js';
-import { toPage, unwrap, unwrapList, withoutResult } from '../http/unwrap.js';
+import { toPage, unwrap, withoutResult } from '../http/unwrap.js';
 import type { Page } from '../types/common.js';
 import { extendParams } from './extend-params.js';
 
@@ -34,10 +34,13 @@ export abstract class BaseResource {
   protected async fields<B extends object>(
     method: HttpMethod,
     path: string,
+    required: readonly (keyof B & string)[],
     content?: RequestContent,
     options?: CallOptions,
   ): Promise<B> {
-    return withoutResult((await this.send<B>(method, path, content, options)).body) as B;
+    const response = await this.send<B>(method, path, content, options);
+    for (const key of required) unwrap(response, key);
+    return withoutResult(response.body) as B;
   }
 
   /** @internal */
@@ -85,19 +88,19 @@ export abstract class BaseResource {
         { query: extendParams(params, { _page: page, _count: pageSize }) },
         options,
       );
-      return { Items: unwrapList(response, 'Items'), Total: response.body.Total };
+      return toPage(response);
     });
   }
 
   /**
    * @internal
    * Reads pages 0, 1, 2… until one comes back empty or the items received reach the latest `Total`
-   * (a page without `Total` ends the scan). It counts what arrived rather than pages times the size
+   * using the count sent by the API. It counts what arrived rather than pages times the size
    * asked for, so it neither stops early where the API serves fewer items than asked for, nor
    * repeats the items of an endpoint that ignores paging and sends everything at once.
    */
   protected async *offsetPages<T>(
-    readPage: (page: number) => Promise<{ Items: T[]; Total?: number }>,
+    readPage: (page: number) => Promise<{ Items: T[]; Total: number }>,
   ): AsyncGenerator<T, void, undefined> {
     let received = 0;
     for (let page = 0; ; page++) {
@@ -107,7 +110,7 @@ export abstract class BaseResource {
       }
       yield* Items;
       received += Items.length;
-      if (received >= (Total ?? 0)) {
+      if (received >= Total) {
         return;
       }
     }

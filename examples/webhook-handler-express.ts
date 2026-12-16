@@ -23,10 +23,7 @@ app.post('/webhooks/oktopost', oktopostBody, (req, res) => {
     throw err;
   }
 
-  console.log(`Webhook ${String(req.headers['x-oktopost-webhook'])}: ${payloads.length} payloads`);
-  for (const payload of payloads) {
-    console.log(JSON.stringify(payload, null, 2));
-  }
+  console.log(`Verified webhook delivery with ${payloads.length} payloads`);
 
   res.sendStatus(200);
 });

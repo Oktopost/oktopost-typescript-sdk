@@ -16,8 +16,8 @@ export interface OktopostRequestInfo {
 /**
  * What `onResponse` receives for every response whose body was read, whatever its status: a
  * success, an error status (a 401, 404, 429, the plan limit or a 5xx) or a body that is not JSON.
- * An attempt that got no response, or whose body could not be read, reaches no hook: the error the
- * call throws, or the next attempt's `onRequest`, shows it.
+ * An attempt that got no response, or whose body could not be read, does not reach `onResponse`. The
+ * error the call throws, or the next attempt's `onRequest`, shows it.
  */
 export interface OktopostResponseInfo {
   status: number;
@@ -192,8 +192,8 @@ export function resolveClientConfig(config: OktopostConfig): HttpClientConfig {
   if (!config.apiKey) {
     throw new OktopostConfigError('apiKey is required');
   }
-  checkNoOuterSpace('accountId', config.accountId);
-  checkNoOuterSpace('apiKey', config.apiKey);
+  checkCredential('accountId', config.accountId);
+  checkCredential('apiKey', config.apiKey);
   return {
     baseUrl: config.baseUrl ?? regionBaseUrl(config.region ?? DEFAULTS.region),
     accountId: config.accountId,
@@ -232,7 +232,10 @@ export function globalFetch(): typeof globalThis.fetch {
   return globalThis.fetch;
 }
 
-function checkNoOuterSpace(option: string, value: string): void {
+function checkCredential(option: string, value: string): void {
+  if (typeof value !== 'string') {
+    throw new OktopostConfigError(`${option} must be a string`);
+  }
   if (/^\s|\s$/.test(value)) {
     throw new OktopostConfigError(`${option} must not start or end with white space`);
   }

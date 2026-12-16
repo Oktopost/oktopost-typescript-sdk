@@ -2,8 +2,13 @@ import { BaseResource } from '../base-resource.js';
 import { sendEmptyList } from '../empty-values.js';
 import { extendParams } from '../extend-params.js';
 import { path, requireId } from '../../http/path.js';
-import { unwrap, withoutResult } from '../../http/unwrap.js';
-import { encodeJson, type BaseHttpClient, type CallOptions } from '../../http/base-client.js';
+import { responseError, unwrap, unwrapTotal, withoutResult } from '../../http/unwrap.js';
+import {
+  checkPlainObject,
+  encodeJson,
+  type BaseHttpClient,
+  type CallOptions,
+} from '../../http/base-client.js';
 import type { Page } from '../../types/common.js';
 import type {
   CalendarParams,
@@ -50,10 +55,18 @@ export class CalendarCustomEventsResource extends BaseResource {
       Items: Record<string, SentCustomEvent> | [];
       Total: number;
     }>('GET', path`/calendar/custom-events`, { query: params }, options);
+    const items = unwrap(response, 'Items');
+    if (typeof items !== 'object') {
+      throw responseError(response, "has no event map in 'Items'");
+    }
+    const events = Object.values(items);
+    if (events.some((event) => !event || typeof event !== 'object' || Array.isArray(event))) {
+      throw responseError(response, "has no event map in 'Items'");
+    }
     return {
       ...withoutResult(response.body),
-      Items: Object.values(unwrap(response, 'Items')).map(withEmptyFields),
-      Total: unwrap(response, 'Total'),
+      Items: events.map(withEmptyFields),
+      Total: unwrapTotal(response),
     };
   }
 
@@ -122,6 +135,15 @@ export class CalendarCustomEventsResource extends BaseResource {
   }
 }
 
+const CALENDAR_MAPS = [
+  'Campaigns',
+  'Credentials',
+  'Media',
+  'Messages',
+  'Posts',
+  'FirstComments',
+] as const;
+
 export class CalendarResource extends BaseResource {
   readonly customEvents: CalendarCustomEventsResource;
 
@@ -135,10 +157,26 @@ export class CalendarResource extends BaseResource {
    * first. Posts shared from an advocacy board are left out.
    */
   async get(params: CalendarParams, options?: CallOptions): Promise<CalendarResponse> {
+    checkPlainObject(params, 'params', 'POST /calendar');
     const { filters } = params;
+    if (filters != null) checkPlainObject(filters, 'params.filters', 'POST /calendar');
     const body = extendParams(params, {
       filters: filters ? encodeJson(filters, 'params.filters', 'POST /calendar') : undefined,
     });
-    return this.fields<CalendarResponse>('POST', path`/calendar`, { body }, options);
+    const calendar = await this.fields<CalendarResponse>(
+      'POST',
+      path`/calendar`,
+      [...CALENDAR_MAPS, 'Postlogs', 'CommentLogs', 'CustomEvents'],
+      { body },
+      options,
+    );
+    // The API sends [] for empty maps as well as empty lists.
+    for (const key of CALENDAR_MAPS) {
+      const entries = calendar[key];
+      if (Array.isArray(entries) && entries.length === 0) {
+        calendar[key] = {};
+      }
+    }
+    return calendar;
   }
 }

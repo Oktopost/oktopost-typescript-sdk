@@ -366,7 +366,7 @@ const config: BoardConfig = {
     {
       Id: 'advocate',
       Name: 'Advocate',
-      Matrix: { Messages: { Share: true } },
+      Matrix: { Messages: { Share: true, Edit: false, Delete: null } },
       IsDefaultRole: true,
       IsEditable: false,
     },

@@ -433,7 +433,7 @@ async function loadAtRuntime(consumerDir, entries) {
     import: [
       'smoke.mjs',
       'const m = await import(entry);',
-      'import.meta.resolve(entry).replace("file://", "")',
+      '(await import("node:url")).fileURLToPath(import.meta.resolve(entry))',
     ],
     require: ['smoke.cjs', 'const m = require(entry);', 'require.resolve(entry)'],
   };
@@ -659,7 +659,7 @@ function checkExports(snapshot, declared, loaded, entries, version) {
           `${entry} runtime values (${condition}): ${diff}`,
         );
       }
-      if (runtime.version !== undefined && runtime.version !== version) {
+      if (expected.values.includes('SDK_VERSION') && runtime.version !== version) {
         problem(
           'smoke',
           `${condition} ${entry} SDK_VERSION`,

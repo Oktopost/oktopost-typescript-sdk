@@ -26,6 +26,14 @@ const integration = {
 };
 
 describe('account.integrations at the fetch boundary', () => {
+  it('lists Slack only with an explicit type filter', async () => {
+    const row = { ...integration, Type: 'slack', SettingsData: {} };
+    const api = createFakeApi([{ Result: true, Items: [row], Total: 1 }]);
+    const found = await Array.fromAsync(api.client.account.integrations.listAll({ type: 'slack' }));
+    expect(found).toEqual([row]);
+    expect(new URL(api.requests[0].url).searchParams.get('type')).toBe('slack');
+  });
+
   it('list sends the type filter and returns the rows', async () => {
     // A row has no Name, Alias or RemoteId.
     const row = {

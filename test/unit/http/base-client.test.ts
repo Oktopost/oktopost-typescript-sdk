@@ -309,6 +309,15 @@ describe('BaseHttpClient', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('passes empty headers to the response hook for a minimal fetch response', async () => {
+    const fetch = vi.fn().mockResolvedValue({ status: 200, text: async () => '{"Result":true}' });
+    const onResponse = vi.fn();
+    const client = createClientFull({ fetch, onResponse });
+    await expect(client.post('/campaign', {})).resolves.toEqual({ Result: true });
+    expect(onResponse).toHaveBeenCalledWith(expect.objectContaining({ headers: {} }));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('does not resend a GET whose headers cannot be listed for onResponse', async () => {
     const headers = { get: () => null } as unknown as Headers;
     const res = { status: 200, ok: true, headers, text: async () => '{"Result":true}' };

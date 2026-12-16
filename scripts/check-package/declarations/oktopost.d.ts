@@ -325,7 +325,7 @@ interface BoardConfig {
   Roles: Array<{
     Id: string;
     Name: string;
-    Matrix: Record<string, Record<string, boolean>>;
+    Matrix: Record<string, Record<string, boolean | null>>;
     IsDefaultRole: boolean;
     IsEditable: boolean;
   }>;
@@ -1457,7 +1457,8 @@ declare class InboxNamespace {
   readonly cannedResponses: CannedResponsesResource;
   constructor(httpClient: BaseHttpClient);
 }
-interface Integration extends Omit<IntegrationListItem, 'Status'> {
+interface Integration extends Omit<IntegrationListItem, 'Status' | 'Type'> {
+  Type: IntegrationType;
   Status: IntegrationStatus;
   RemoteId: string | null;
   FilterCondition: string | null;
@@ -1488,14 +1489,14 @@ interface IntegrationListItem {
   Status: Exclude<IntegrationStatus, 'deleted'>;
   State: IntegrationState;
   AccountId: string;
-  Type: IntegrationType;
+  Type: IntegrationType | 'slack';
   Version: number;
   CnameId: string | null;
   SettingsData: Record<string, unknown>;
   AuthData?: Record<string, unknown>;
 }
 interface IntegrationListParams {
-  type?: IntegrationType | undefined;
+  type?: IntegrationListItem['Type'] | undefined;
   _page?: number | undefined;
   _count?: 25 | 50 | 100 | undefined;
   _order?: 'created' | 'created,0' | 'created,1' | undefined;

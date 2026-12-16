@@ -25,13 +25,13 @@ function integrationBody(
 ): object {
   checkPlainObject(params, 'params', request);
   const { settings, ...fields } = params;
-  checkPlainObject(settings, 'params.settings', request);
+  if (settings != null) checkPlainObject(settings, 'params.settings', request);
   return { ...settings, ...fields };
 }
 
 /** The integrations of the account, such as its CRM, and the actions they run. */
 export class IntegrationsResource extends BaseResource {
-  /** Without `type`, the integrations of every type the API serves; `deleted` ones are left out. */
+  /** Leaves out deleted integrations. To list Slack integrations, pass `type: 'slack'`. */
   async list(
     params?: IntegrationListParams,
     options?: CallOptions,

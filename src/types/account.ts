@@ -280,7 +280,8 @@ export interface IntegrationListItem {
   Status: Exclude<IntegrationStatus, 'deleted'>;
   State: IntegrationState;
   AccountId: string;
-  Type: IntegrationType;
+  /** Slack appears only in a list requested with `type: 'slack'`. */
+  Type: IntegrationType | 'slack';
   Version: number;
   /** The CNAME the integration is connected to; `null` when it has none. */
   CnameId: string | null;
@@ -294,7 +295,8 @@ export interface IntegrationListItem {
 }
 
 /** An integration as `account.integrations.get()`, `create()` and `update()` return it. */
-export interface Integration extends Omit<IntegrationListItem, 'Status'> {
+export interface Integration extends Omit<IntegrationListItem, 'Status' | 'Type'> {
+  Type: IntegrationType;
   Status: IntegrationStatus;
   RemoteId: string | null;
   FilterCondition: string | null;
@@ -323,7 +325,8 @@ export interface IntegrationGetParams {
 }
 
 export interface IntegrationListParams {
-  type?: IntegrationType | undefined;
+  /** The undocumented `'slack'` filter lists Slack integrations. The unfiltered list omits them. */
+  type?: IntegrationListItem['Type'] | undefined;
   _page?: number | undefined;
   /** Defaults to 25. */
   _count?: 25 | 50 | 100 | undefined;

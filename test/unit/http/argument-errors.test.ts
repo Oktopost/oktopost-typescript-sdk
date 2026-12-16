@@ -20,6 +20,35 @@ function cyclic(): Record<string, unknown> {
 }
 
 const REFUSED: Array<[argument: string, call: (client: Oktopost) => Promise<unknown>]> = [
+  ['missing integration params', (c) => c.account.integrations.create(null as never)],
+  ['missing update params', (c) => c.account.integrations.update('id', undefined as never)],
+  ['missing board params', (c) => c.advocacy.boardMessages.delete(null as never)],
+  ['missing post params', (c) => c.publishing.posts.update('id', null as never)],
+  ['missing calendar params', (c) => c.publishing.calendar.get(null as never)],
+  ['invalid filters', (c) => c.publishing.calendar.get({ ...december, filters: NaN as never })],
+  ['invalid source', (c) => c.media.uploads.list({ source: 12 as never })],
+  [
+    'invalid source in a scan',
+    (c) => c.media.uploads.listAll({ source: new Map() as never }).next(),
+  ],
+  ['invalid order', (c) => c.events.webhookLog.listAll('id', { _order: false as never }).next()],
+  ...[NaN, Infinity, () => 1, Symbol('ignored'), new Map(), undefined].map(
+    (result): [string, (c: Oktopost) => Promise<unknown>] => [
+      'toJSON returning ' + typeof result,
+      (c) =>
+        c.account.integrations.executeAction('id', 'lead.create', {
+          data: { toJSON: () => result },
+        }),
+    ],
+  ),
+  [
+    'a payload that disappears',
+    (c) => c.account.integrations.executeAction('id', 'lead.create', { toJSON: () => undefined }),
+  ],
+  [
+    'an invalid date',
+    (c) => c.account.integrations.executeAction('id', 'lead.create', { date: new Date(NaN) }),
+  ],
   ['an empty id in the path', (c) => c.publishing.posts.get('')],
   ['an empty id in the query', (c) => c.publishing.postLog.listByPost('')],
   [
@@ -49,6 +78,10 @@ const REFUSED: Array<[argument: string, call: (client: Oktopost) => Promise<unkn
     'a payload that contains itself',
     (c) => c.account.integrations.executeAction('014000000000001', 'lead.create', cyclic()),
   ],
+  [
+    'a path that is not a string',
+    (c) => c.getHttpClient().get(new URL('https://example.com/') as never),
+  ],
   ['a path without the leading slash', (c) => c.getHttpClient().get('me')],
   [
     'a GET with a body',
@@ -69,6 +102,17 @@ describe('an argument the SDK refuses', () => {
     expect(onRequest).not.toHaveBeenCalled();
     expect(requests).toEqual([]);
   });
+});
+
+it('keeps malformed string values out of the error message', async () => {
+  const { client, requests } = createFakeApi([]);
+  const error = await client.account.integrations
+    .update('id', { settings: { password: 'private text\ud800' } })
+    .catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(OktopostArgumentError);
+  expect((error as Error).message).toContain('params.password');
+  expect((error as Error).message).not.toContain('private text');
+  expect(requests).toEqual([]);
 });
 
 class FieldsThatMethodsRewrite {

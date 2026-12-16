@@ -1,6 +1,7 @@
 import { BaseResource } from '../base-resource.js';
 import { extendParams } from '../extend-params.js';
 import type { CallOptions } from '../../http/base-client.js';
+import { OktopostArgumentError } from '../../http/errors.js';
 import { path } from '../../http/path.js';
 import type { Page } from '../../types/common.js';
 import type { WebhookLogEntry, WebhookLogListParams, WebhookLogOrder } from '../../types/events.js';
@@ -46,6 +47,9 @@ export class WebhookLogResource extends BaseResource {
 }
 
 function withTieBreakers(order: WebhookLogOrder | undefined): string {
+  if (order != null && typeof order !== 'string') {
+    throw new OktopostArgumentError('Cannot send params._order of GET /webhook-log: pass a string');
+  }
   const fields = order ? order.split('|') : [];
   const named = new Set(fields.map((field) => field.split(',')[0]));
   const missing = TIE_BREAKERS.filter((field) => !named.has(field.split(',')[0]));

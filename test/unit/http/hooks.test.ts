@@ -123,7 +123,7 @@ describe('onResponse', () => {
     ]);
   });
 
-  it('numbers the attempts of a call, and an attempt that got no response reaches no hook', async () => {
+  it('numbers the attempts of a call, and an attempt that got no response does not reach onResponse', async () => {
     // undici rejects with TypeError('fetch failed') and puts the system error on its cause.
     const socketClosed = new TypeError('fetch failed', {
       cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }),
@@ -205,7 +205,7 @@ describe('onResponse', () => {
   });
 });
 
-it('an error status whose body cannot be read reaches no hook, and the call throws its status error', async () => {
+it('an error status whose body cannot be read does not reach onResponse, and the call throws its status error', async () => {
   const unreadable = new Response(
     new ReadableStream<Uint8Array>({
       start(controller) {

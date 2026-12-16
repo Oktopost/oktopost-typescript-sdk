@@ -14,7 +14,13 @@ export class WorkflowsResource extends BaseResource {
     params?: WorkflowGetParams,
     options?: CallOptions,
   ): Promise<WorkflowDetail> {
-    return this.fields<WorkflowDetail>('GET', path`/workflow/${id}`, { query: params }, options);
+    return this.fields<WorkflowDetail>(
+      'GET',
+      path`/workflow/${id}`,
+      ['Id', 'Created', 'Name', 'Status'],
+      { query: params },
+      options,
+    );
   }
 
   /** The workflows of the API user's teams, or all for a user with global access. */
